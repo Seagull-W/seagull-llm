@@ -54,7 +54,9 @@
 .dark .cliff-shuffle img { filter: grayscale(.45) sepia(.4) saturate(.95) brightness(1.15); }
 .cliff-shuffle:is(:hover, :focus-visible) { background: var(--ui-control-hover); }
 @media (prefers-reduced-motion: no-preference) {
-  .cliff-shuffle:active img { transform: translateY(1px); }
+  .cliff-shuffle img { transition: transform 220ms var(--ui-ease-spring); }
+  .cliff-shuffle:hover img { transform: rotate(-14deg) scale(1.08); }
+  .cliff-shuffle:active img { transform: rotate(10deg) scale(.92); }
 }
 .cliff-sources {
   display: flex;
@@ -98,7 +100,12 @@
   overflow-wrap: anywhere;
 }
 .cliff-items .cliff-story:is(:hover, :focus-visible) { color: var(--vp-c-brand-1); text-decoration: underline; }
-.cliff-arrow { margin-left: .35em; font-size: .78em; color: var(--vp-c-brand-1); }
+.cliff-arrow { display: inline-block; margin-left: .35em; font-size: .78em; color: var(--vp-c-brand-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .cliff-items .cliff-story { transition: color 150ms ease; }
+  .cliff-arrow { transition: transform 200ms var(--ui-ease-spring); }
+  .cliff-items .cliff-story:hover .cliff-arrow { transform: translate(2px, -2px); }
+}
 .cliff-reading + .cliff-directory { margin-top: var(--mountain-section-gap, clamp(32px, 4vw, 52px)); }
 .cliff-directory h2 {
   margin: 0;

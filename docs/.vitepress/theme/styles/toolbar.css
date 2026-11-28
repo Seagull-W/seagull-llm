@@ -3,8 +3,13 @@
   border:0; border-radius:var(--ui-radius); background:transparent; box-shadow:none; color:var(--vp-c-text-2);
 }
 .Layout.Layout .site-search-trigger {
-  flex-shrink:0; gap:7px; padding-inline:11px; border-radius:var(--ui-radius-pill);
+  flex-shrink:0; gap:8px; padding-inline:12px 9px; border-radius:var(--ui-radius-pill);
+  border:1px solid color-mix(in srgb, var(--ui-edge) 74%, transparent);
   background:var(--ui-control-bg); color:var(--vp-c-text-1);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+}
+.Layout.Layout .site-search-trigger:hover {
+  border-color:color-mix(in srgb, var(--vp-c-brand-1) 42%, var(--ui-edge));
 }
 .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button):hover {
   color:var(--vp-c-text-1); background:var(--ui-control-hover);
@@ -40,16 +45,24 @@
   .paper-notebook-layout .notebook-tool-label { display:none; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button) { transition:color 140ms var(--ui-ease),background-color 140ms var(--ui-ease); }
+  .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button) {
+    transition:color 150ms var(--ui-ease-out),background-color 150ms var(--ui-ease-out),border-color 160ms var(--ui-ease-out),transform 160ms var(--ui-ease-out),box-shadow 180ms var(--ui-ease-out);
+  }
+  .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button) .interface-icon {
+    transition:transform 200ms var(--ui-ease-spring);
+  }
+  .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button):hover .interface-icon {
+    transform:scale(1.08);
+  }
 }
 
 /* The native dialogs take focus immediately; their entrance follows the selected visual style. */
 @media (prefers-reduced-motion: no-preference) {
   .Layout[data-visual-style='paper-coast'] :is(.search-dialog,.reader-drawer,.style-book)[open] {
-    animation: paper-panel-arrives 190ms cubic-bezier(.2,.7,.25,1);
+    animation: paper-panel-arrives 230ms var(--ui-ease-out);
   }
-  .Layout[data-visual-style='paper-coast'] { --panel-drop: -8px; }
-  .Layout[data-visual-style='paper-coast'] .reader-drawer { --panel-origin: translateX(-14px); }
+  .Layout[data-visual-style='paper-coast'] { --panel-drop: -10px; }
+  .Layout[data-visual-style='paper-coast'] .reader-drawer { --panel-origin: translateX(-16px); }
 
   .Layout[data-visual-style='pixel-voyage'] :is(.search-dialog,.reader-drawer,.style-book)[open] {
     animation: pixel-panel-arrives 120ms steps(3, end);
@@ -57,7 +70,7 @@
   .Layout[data-visual-style='pixel-voyage'] { --panel-drop: -6px; }
   .Layout[data-visual-style='pixel-voyage'] .reader-drawer { --panel-origin: translateX(-6px); }
 
-  .Layout :is(.search-dialog,.style-book) { --panel-origin: translateY(var(--panel-drop)); }
+  .Layout :is(.search-dialog,.style-book) { --panel-origin: translateY(var(--panel-drop)) scale(.97); }
 
   .Layout[data-visual-style='along-the-way'] :is(.search-dialog,.reader-drawer,.style-book)[open] {
     animation: film-panel-arrives 220ms ease-out;

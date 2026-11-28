@@ -70,7 +70,7 @@ onBeforeUnmount(() => { viewportEvents.abort(); observer?.disconnect() })
       <button aria-label="收藏选文" title="收藏" @click="emit('favorite')"><ReaderIcon name="star" /><span v-if="docked">收藏</span></button>
       <button aria-label="更多选文操作" title="更多操作" :aria-expanded="more" @click="picking=false;more=!more"><ReaderIcon name="more" /><span v-if="docked">更多</span></button>
     </div>
-    <HighlightColorPicker v-if="picking" :id="pickerId" ref="picker" :color="highlightColor" @color="emit('color',$event)" @close="toggleColor" />
+    <HighlightColorPicker v-if="picking" :id="pickerId" ref="picker" :color="highlightColor" :compact="docked" @color="emit('color',$event)" @close="toggleColor" />
     <div v-if="more" class="selection-more">
       <button v-if="pdf" @click="emit('bookmark')"><ReaderIcon name="bookmark" />为选文位置加书签</button>
       <button @click="emit('dismiss')">取消选区</button>
@@ -79,37 +79,43 @@ onBeforeUnmount(() => { viewportEvents.abort(); observer?.disconnect() })
 </template>
 <style scoped>
 .selection-actions {
-  box-sizing:border-box; width:max-content; overflow:auto; padding:4px;
-  background:var(--ui-control-bg); color:var(--vp-c-text-1); border-color:var(--ui-edge);
-  border-radius:var(--ui-radius-panel); box-shadow:var(--ui-shadow);
+  box-sizing:border-box; width:max-content; overflow:auto; padding:5px;
+  background:var(--ui-surface-glass); -webkit-backdrop-filter:blur(18px) saturate(1.2); backdrop-filter:blur(18px) saturate(1.2);
+  color:var(--vp-c-text-1); border:1px solid var(--ui-edge);
+  border-radius:var(--ui-radius-panel); box-shadow:var(--ui-sheen), var(--ui-shadow);
   user-select:none; -webkit-user-select:none;
 }
 .selection-row { flex-wrap:wrap; gap:2px; }
 .selection-row button { min-height:34px; border-radius:var(--ui-radius-sm); }
-.selection-row kbd { padding:2px 4px; border:1px solid var(--ui-edge); border-radius:var(--ui-radius-sm); }
+.selection-row kbd { padding:2px 5px; border:1px solid var(--ui-edge); border-radius:var(--ui-radius-sm); }
 .selection-row button:is(:hover,[aria-expanded=true]) { background:var(--ui-control-hover); color:var(--vp-c-brand-1); }
-.selection-row .selection-color-trigger { gap:2px; min-width:26px; padding-inline:3px; }
-.selection-color-trigger i { width:11px; height:11px; border:1px solid var(--nw-muted); border-radius:50%; background:var(--nw-accent); }
+.selection-row .selection-color-trigger { gap:3px; min-width:28px; padding-inline:4px; }
+.selection-color-trigger i {
+  width:13px; height:13px; border:1.5px solid color-mix(in srgb, var(--nw-text) 28%, transparent);
+  border-radius:50%; background:var(--nw-accent);
+  box-shadow:inset 0 1px 1px rgb(255 255 255 / .45);
+}
 .selection-actions .highlight-color-picker { width:280px; max-width:100%; }
 .selection-docked {
   display:flex; flex-direction:column-reverse; overflow:visible;
-  transform:translateX(-50%); padding:4px;
-  animation:selection-arrive 180ms var(--ui-ease);
+  transform:translateX(-50%); padding:6px 8px;
+  border-radius:calc(var(--ui-radius-panel) + 2px);
+  animation:selection-arrive 240ms var(--ui-ease-spring);
 }
-.selection-docked .selection-row { display:grid; grid-template-columns:1fr 40px repeat(4,1fr); gap:0; }
+.selection-docked .selection-row { display:grid; grid-template-columns:1fr 42px repeat(4,1fr); gap:2px; }
 .selection-docked .selection-row button {
   flex-direction:column; justify-content:center; align-items:center; min-width:0;
-  height:46px; padding:2px; gap:2px; font-size:11px; line-height:1.1;
+  height:48px; padding:3px 2px; gap:3px; font-size:11px; line-height:1.1; border-radius:var(--ui-radius);
 }
 .selection-docked .selection-row .selection-color-trigger { flex-direction:row; }
-.selection-docked .selection-color-trigger i { width:15px; height:15px; }
+.selection-docked .selection-color-trigger i { width:17px; height:17px; }
 .selection-docked :is(.highlight-color-picker,.selection-more) {
-  width:100%; margin:0 0 4px; padding:0 0 4px; border:0; border-bottom:1px solid var(--ui-edge);
+  width:100%; margin:0 0 6px; padding:4px 2px 8px; border:0; border-bottom:1px solid color-mix(in srgb, var(--ui-edge) 72%, transparent);
 }
 .selection-docked .selection-more { display:flex; justify-content:space-around; }
 .selection-docked .selection-more button { min-height:40px; }
 @keyframes selection-arrive {
-  from { opacity:0; transform:translate(-50%,8px); }
+  from { opacity:0; transform:translate(-50%, 14px) scale(.95); }
 }
 @media (prefers-reduced-motion:reduce) { .selection-docked { animation:none; } }
 </style>

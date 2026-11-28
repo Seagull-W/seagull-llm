@@ -1,14 +1,28 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { onContentUpdated } from 'vitepress'
 
 const groups = shallowRef<{ heading: HTMLElement; title: string; count: number }[]>([])
 const active = ref('')
 const strip = ref<HTMLElement>()
+const moreOnLeft = ref(false)
 const moreOnRight = ref(false)
+const slider = ref({ x: 0, y: 0, w: 0, h: 0, ready: false })
 let frame = 0
 let resize: ResizeObserver | undefined
 let headingInset = 0
+
+function syncSlider(centerInStrip = false) {
+  const el = strip.value
+  if (!el || !active.value) { slider.value.ready = false; return }
+  const btn = el.querySelector<HTMLButtonElement>(`button[data-group-id="${CSS.escape(active.value)}"]`)
+  if (!btn) { slider.value.ready = false; return }
+  slider.value = { x: btn.offsetLeft, y: btn.offsetTop, w: btn.offsetWidth, h: btn.offsetHeight, ready: true }
+  if (centerInStrip && el.scrollWidth > el.clientWidth + 2) {
+    const targetLeft = Math.max(0, btn.offsetLeft - (el.clientWidth - btn.offsetWidth) / 2)
+    el.scrollTo({ left: targetLeft, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }
+}
 
 function updatePosition() {
   frame = 0
@@ -30,7 +44,8 @@ function schedulePosition() {
 
 function measureStrip() {
   const el = strip.value
-  moreOnRight.value = !!el && el.scrollWidth - el.scrollLeft - el.clientWidth > 2
+  moreOnLeft.value = !!el && el.scrollLeft > 4
+  moreOnRight.value = !!el && el.scrollWidth - el.scrollLeft - el.clientWidth > 4
 }
 
 function measureLayout() {
@@ -38,6 +53,7 @@ function measureLayout() {
   headingInset = heading ? parseFloat(getComputedStyle(heading).scrollMarginTop) || 0 : 0
   measureStrip()
   schedulePosition()
+  nextTick(() => syncSlider(false))
 }
 
 async function refresh() {
@@ -53,6 +69,7 @@ async function refresh() {
 }
 
 function jump(heading: HTMLElement) {
+  active.value = heading.id
   const hash = '#' + encodeURIComponent(heading.id)
   if (location.hash !== hash) history.pushState(history.state, '', hash)
   heading.focus({ preventScroll: true })
@@ -61,6 +78,8 @@ function jump(heading: HTMLElement) {
     block: 'start'
   })
 }
+
+watch(active, () => nextTick(() => syncSlider(true)))
 
 onMounted(() => {
   resize = new ResizeObserver(measureLayout)
@@ -79,12 +98,15 @@ onBeforeUnmount(() => {
 
 <template>
   <nav v-if="groups.length > 3" class="directory-jump" aria-label="浏览分组">
-    <span class="directory-label">浏览分组</span>
-    <div class="directory-track" :class="{ 'has-more': moreOnRight }">
+    <span class="directory-label">目录分组</span>
+    <div class="directory-track" :class="{ 'has-more-left': moreOnLeft, 'has-more-right': moreOnRight }">
       <div ref="strip" class="directory-groups" @scroll.passive="measureStrip">
-        <button v-for="group in groups" :key="group.heading.id" type="button"
+        <span v-if="slider.ready" class="directory-slider" aria-hidden="true"
+          :style="{ width: slider.w + 'px', height: slider.h + 'px', transform: `translate3d(${slider.x}px, ${slider.y}px, 0)` }" />
+        <button v-for="group in groups" :key="group.heading.id" :data-group-id="group.heading.id" type="button"
           :aria-current="active === group.heading.id ? 'location' : undefined" @click="jump(group.heading)">
-          {{ group.title }} <span class="group-count">{{ group.count }}<span class="sr-only">篇</span></span>
+          <span class="group-title">{{ group.title }}</span>
+          <sup class="group-count">{{ group.count }}<span class="sr-only">篇</span></sup>
         </button>
       </div>
     </div>
@@ -92,29 +114,54 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.directory-jump { margin: 0 0 24px; }
-.directory-label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--vp-c-text-2); }
-.directory-track { position: relative; min-width: 0; }
-.directory-groups { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; margin: -4px; }
-.directory-groups button {
-  display: inline-flex; flex: none; gap: 7px; align-items: center; min-height: 36px; padding: 4px 12px;
-  border: 1px solid var(--ui-edge); border-radius: var(--ui-radius-pill); background: var(--ui-control-bg);
-  color: var(--vp-c-text-2); font: 500 13px/1.4 var(--vp-font-family-base);
+.directory-jump { margin: 0 0 26px; }
+.directory-label {
+  display: block; margin-bottom: 8px; font-size: 11px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--vp-c-text-3);
 }
-.group-count { position: relative; font-size: 11px; font-variant-numeric: tabular-nums; }
-.directory-groups button:hover { background: var(--ui-control-hover); }
-.directory-groups button[aria-current] { background: var(--ui-control-active); border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); }
+.directory-track {
+  position: relative; min-width: 0; border-radius: var(--ui-radius);
+  background: color-mix(in srgb, var(--ui-control-bg) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-edge) 72%, transparent);
+  padding: 4px;
+}
+.directory-groups { position: relative; display: flex; flex-wrap: wrap; gap: 3px; }
+.directory-slider {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+  border-radius: calc(var(--ui-radius) - 3px);
+  background: var(--vp-c-bg-alt);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 34%, var(--ui-edge));
+  box-shadow: var(--ui-sheen), var(--ui-shadow-sm);
+}
+.directory-groups button {
+  position: relative; z-index: 1; display: inline-flex; flex: none; gap: 4px; align-items: baseline;
+  min-height: 34px; padding: 5px 12px; border: 0; border-radius: calc(var(--ui-radius) - 3px);
+  background: transparent; color: var(--vp-c-text-2); font: 500 13px/1.4 var(--vp-font-family-base);
+}
+.group-count {
+  font: 500 10px/1 var(--vp-font-family-mono); font-variant-numeric: tabular-nums;
+  opacity: .68; transform: translateY(-2px);
+}
+.directory-groups button:hover { color: var(--vp-c-text-1); }
+.directory-groups button[aria-current] { color: var(--vp-c-brand-1); font-weight: 600; }
+.directory-groups button[aria-current] .group-count { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
-  .directory-groups button { transition: background-color 140ms, transform 140ms var(--ui-ease); }
-  .directory-groups button:active { transform: translateY(1px); }
+  .directory-slider {
+    transition: transform 280ms var(--ui-ease-spring), width 260ms var(--ui-ease-out), height 260ms var(--ui-ease-out);
+  }
+  .directory-groups button { transition: color 160ms var(--ui-ease-out), transform 140ms var(--ui-ease-out); }
+  .directory-groups button:active { transform: scale(.97); }
 }
 @media (max-width: 767px) {
   .directory-groups { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   .directory-groups::-webkit-scrollbar { display: none; }
-  .directory-groups button { min-height: 40px; }
-  .directory-track.has-more::after {
-    content: ''; position: absolute; inset: 0 -4px 0 auto; width: 20px; pointer-events: none;
-    background: linear-gradient(to right, transparent, var(--vp-c-bg));
+  .directory-groups button { min-height: 38px; padding: 6px 12px; }
+  .directory-track::before, .directory-track::after {
+    content: ''; position: absolute; top: 4px; bottom: 4px; width: 24px; z-index: 2;
+    pointer-events: none; opacity: 0; transition: opacity 180ms ease;
   }
+  .directory-track::before { left: 4px; background: linear-gradient(to left, transparent, var(--vp-c-bg-soft)); }
+  .directory-track::after { right: 4px; background: linear-gradient(to right, transparent, var(--vp-c-bg-soft)); }
+  .directory-track.has-more-left::before, .directory-track.has-more-right::after { opacity: 1; }
 }
 </style>
