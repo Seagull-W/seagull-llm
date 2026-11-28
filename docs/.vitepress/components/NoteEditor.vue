@@ -99,7 +99,7 @@ function insert(before: string, after = '', placeholder = '文字') {
         </button>
         <button type="button" class="note-done" title="完成（Ctrl / ⌘ + Enter）" @click="emit('mode', 'read')"><ReaderIcon name="check" />完成</button>
       </div>
-      <div v-show="showFormats" :id="id + '-formats'" class="format-tools" role="group" aria-label="Markdown 与 LaTeX 格式">
+      <div v-show="showFormats" :id="id + '-formats'" class="format-tools" role="group" aria-label="Markdown 与 LaTeX 格式" @pointerdown.prevent>
         <button type="button" @click="insert('## ')">标题</button>
         <button type="button" class="desktop-format" @click="insert('**', '**')">粗体</button>
         <button type="button" class="desktop-format" @click="insert('- ')">列表</button>

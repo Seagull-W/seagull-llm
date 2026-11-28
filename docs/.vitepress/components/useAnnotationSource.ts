@@ -5,6 +5,7 @@ import { captureHtmlRegion, cropHtmlRegion, locateHtmlRegion, regionBounds as bo
 
 type Mark = { id: string; part: number; number: number; filled: boolean; color?: string; area?: boolean; marginTop?: string; parent: HTMLElement; style: Record<string, string> }
 type Point = { x: number; y: number }
+export type SourceAction = 'open-mark' | 'annotate-selection' | 'locate'
 const bound = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 function textNodes(root: Element) {
@@ -301,9 +302,15 @@ export function useAnnotationSource(options: {
     }
   }
   let focusRun = 0
-  async function focusSource(n: Annotation, part = 0, scrollPolicy: 'center' | 'if-hidden' = 'center') {
+  async function focusSource(n: Annotation, part: number, action: SourceAction) {
     const run = ++focusRun
     partIndex = part
+    // Opening a note from the page should keep the tapped line under the finger.
+    const panel = options.panel.value
+    if (action !== 'locate' && panel && getComputedStyle(panel).containerName === 'notebook-sheet') {
+      layout()
+      return
+    }
     await nextTick(); await frame(); await frame()
     if (!mounted || !options.showing() || run !== focusRun || options.active.value !== n.id) return
     const root = target()
@@ -331,7 +338,7 @@ export function useAnnotationSource(options: {
     if (toolbarRect && toolbarRect.top <= top + 1) top = Math.max(top, toolbarRect.bottom)
     if (top >= view.bottom) return
     const visibleHeight = Math.min(r.bottom, view.bottom) - Math.max(r.top, top)
-    if (scrollPolicy === 'if-hidden' && visibleHeight >= Math.min(r.height,view.bottom-top) - 1 && r.left >= view.left && r.right <= view.right) {
+    if (action === 'annotate-selection' && visibleHeight >= Math.min(r.height,view.bottom-top) - 1 && r.left >= view.left && r.right <= view.right) {
       layout()
       return
     }

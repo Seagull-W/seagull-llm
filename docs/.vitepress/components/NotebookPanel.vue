@@ -79,13 +79,20 @@ async function reveal(n:Annotation|PaperNote, edit:boolean) {
     const field=edit ? card.querySelector('textarea') : null
     field?.focus({preventScroll:true})
     const row=card.getBoundingClientRect(), view=list.getBoundingClientRect()
+    const sheet=isBottomSheet()
     let {top,bottom}=row
     if (field && row.height > view.height) {
-      const start=isBottomSheet() ? field : (field.labels?.[0] ?? field)
+      const start=sheet ? field : (field.labels?.[0] ?? field)
       top=start.getBoundingClientRect().top
       bottom=field.getBoundingClientRect().bottom
     }
-    if (top < view.top+5 || bottom > view.bottom-5) list.scrollTop+=top-view.top-6
+    if (sheet) {
+      // Scroll only the notebook list, by the shortest distance needed. A long
+      // card that already fills the view stays at the reader's current line.
+      const start=top-view.top, end=bottom-view.bottom
+      if (start<0 && end<0) list.scrollTop+=Math.max(start,end)
+      else if (start>0 && end>0) list.scrollTop+=Math.min(start,end)
+    } else if (top < view.top+5 || bottom > view.bottom-5) list.scrollTop+=top-view.top-6
   }
   emit('layout')
 }

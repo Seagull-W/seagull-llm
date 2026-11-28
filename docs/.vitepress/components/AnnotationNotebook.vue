@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import NotebookPanel from './NotebookPanel.vue'
 import NotebookDivider from './NotebookDivider.vue'
 import SelectionToolbar from './SelectionToolbar.vue'
-import { useAnnotationSource } from './useAnnotationSource'
+import { useAnnotationSource, type SourceAction } from './useAnnotationSource'
 import { useCloudNotebook } from './useCloudNotebook'
 import { useNotebook } from './useNotebook'
 import { cropPdfBox } from './pdf-selection'
@@ -39,7 +39,7 @@ const markSources = computed<Annotation[]>(previous => {
 })
 const { marks,missing,selection,visualRects,toolPoint,clearSelection,boxMode,connector,sourceImages,layout,pageRendered,focusSource,readingPosition,goToPosition } = useAnnotationSource({
   editable:() => author.value, kind:props.kind, target:() => props.target, annotations:markSources, active, panel:host, showing:() => open.value && section.value==='annotation',
-  onMark:(id,part) => { const n=currentById.value.get(id); if (n?.type==='annotation') show(n,false,true,part) },
+  onMark:openMark,
   onComment:a => createAnnotation(a,'comment'), notice
 })
 watch(author, value => {
@@ -132,11 +132,10 @@ function meta() {
   const now=new Date().toISOString()
   return {id:crypto.randomUUID(), created:now, updated:now}
 }
-async function show(n:Annotation|PaperNote, edit:boolean, locate=false, part=0) {
+async function show(n:Annotation|PaperNote, edit:boolean, sourceAction?:SourceAction, part=0) {
   active.value=n.id; section.value=n.type; open.value=true
   await nextTick(); await panel.value?.reveal(n,edit)
-  const editingInBottomPanel = edit && host.value && getComputedStyle(host.value).containerName === 'notebook-sheet'
-  if (n.type==='annotation' && locate && !editingInBottomPanel) await focusSource(n,part,edit ? 'if-hidden' : 'center')
+  if (n.type==='annotation' && sourceAction) await focusSource(n,part,sourceAction)
 }
 function sameAnchor(a:Anchor,b:Anchor) {
   if (a.region || b.region) {
@@ -159,7 +158,7 @@ function createAnnotation(anchor:Anchor, action:'highlight'|'comment'|'favorite'
   }
   if (action==='favorite') n.favorite=true
   edit(n); clearSelection()
-  if (action==='comment') show(n,true,true)
+  if (action==='comment') show(n,true,'annotate-selection')
   else notice(action==='highlight'?'已高亮':'已收藏选文')
 }
 function highlightSelection(color?:string) {
@@ -213,7 +212,7 @@ function remove(n:Entry) {
 function act(n:Annotation|PaperNote,name:CardAction,part=0) {
   if (name==='locate' || name==='edit') {
     if (n.type==='annotation' && name==='edit' && n.comment===null) edit({...n,comment:''})
-    show(n,name==='edit',name==='locate',part); return
+    show(n,name==='edit',name==='locate' ? 'locate' : undefined,part); return
   }
   if (name==='remove') { remove(n); return }
   if (n.type!=='annotation') return
@@ -256,7 +255,10 @@ function closePanel() {
   emit('close')
   if (props.kind==='pdf') nextTick(() => host.value?.closest('.pdf-reader')?.querySelector<HTMLButtonElement>('.notes-toggle')?.focus({preventScroll:true}))
 }
-function openMark(id:string,part:number) { const n=currentById.value.get(id); if (n?.type==='annotation') show(n,false,true,part) }
+function openMark(id:string,part:number) {
+  const n=currentById.value.get(id)
+  if (n?.type==='annotation') show(n,false,'open-mark',part)
+}
 defineExpose({toggleBox,pageRendered})
 </script>
 <template>

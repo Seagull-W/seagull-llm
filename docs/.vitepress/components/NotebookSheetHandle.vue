@@ -20,14 +20,14 @@ function move(event:PointerEvent) {
   const distance = drag.y - event.clientY
   if (!moved && Math.abs(distance) < 5) return
   moved = true
-  const height = Math.max(0, Math.min(drag.available * .88, drag.height + distance))
-  drag.host.style.setProperty('--notebook-drag-height', height + 'px')
+  const fraction = Math.max(0, Math.min(.88, (drag.height + distance) / drag.available))
+  drag.host.style.setProperty('--notebook-sheet-fraction', String(fraction))
   drag.host.classList.add('sheet-dragging')
 }
 function reset() {
   if (!drag) return
   drag.host.classList.remove('sheet-dragging')
-  drag.host.style.removeProperty('--notebook-drag-height')
+  drag.host.style.removeProperty('--notebook-sheet-fraction')
   drag = undefined
 }
 function end(event:PointerEvent) {
