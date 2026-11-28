@@ -33,12 +33,8 @@ const layers = computed(() => {
   --study-ink:#243e67; --study-light:var(--pixel-paper);
   --study-shade:#426799; --study-accent:var(--pixel-signal);
 }
-.dark .section-artwork.is-pixel,
-.pixel-mountain-home .section-artwork.is-pixel {
+.dark .section-artwork.is-pixel {
   --study-paper:#a0c4ef; --study-shade:#698ab7;
-}
-.pixel-mountain-home .section-artwork.is-pixel {
-  --study-ground:#243e5b; --study-light:#e4effd; --study-accent:#f2c588;
 }
 .paper { fill:var(--study-paper); }
 .ground { fill:var(--study-ground); }

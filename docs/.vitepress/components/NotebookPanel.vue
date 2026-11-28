@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NoteCard, { type CardAction, type CardMode } from './NoteCard.vue'
+import NotebookSheetHandle from './NotebookSheetHandle.vue'
 import ReaderIcon from './ReaderIcon.vue'
 import type { Annotation, Bookmark, Entry, Kind, PaperNote } from './annotations'
 type Section = Entry['type']
-const props = defineProps<{ kind:Kind; annotations:Annotation[]; papers:PaperNote[]; bookmarks:Bookmark[]; active:string
+const props = defineProps<{ shown:boolean; kind:Kind; annotations:Annotation[]; papers:PaperNote[]; bookmarks:Bookmark[]; active:string
   author:boolean; status:string; conflict:boolean; localCount:number; images:Map<string,string>; missing:string[]; canUndo:boolean }>()
 const section = defineModel<Section>('section',{required:true})
 const emit = defineEmits<{ close:[]; retry:[]; login:[]; logout:[]; importLocal:[]; resolve:[]; backup:[format:'json'|'md']; import:[file:File]; undo:[]
@@ -12,6 +13,8 @@ const emit = defineEmits<{ close:[]; retry:[]; login:[]; logout:[]; importLocal:
   action:[entry:Annotation|PaperNote,name:CardAction,part?:number]; color:[entry:Annotation,color:string|undefined]; layout:[] }>()
 const panel = ref<HTMLElement>(), file = ref<HTMLInputElement>(), backup = ref<HTMLDetailsElement>()
 const editing = ref(''), mode = ref<CardMode>('read'), sort = ref('position'), favorites = ref(false)
+const expanded = ref(false)
+let browsingExpanded = false
 const editedNote = computed(() => {
   if (!editing.value) return
   const entries=section.value==='paper' ? props.papers : props.annotations
@@ -29,10 +32,25 @@ const tabs = computed(() => [
   ...(props.kind==='pdf'?[{ key:'bookmark' as const, label:'页面书签', count:props.bookmarks.length }]:[])
 ])
 
-function setMode(id:string, value:CardMode) { editing.value=value==='read'?'':id; mode.value=value; nextTick(() => emit('layout')) }
+function setMode(id:string, value:CardMode) {
+  if (value==='edit' && mode.value==='read') {
+    browsingExpanded=expanded.value
+    expanded.value=true
+  } else if (value==='read' && mode.value==='edit') expanded.value=browsingExpanded
+  editing.value=value==='read'?'':id
+  mode.value=value
+  nextTick(() => emit('layout'))
+}
 function isBottomSheet() {
   const host=panel.value?.parentElement
   return host && getComputedStyle(host).containerName==='notebook-sheet'
+}
+function locateEdited() {
+  const note=editedNote.value
+  if (!note) return
+  setMode('','read')
+  expanded.value=false
+  emit('action',note,'locate')
 }
 async function finishEditing() {
   const card=panel.value?.querySelector<HTMLElement>('.note-card.is-editing')
@@ -99,17 +117,23 @@ function escape(e:KeyboardEvent) {
   }
 }
 watch(section,() => { nextTick(() => emit('layout')) })
+watch(() => props.shown, shown => {
+  if (!shown) {
+    expanded.value=false
+    panel.value?.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(menu => menu.open=false)
+  }
+})
 onMounted(() => document.addEventListener('pointerdown',outside))
 onBeforeUnmount(() => document.removeEventListener('pointerdown',outside))
 defineExpose({reveal, finish:() => setMode('','read')})
 </script>
 <template>
-  <aside ref="panel" class="notebook-panel" :class="{'is-writing':editedNote}" aria-label="阅读笔记" @keydown="escape">
+  <aside ref="panel" class="notebook-panel" :class="{'is-writing':editedNote,'is-expanded':expanded}" :inert="!shown" :aria-hidden="!shown" aria-label="阅读笔记" @keydown="escape">
+    <NotebookSheetHandle v-model:expanded="expanded" @close="emit('close')" />
     <header class="notebook-head">
       <strong>{{author ? (section==='annotation' ? '页边批注' : '我的笔记') : '作者批注'}}</strong>
       <template v-if="editedNote">
-        <button v-if="editedNote.type==='annotation'" class="sheet-edit-action" @click="emit('action',editedNote,'locate')">定位原文</button>
-        <button class="sheet-edit-action sheet-done" @click="finishEditing"><ReaderIcon name="check" />{{editedNote.type==='annotation'?'完成批注':'完成笔记'}}</button>
+        <button v-if="editedNote.type==='annotation'" class="sheet-edit-action" @click="locateEdited">定位原文</button>
       </template>
       <button v-if="!author" class="notebook-login" title="使用首选网易邮箱或备用邮箱接收验证码" @click="emit('login')">作者登录</button>
       <details v-if="author" ref="backup" class="notebook-menu"><summary title="备份与导出" aria-label="备份与导出"><ReaderIcon name="more" /></summary>
@@ -124,11 +148,14 @@ defineExpose({reveal, finish:() => setMode('','read')})
     </nav>
     <div v-show="section==='annotation'" class="notebook-section">
       <div v-if="annotations.length" class="notebook-filters">
-        <select v-model="sort" aria-label="批注排序"><option value="position">{{kind==='pdf'?'按页码':'按原文位置'}}</option><option value="time">按创建时间</option></select>
+        <div class="notebook-sort" role="group" aria-label="批注排序">
+          <button type="button" :aria-pressed="sort==='position'" @click="sort='position'">{{kind==='pdf'?'按页码':'按原文位置'}}</button>
+          <button type="button" :aria-pressed="sort==='time'" @click="sort='time'">按创建时间</button>
+        </div>
         <button v-if="author" :aria-pressed="favorites" @click="favorites=!favorites"><ReaderIcon name="star" />只看收藏</button>
       </div>
       <div class="notebook-list">
-        <p v-if="!order.length" class="notebook-empty">{{!author?'暂无公开批注。':favorites?'暂无收藏的选文。':kind==='pdf'?'拖选文字或点选图像，按 Enter 写批注。':'选中原文后按 Enter 写批注。'}}</p>
+        <p v-if="!order.length" class="notebook-empty">{{!author?'暂无公开批注。':favorites?'暂无收藏的选文。':kind==='pdf'?'选中文字或图像后，点「批注」开始记录。':'选中原文后，点「批注」开始记录。'}}</p>
         <NoteCard :author="author" v-for="n in order" :key="n.id" :note="n" :number="numbers.get(n.id)!" :mode="editing===n.id?mode:'read'" :active="active===n.id" :images="images" :show-time="sort==='time'" :missing="missing.includes(n.id)"
           @action="(name,part)=>emit('action',n,name,part)" @mode="finishEditing" @body="emit('body',n,$event)"
           @color="emit('color',n,$event)" @layout="emit('layout')" />
@@ -159,19 +186,3 @@ defineExpose({reveal, finish:() => setMode('','read')})
     </footer>
   </aside>
 </template>
-<style>
-.notebook-head > button.sheet-edit-action { display:none; }
-@container notebook-sheet (min-width:0px) {
-  .notebook-panel .notebook-head { flex:none; min-height:40px; padding-block:0; }
-  .notebook-panel .notebook-head::before { height:25px; }
-  .notebook-panel .notebook-head strong { font-size:17px; }
-  .notebook-panel .notebook-save { min-height:26px; max-height:30%; overflow:auto; padding-block:0; }
-  .notebook-panel.is-writing .notebook-head { padding-inline:24px 6px; }
-  .notebook-panel.is-writing .notebook-head::before { left:8px; width:8px; }
-  .notebook-panel.is-writing .notebook-head > button:last-child { width:36px; height:36px; }
-  .notebook-panel.is-writing :is(.notebook-tabs,.notebook-filters,.notebook-head > .notebook-menu,.note-card:not(.is-editing)) { display:none; }
-  .notebook-panel.is-writing .notebook-list { padding:2px 12px 6px; }
-  .notebook-head > button.sheet-edit-action { display:inline-flex; width:auto; min-height:36px; font-size:13px; color:var(--nw-accent); }
-  .notebook-head > button.sheet-done { color:var(--nw-on-accent); background:var(--nw-accent); border-radius:100px; padding-inline:12px; }
-}
-</style>

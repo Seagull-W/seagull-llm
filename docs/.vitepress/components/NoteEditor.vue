@@ -82,9 +82,6 @@ function insert(before: string, after = '', placeholder = '文字') {
     <template v-if="mode === 'edit'">
       <div class="note-writing-head">
         <label :for="id + '-body'">{{ kind === 'paper' ? '整篇笔记' : '我的批注' }}</label>
-        <button type="button" class="note-preview-toggle" role="switch" :aria-checked="showPreview" :aria-controls="id + '-proof'" @click="togglePreview">
-          <span class="note-switch-track" aria-hidden="true"></span>实时预览
-        </button>
       </div>
       <textarea :id="id + '-body'" ref="input" v-model="body" rows="3" :maxlength="limit" spellcheck="false" placeholder="写下你的理解或疑问…" @keydown="shortcut" />
       <section v-show="showPreview" :id="id + '-proof'" class="note-proof" aria-label="排版预览">
@@ -92,15 +89,20 @@ function insert(before: string, after = '', placeholder = '文字') {
         <div v-if="showPreview && modelValue.trim()" class="note-rendered" v-html="formatted" />
         <p v-else class="note-empty-body">输入后在这里预览文字和公式。</p>
       </section>
-      <div class="editor-actions">
-        <button type="button" class="note-formula" title="插入行内公式" @click="insert('$', '$', 'x')"><span aria-hidden="true">ƒ<sub>x</sub></span>插入公式</button>
+      <div class="editor-actions" role="group" aria-label="编辑工具" @pointerdown.prevent>
+        <button type="button" class="note-formula" aria-label="插入行内公式" title="插入行内公式" @click="insert('$', '$', 'x')"><span aria-hidden="true">ƒ<sub>x</sub></span><span class="formula-label">公式</span></button>
+        <button type="button" class="quick-format" aria-label="插入粗体" @click="insert('**', '**')">粗体</button>
+        <button type="button" class="quick-format" aria-label="插入列表" @click="insert('- ')">列表</button>
         <button type="button" class="note-format" aria-label="更多格式" title="更多格式" :aria-expanded="showFormats" :aria-controls="id + '-formats'" @click="showFormats = !showFormats"><ReaderIcon name="more" /></button>
-        <button type="button" class="note-done" title="完成（Ctrl / ⌘ + Enter）" @click="emit('mode', 'read')"><ReaderIcon name="check" />{{ kind === 'paper' ? '完成笔记' : '完成批注' }}</button>
+        <button type="button" class="note-preview-toggle" role="switch" aria-label="实时预览" title="实时预览" :aria-checked="showPreview" :aria-controls="id + '-proof'" @click="togglePreview">
+          <span class="note-switch-track" aria-hidden="true"></span>预览
+        </button>
+        <button type="button" class="note-done" title="完成（Ctrl / ⌘ + Enter）" @click="emit('mode', 'read')"><ReaderIcon name="check" />完成</button>
       </div>
       <div v-show="showFormats" :id="id + '-formats'" class="format-tools" role="group" aria-label="Markdown 与 LaTeX 格式">
         <button type="button" @click="insert('## ')">标题</button>
-        <button type="button" @click="insert('**', '**')">粗体</button>
-        <button type="button" @click="insert('- ')">列表</button>
+        <button type="button" class="desktop-format" @click="insert('**', '**')">粗体</button>
+        <button type="button" class="desktop-format" @click="insert('- ')">列表</button>
         <button type="button" @click="insert('\n$$\n', '\n$$\n', '\\frac{a}{b}')">独立公式</button>
         <button type="button" @click="insert('\n```\n', '\n```\n', 'code')">代码块</button>
       </div>
@@ -115,8 +117,8 @@ function insert(before: string, after = '', placeholder = '文字') {
 .note-writing-head { justify-content:space-between; }
 .note-writing-head label,.note-proof-label { font:600 12px/1.5 var(--vp-font-family-base,sans-serif); color:var(--nw-muted); }
 .note-editor .note-preview-toggle { gap:7px; padding-inline:3px; color:var(--nw-muted); font-size:12px; }
-.note-switch-track { display:flex; align-items:center; width:26px; height:15px; border-radius:12px; padding:3px; background:var(--nw-muted); }
-.note-switch-track::after { content:""; width:9px; height:9px; border-radius:50%; background:var(--nw-paper,var(--nw-bg)); transition:transform .15s ease; }
+.note-switch-track { display:flex; align-items:center; width:26px; height:15px; border-radius:var(--ui-radius-pill); padding:3px; background:var(--nw-muted); }
+.note-switch-track::after { content:""; width:9px; height:9px; border-radius:var(--ui-radius-pill); background:var(--nw-paper,var(--nw-bg)); transition:transform .15s var(--ui-ease); }
 .note-preview-toggle[aria-checked="true"] .note-switch-track { background:var(--nw-accent); }
 .note-preview-toggle[aria-checked="true"] .note-switch-track::after { transform:translateX(11px); background:var(--nw-on-accent); }
 .note-editor textarea {
@@ -132,10 +134,11 @@ function insert(before: string, after = '', placeholder = '文字') {
 .editor-actions { margin-top:10px; }
 .note-editor .editor-actions button,.note-editor .format-tools button { min-height:34px; font-size:12px; }
 .note-editor .note-formula { padding-left:0; color:var(--nw-accent); }
-.note-formula span { font:italic 21px/1 Georgia,serif; }
+.note-formula span[aria-hidden] { font:italic 21px/1 Georgia,serif; }
 .note-formula sub { font-size:12px; bottom:-.12em; }
+.note-editor .quick-format { display:none; }
 .note-editor .note-format[aria-expanded="true"] { color:var(--nw-accent); background:var(--nw-tint); }
-.note-editor .note-done { margin-left:auto; padding-inline:13px; border-radius:100px; background:var(--nw-accent); color:var(--nw-on-accent); font-weight:600; }
+.note-editor .note-done { margin-left:auto; padding-inline:13px; border-radius:var(--ui-radius-pill); background:var(--nw-accent); color:var(--nw-on-accent); font-weight:600; }
 .note-editor .note-done:hover { background:color-mix(in srgb,var(--nw-accent) 90%,var(--nw-text)); color:var(--nw-on-accent); }
 .note-editor .note-done:focus-visible { outline-color:var(--nw-on-accent); outline-offset:-4px; }
 .format-tools { margin-top:6px; padding-top:5px; border-top:1px solid var(--nw-line); }
@@ -157,21 +160,25 @@ function insert(before: string, after = '', placeholder = '文字') {
 }
 @container notebook-sheet (min-width:0px) {
   .note-editor[data-mode="edit"] {
-    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
-    margin:0; padding:0; border:0;
+    display:flex; flex-direction:column; flex:1; min-height:0; margin:0; padding:0; border:0;
   }
-  .note-writing-head { display:contents; }
-  .note-writing-head label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .note-writing-head { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .note-editor textarea {
-    grid-row:1; grid-column:1/-1; field-sizing:fixed; resize:none;
-    height:clamp(36px,38cqh,120px); min-height:0; margin:0; padding:5px 2px; line-height:1.5;
+    flex:1; min-height:32px; max-height:none; margin:0; padding:6px 4px; line-height:1.65;
+    field-sizing:fixed; resize:none;
   }
-  .note-editor .editor-actions { grid-row:2; grid-column:1; margin:0; }
-  .note-editor .note-preview-toggle { grid-row:2; grid-column:2; }
-  .note-editor .editor-actions .note-done { display:none; }
-  .note-editor .format-tools { grid-row:3; grid-column:1/-1; }
-  .note-editor .note-proof { grid-row:4; grid-column:1/-1; margin-top:5px; }
-  .note-editor .note-proof:has(.note-empty-body) { display:none; }
+  .note-editor .note-proof { flex:0 1 auto; min-height:0; max-height:38%; overflow:auto; margin:4px 0; padding:2px 4px; }
+  .note-editor .editor-actions {
+    order:2; flex:none; flex-wrap:nowrap; gap:2px; align-items:stretch; justify-content:space-between;
+    margin:4px 0 0; padding:4px 0; border-top:1px solid var(--nw-line);
+  }
+  .note-editor .editor-actions button { min-height:42px; min-width:40px; gap:3px; padding:3px 5px; }
+  .note-editor .quick-format { display:inline-flex; }
+  .note-editor .note-done { margin-left:0; }
+  .note-editor .format-tools { flex:none; order:1; margin:2px 0; }
+  .note-editor .format-tools button { min-height:40px; }
+  .note-editor :is(.note-done .reader-icon,.note-switch-track,.note-formula [aria-hidden],.desktop-format) { display:none; }
+  .note-editor .note-preview-toggle[aria-checked=true] { background:var(--nw-tint); color:var(--nw-accent); }
 }
 @media(prefers-reduced-motion:reduce) { .note-switch-track::after { transition:none; } }
 </style>

@@ -204,24 +204,21 @@ onBeforeUnmount(() => {
 .hunt-fallback img { max-width:none; height:auto; }
 .has-canvas .hunt-fallback { visibility:hidden; }
 .hunt-actions {
-  position:absolute; right:8px; bottom:4px; display:flex; width:max-content; max-width:100%; gap:0;
-  padding:0 3px; background:#1b2b2deb; box-shadow:inset 0 1px #c2c2a466, inset 0 -2px #0c1d25;
+  display:flex; justify-content:center; width:100%; gap:0;
+  background:var(--pixel-panel); box-shadow:inset 0 1px var(--vp-c-divider);
 }
 .hunt-action {
   position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0;
-  border:0; color:#ecd3a3; background:transparent; touch-action:manipulation; cursor:pointer;
+  border:0; color:var(--pixel-signal); background:transparent; touch-action:manipulation; cursor:pointer;
 }
-.hunt-action svg { pointer-events:none; shape-rendering:crispEdges; }
-.hunt-action:enabled:is(:hover,:focus-visible), .hunt-action[data-current="true"] { background:#c9d4b518; }
-.hunt-action:focus-visible { outline:2px solid #fae3b7; outline-offset:-3px; }
+.hunt-action svg { pointer-events:none; shape-rendering:crispEdges; filter:brightness(.55) saturate(1.2); }
+.dark .hunt-action svg { filter:none; }
+.hunt-action:enabled:is(:hover,:focus-visible), .hunt-action[data-current="true"] { background:var(--ui-control-active); }
+.hunt-action:focus-visible { outline:2px solid var(--vp-c-brand-1); outline-offset:-3px; }
 .hunt-action[data-current="true"]::after, .hunt-action[data-next="true"]::before {
-  content:''; position:absolute; bottom:4px; width:12px; height:2px; background:#dfb578;
+  content:''; position:absolute; bottom:4px; width:12px; height:2px; background:var(--pixel-signal);
 }
-.hunt-action[data-next="true"]::before { bottom:auto; top:4px; width:4px; background:#a9decb; }
+.hunt-action[data-next="true"]::before { bottom:auto; top:4px; width:4px; background:var(--vp-c-brand-1); }
 .hunt-action:disabled { opacity:.6; }
 .hunt-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-@media (max-width:760px) {
-  .hunt-actions { position:relative; inset:auto; width:100%; justify-content:center; padding:0; background:#263634; }
-  .dark .hunt-actions { background:#1e2d38; }
-}
 </style>

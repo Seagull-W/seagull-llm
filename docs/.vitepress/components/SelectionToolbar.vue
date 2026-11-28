@@ -2,12 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import ReaderIcon from './ReaderIcon.vue'
 import HighlightColorPicker from './HighlightColorPicker.vue'
-const props = defineProps<{ point: { x: number; y: number; bottom: number }; pdf: boolean; imageOnly:boolean; highlightColor?:string }>()
+const props = defineProps<{ point?: { x: number; y: number; bottom: number }; pdf: boolean; imageOnly:boolean; highlightColor?:string }>()
 const emit = defineEmits<{ highlight: []; color: [value: string | undefined]; comment: []; copy: []; favorite: []; bookmark: []; dismiss: [] }>()
 const root = ref<HTMLElement>(), more = ref(false), width = ref(268), height = ref(38)
 const view = ref({ left:0, top:0, width:0, height:0 })
 const picking = ref(false), trigger = ref<HTMLButtonElement>(), picker = ref<InstanceType<typeof HighlightColorPicker>>()
 const pickerId = useId()
+const docked = ref(false)
 async function toggleColor() {
   more.value = false
   picking.value = !picking.value
@@ -25,6 +26,15 @@ function measureViewport() {
 const style = computed(() => {
   const { left, top, width:vw, height:vh } = view.value
   if (!vw || !vh) return { display:'none' }
+  if (docked.value) {
+    const inset = Math.max(0, document.documentElement.clientHeight - top - vh)
+    return {
+      left: (left + vw / 2) + 'px',
+      bottom: `calc(${inset}px + max(8px, env(safe-area-inset-bottom)))`,
+      width: Math.min(400, vw - 16) + 'px'
+    }
+  }
+  if (!props.point) return { display:'none' }
   const w = Math.min(width.value, vw-12), h = Math.min(height.value, vh-12)
   const x = Math.max(left+6, Math.min(left+vw-w-6, props.point.x-w/2))
   const above = props.point.y-h-8
@@ -32,8 +42,11 @@ const style = computed(() => {
   return { left:x+'px', top:y+'px', maxWidth:vw-12+'px', maxHeight:vh-12+'px' }
 })
 onMounted(() => {
-  measureViewport()
   const options = { signal:viewportEvents.signal }
+  const media = matchMedia('(pointer: coarse), (max-width: 767px)')
+  const updateMode = () => { docked.value = media.matches; measureViewport() }
+  updateMode()
+  media.addEventListener('change', updateMode, options)
   const viewport = window.visualViewport || window
   viewport.addEventListener('resize',measureViewport,options)
   window.visualViewport?.addEventListener('scroll',measureViewport,options)
@@ -45,17 +58,17 @@ onMounted(() => {
 onBeforeUnmount(() => { viewportEvents.abort(); observer?.disconnect() })
 </script>
 <template>
-  <div ref="root" class="selection-actions" role="toolbar" aria-label="选文操作" :style="style" @pointerdown.prevent @mousedown.prevent>
+  <div ref="root" class="selection-actions" :class="{ 'selection-docked': docked }" role="toolbar" aria-label="选文操作" :style="style" @pointerdown.prevent @mousedown.prevent>
     <div class="selection-row">
       <button title="高亮" @click="emit('highlight')"><ReaderIcon name="mark" />高亮</button>
       <button ref="trigger" type="button" class="selection-color-trigger" aria-label="高亮颜色" title="高亮颜色"
         :aria-expanded="picking" :aria-controls="pickerId" @click="toggleColor">
         <i aria-hidden="true" :style="{backgroundColor: highlightColor}"></i><span aria-hidden="true">⌄</span>
       </button>
-      <button title="添加批注（Enter）" aria-keyshortcuts="Enter" @click="emit('comment')"><ReaderIcon name="comment" />添加批注<kbd aria-hidden="true">↵</kbd></button>
-      <button :aria-label="imageOnly?'复制图像':'复制选文'" :title="imageOnly?'复制图像':'复制选文'" @click="emit('copy')"><ReaderIcon name="copy" /></button>
-      <button aria-label="收藏选文" title="收藏" @click="emit('favorite')"><ReaderIcon name="star" /></button>
-      <button aria-label="更多选文操作" title="更多操作" :aria-expanded="more" @click="picking=false;more=!more"><ReaderIcon name="more" /></button>
+      <button title="添加批注" aria-keyshortcuts="Enter" @click="emit('comment')"><ReaderIcon name="comment" />批注<kbd v-if="!docked" aria-hidden="true">↵</kbd></button>
+      <button :aria-label="imageOnly?'复制图像':'复制选文'" :title="imageOnly?'复制图像':'复制选文'" @click="emit('copy')"><ReaderIcon name="copy" /><span v-if="docked">复制</span></button>
+      <button aria-label="收藏选文" title="收藏" @click="emit('favorite')"><ReaderIcon name="star" /><span v-if="docked">收藏</span></button>
+      <button aria-label="更多选文操作" title="更多操作" :aria-expanded="more" @click="picking=false;more=!more"><ReaderIcon name="more" /><span v-if="docked">更多</span></button>
     </div>
     <HighlightColorPicker v-if="picking" :id="pickerId" ref="picker" :color="highlightColor" @color="emit('color',$event)" @close="toggleColor" />
     <div v-if="more" class="selection-more">
@@ -65,9 +78,38 @@ onBeforeUnmount(() => { viewportEvents.abort(); observer?.disconnect() })
   </div>
 </template>
 <style scoped>
-.selection-actions { box-sizing:border-box; width:max-content; overflow:auto; }
-.selection-row { flex-wrap:wrap; }
+.selection-actions {
+  box-sizing:border-box; width:max-content; overflow:auto; padding:4px;
+  background:var(--ui-control-bg); color:var(--vp-c-text-1); border-color:var(--ui-edge);
+  border-radius:var(--ui-radius-panel); box-shadow:var(--ui-shadow);
+  user-select:none; -webkit-user-select:none;
+}
+.selection-row { flex-wrap:wrap; gap:2px; }
+.selection-row button { min-height:34px; border-radius:var(--ui-radius-sm); }
+.selection-row kbd { padding:2px 4px; border:1px solid var(--ui-edge); border-radius:var(--ui-radius-sm); }
+.selection-row button:is(:hover,[aria-expanded=true]) { background:var(--ui-control-hover); color:var(--vp-c-brand-1); }
 .selection-row .selection-color-trigger { gap:2px; min-width:26px; padding-inline:3px; }
 .selection-color-trigger i { width:11px; height:11px; border:1px solid var(--nw-muted); border-radius:50%; background:var(--nw-accent); }
 .selection-actions .highlight-color-picker { width:280px; max-width:100%; }
+.selection-docked {
+  display:flex; flex-direction:column-reverse; overflow:visible;
+  transform:translateX(-50%); padding:4px;
+  animation:selection-arrive 180ms var(--ui-ease);
+}
+.selection-docked .selection-row { display:grid; grid-template-columns:1fr 40px repeat(4,1fr); gap:0; }
+.selection-docked .selection-row button {
+  flex-direction:column; justify-content:center; align-items:center; min-width:0;
+  height:46px; padding:2px; gap:2px; font-size:11px; line-height:1.1;
+}
+.selection-docked .selection-row .selection-color-trigger { flex-direction:row; }
+.selection-docked .selection-color-trigger i { width:15px; height:15px; }
+.selection-docked :is(.highlight-color-picker,.selection-more) {
+  width:100%; margin:0 0 4px; padding:0 0 4px; border:0; border-bottom:1px solid var(--ui-edge);
+}
+.selection-docked .selection-more { display:flex; justify-content:space-around; }
+.selection-docked .selection-more button { min-height:40px; }
+@keyframes selection-arrive {
+  from { opacity:0; transform:translate(-50%,8px); }
+}
+@media (prefers-reduced-motion:reduce) { .selection-docked { animation:none; } }
 </style>

@@ -21,7 +21,7 @@ function apply(value: string) {
 }
 function focusChoice() {
   const chosen = root.value?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-  const control = chosen ?? root.value?.querySelector('input')
+  const control = chosen ?? root.value?.querySelector('button')
   control?.focus({ preventScroll: true })
 }
 defineExpose({ focusChoice })
@@ -29,9 +29,9 @@ defineExpose({ focusChoice })
 <template>
   <div ref="root" class="highlight-color-picker" role="group" aria-label="选择高亮颜色" @keydown.esc.stop.prevent="emit('close')">
     <div class="color-presets">
-      <button v-for="choice in choices" :key="choice.label" type="button" :aria-pressed="color?.toLowerCase() === choice.value"
+      <button v-for="choice in choices" :key="choice.label" type="button" :aria-label="choice.label" :title="choice.label" :aria-pressed="color?.toLowerCase() === choice.value"
         @click="emit('color', choice.value)">
-        <i aria-hidden="true" :style="{ backgroundColor: choice.value }"></i>{{ choice.label }}
+        <i aria-hidden="true" :style="{ backgroundColor: choice.value }"></i><span>{{ choice.label }}</span>
       </button>
     </div>
     <div class="color-custom">
@@ -54,8 +54,19 @@ defineExpose({ focusChoice })
 .color-custom,.color-custom label { display:flex; align-items:center; gap:4px; }
 .color-custom { flex-wrap:wrap; gap:4px 8px; }
 .color-custom label { color:var(--nw-muted); font-size:12px; }
-.color-custom input { box-sizing:border-box; min-height:28px; border:1px solid var(--nw-line); border-radius:4px; color:var(--nw-text); background:var(--nw-bg); }
-.color-custom input[type='color'] { width:31px; padding:2px; cursor:pointer; }
+.color-custom input { appearance:none; box-sizing:border-box; min-height:30px; border:1px solid var(--ui-edge); border-radius:var(--ui-radius-sm); color:var(--vp-c-text-1); background:var(--ui-control-bg); }
+.color-custom input[type='color'] { width:32px; padding:4px; cursor:pointer; }
+.color-custom input::-webkit-color-swatch-wrapper { padding:0; }
+.color-custom input::-webkit-color-swatch { border:0; border-radius:var(--ui-radius-sm); }
+.color-custom input::-moz-color-swatch { border:0; border-radius:var(--ui-radius-sm); }
 .color-custom input[type='text'] { width:9ch; padding:2px 4px; font:12px/1.4 monospace; }
 .color-custom button:disabled { opacity:.55; cursor:default; }
+@media (pointer:coarse), (max-width:767px) {
+  .color-custom,.color-presets button span { display:none; }
+  .color-presets { grid-template-columns:repeat(6,minmax(0,1fr)); gap:0; }
+  .color-presets button { min-height:44px; justify-content:center; padding:0; }
+  .color-presets i { width:21px; height:21px; border:1px solid color-mix(in srgb,var(--vp-c-text-1) 25%,transparent); }
+  .color-presets button[aria-pressed='true'] { outline:none; background:transparent; }
+  .color-presets button[aria-pressed='true'] i { outline:2px solid var(--vp-c-brand-1); outline-offset:3px; }
+}
 </style>

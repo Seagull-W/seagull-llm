@@ -30,6 +30,9 @@ html[data-visual-style='grace-archive'],
   --grace-panel-muted: #c5c0ad;
   --grace-panel-gold: #e0ca8e;
   --grace-panel-line: #65614e;
+  --ui-radius-sm: 1px; --ui-radius: 1px; --ui-radius-panel: 2px; --ui-radius-pill: 1px;
+  --ui-edge: var(--grace-etch);
+  --ui-control-bg: color-mix(in srgb, var(--grace-etch) 10%, var(--vp-c-bg-alt));
   --grace-sheen: linear-gradient(102deg, #bda56a1c 0%, #bda56a07 36%, transparent 72%);
   /* A small repeating olive grain belongs to metal surfaces, never to the article. */
   --grace-patina: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.3 .62' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .63 0 0 0 0 .60 0 0 0 0 .44 .14 0 0 0 -.035'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23grain)'/%3E%3C/svg%3E");
@@ -89,6 +92,11 @@ html.dark[data-visual-style='grace-archive'],
 }
 
 /* These surfaces use the inventory's dark ground even when the reading page is light. */
+.Layout[data-visual-style='grace-archive'] :is(.VPNavBar, .home-atlas-bar, .search-dialog) {
+  --ui-edge: var(--grace-panel-line); --ui-control-bg: var(--grace-panel);
+  --ui-control-hover: #414135; --ui-control-active: #4c4836;
+  --ui-shadow: inset 0 1px 0 #dbca973b, 0 12px 36px #14140e4d;
+}
 .Layout[data-visual-style='grace-archive'] :is(.VPNavBar, .VPNavScreen, .VPMenu, .search-dialog, .reader-drawer, .style-book, .home-sections, .reading-recommendations) {
   --vp-c-bg: var(--grace-panel);
   --vp-c-bg-alt: var(--grace-deep);
@@ -141,11 +149,6 @@ html.dark[data-visual-style='grace-archive'],
   caret-color: var(--grace-panel-gold);
 }
 .Layout[data-visual-style='grace-archive'] .search-dialog input::placeholder { color: var(--grace-panel-muted); }
-.Layout[data-visual-style='grace-archive'] .search-suggestions button {
-  background: transparent;
-  border-radius: 0;
-  border-bottom: 1px solid var(--grace-panel-line);
-}
 .Layout[data-visual-style='grace-archive'] :is(.search-context, .chapter-card-meta, .update-meta, .article-topics a) {
   color: var(--vp-c-brand-1);
 }
@@ -198,7 +201,6 @@ html.dark[data-visual-style='grace-archive'],
 }
 .Layout[data-visual-style='grace-archive'] .home-sections .home-heading h2 { font-weight: 400; letter-spacing: .105em; color: var(--grace-panel-gold); }
 .Layout[data-visual-style='grace-archive'] .related-link:is(:hover, :focus-visible) { background: var(--grace-sheen); }
-.Layout[data-visual-style='grace-archive'] .home-search,
 .Layout[data-visual-style='grace-archive'] .reading-sequence a {
   border: 0;
   border-block: 1px solid var(--vp-c-divider);

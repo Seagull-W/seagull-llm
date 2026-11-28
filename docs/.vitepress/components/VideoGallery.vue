@@ -158,6 +158,33 @@ time { color: var(--vp-c-text-2); font-size: 12px; }
   display:flex; align-items:center; left:38px; padding:0 8px 0 0; font:600 12px/1 var(--vp-font-family-mono);
 }
 .video-gallery[data-index='pixel'] .cover-fallback { color:#e5efff; background:#243f63; }
+/* The mountain home has a narrow reading column even on a wide screen. */
+.video-gallery[data-index='pixel'].is-preview { container-type:inline-size; }
+.video-gallery[data-index='pixel'].is-preview .video-grid {
+  grid-template-columns:minmax(0,1fr); gap:0;
+  background:color-mix(in srgb,var(--pixel-panel) 58%,transparent);
+}
+.video-gallery[data-index='pixel'].is-preview .video-card {
+  display:grid; grid-template-columns:clamp(90px,30%,170px) minmax(0,1fr); align-items:center;
+  gap:clamp(10px,2.5cqi,18px); padding:clamp(12px,2.5cqi,18px);
+  background:transparent; border:0; border-bottom:1px solid var(--vp-c-divider); box-shadow:none;
+}
+.video-gallery[data-index='pixel'].is-preview .video-card:is(:hover,:focus-visible) { background:var(--ui-control-hover); }
+.video-gallery[data-index='pixel'].is-preview .video-info { min-width:0; padding:0; }
+.video-gallery[data-index='pixel'].is-preview .video-info h3 { font:600 clamp(16px,3.2cqi,19px)/1.5 var(--vp-font-family-base); }
+.video-gallery[data-index='pixel'].is-preview .video-description { -webkit-line-clamp:2; margin:5px 0 0; font-size:13px; }
+.video-gallery[data-index='pixel'].is-preview .watch-link { margin-top:6px; font-size:12px; }
+.video-gallery[data-index='pixel'].is-preview :is(.cover-fallback,.duration,.play-icon) {
+  background:var(--vp-c-bg-alt); color:var(--vp-c-text-1);
+}
+@container (max-width:410px) {
+  .video-gallery[data-index='pixel'].is-preview .video-card { align-items:start; padding:12px 8px; gap:10px; }
+  .video-gallery[data-index='pixel'].is-preview .video-meta { gap:3px 6px; }
+  .video-gallery[data-index='pixel'].is-preview .video-source { padding-right:6px; }
+  .video-gallery[data-index='pixel'].is-preview :is(.duration,.play-icon) { height:20px; bottom:3px; }
+  .video-gallery[data-index='pixel'].is-preview .play-icon { left:3px; width:20px; }
+  .video-gallery[data-index='pixel'].is-preview .duration { left:23px; padding-right:4px; font-size:10px; }
+}
 @media (max-width:639px) {
   .video-gallery[data-index='pixel']:not(.is-preview) .gallery-header { grid-template-columns:60px minmax(0, 1fr); }
   .video-gallery[data-index='pixel'] .video-emblem { width:60px; height:44px; align-self:start; }

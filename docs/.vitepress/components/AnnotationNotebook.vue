@@ -13,7 +13,7 @@ import './notebook.css'
 
 const props = defineProps<{ target?: HTMLElement; document:string; title:string; kind:Kind; docked?:boolean; wideDock?:boolean; boxActive?:boolean }>()
 const open = defineModel<boolean>('open',{required:true})
-const emit = defineEmits<{ boxMode:[active:boolean]; author:[value:boolean]; close:[] }>()
+const emit = defineEmits<{ boxMode:[active:boolean]; author:[value:boolean]; count:[value:number]; close:[] }>()
 const legacy = useNotebook(props.document,props.kind)
 const { records, author, status, conflicts, login, logout, edit, retry, resolveConflicts } = useCloudNotebook(props.document,props.kind)
 const currentById = computed(() => new Map(records.value.map(n => [n.id,n])))
@@ -30,6 +30,7 @@ const annotations = computed(() => records.value.filter((n): n is Annotation => 
   const x=a.anchor.boxes[0], y=b.anchor.boxes[0]
   return x && y ? x.page-y.page || x.y-y.y || x.x-y.x || a.id.localeCompare(b.id) : (a.anchor.start??0)-(b.anchor.start??0)
 }))
+watch(() => annotations.value.length, count => emit('count', count), { immediate:true })
 const papers = computed(() => records.value.filter((n): n is PaperNote => !n.deleted && n.type==='paper').sort((a,b) => Date.parse(b.created)-Date.parse(a.created)))
 const bookmarks = computed(() => records.value.filter((n): n is Bookmark => !n.deleted && n.type==='bookmark').sort((a,b) => a.position.page-b.position.page || a.position.y-b.position.y))
 const markSources = computed<Annotation[]>(previous => {
@@ -135,7 +136,7 @@ async function show(n:Annotation|PaperNote, edit:boolean, locate=false, part=0) 
   active.value=n.id; section.value=n.type; open.value=true
   await nextTick(); await panel.value?.reveal(n,edit)
   const editingInBottomPanel = edit && host.value && getComputedStyle(host.value).containerName === 'notebook-sheet'
-  if (n.type==='annotation' && (locate || editingInBottomPanel)) await focusSource(n,part,edit ? 'if-hidden' : 'center')
+  if (n.type==='annotation' && locate && !editingInBottomPanel) await focusSource(n,part,edit ? 'if-hidden' : 'center')
 }
 function sameAnchor(a:Anchor,b:Anchor) {
   if (a.region || b.region) {
@@ -253,6 +254,7 @@ function toggleBox() { if (author.value) boxMode.value=!boxMode.value }
 function closePanel() {
   open.value = false
   emit('close')
+  if (props.kind==='pdf') nextTick(() => host.value?.closest('.pdf-reader')?.querySelector<HTMLButtonElement>('.notes-toggle')?.focus({preventScroll:true}))
 }
 function openMark(id:string,part:number) { const n=currentById.value.get(id); if (n?.type==='annotation') show(n,false,true,part) }
 defineExpose({toggleBox,pageRendered})
@@ -260,11 +262,11 @@ defineExpose({toggleBox,pageRendered})
 <template>
   <div ref="host" class="annotation-notebook" :class="{'notebook-open':open,'notebook-html':kind==='html','notebook-docked':docked}">
     <NotebookDivider v-show="open" :kind="kind" :docked="docked" />
-    <NotebookPanel v-show="open" ref="panel" v-model:section="section" :kind="kind" :annotations="annotations" :papers="papers" :bookmarks="bookmarks" :active="active" :author="author" :status="status" :conflict="!!conflicts.length" :local-count="localImports.length" :images="sourceImages" :missing="missing" :can-undo="!!undo"
+    <NotebookPanel :shown="open" ref="panel" v-model:section="section" :kind="kind" :annotations="annotations" :papers="papers" :bookmarks="bookmarks" :active="active" :author="author" :status="status" :conflict="!!conflicts.length" :local-count="localImports.length" :images="sourceImages" :missing="missing" :can-undo="!!undo"
       @close="closePanel" @retry="retry" @login="login" @logout="logout" @resolve="resolveConflicts" @import-local="importLocal" @backup="backup" @import="importFile" @undo="restore" @add-paper="addPaper" @add-bookmark="addBookmark()" @bookmark="goToPosition($event.position)" @remove="remove" @body="updateBody" @action="act" @color="recolor" @layout="layout" />
     <Teleport to="body">
       <div v-for="(r,i) in visualRects" :key="i" class="annotation-direct-selection" aria-hidden="true" :style="{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'}" />
-      <SelectionToolbar v-if="author && selection && toolPoint" :point="toolPoint" :pdf="kind==='pdf'" :image-only="!selection.quote" :highlight-color="penColor" @highlight="createAnnotation(selection,'highlight')" @color="highlightSelection" @comment="createAnnotation(selection,'comment')" @favorite="createAnnotation(selection,'favorite')" @copy="copySelection" @bookmark="bookmarkSelection" @dismiss="clearSelection" />
+      <SelectionToolbar v-if="author && selection" :point="toolPoint" :pdf="kind==='pdf'" :image-only="!selection.quote" :highlight-color="penColor" @highlight="createAnnotation(selection,'highlight')" @color="highlightSelection" @comment="createAnnotation(selection,'comment')" @favorite="createAnnotation(selection,'favorite')" @copy="copySelection" @bookmark="bookmarkSelection" @dismiss="clearSelection" />
       <svg v-if="connector" class="annotation-connector" aria-hidden="true"><path :d="connector" /></svg>
       <div v-if="message || boxMode" class="notebook-toast" role="status">
         <template v-if="boxMode">{{kind==='pdf'?'在 PDF 页内拖动框选区域。':'在正文中拖动框选区域。'}}<button @click="toggleBox">取消框选</button></template>
@@ -281,3 +283,9 @@ defineExpose({toggleBox,pageRendered})
     </Teleport>
   </div>
 </template>
+<style scoped>
+.annotation-mark .annotation-number { border-radius:var(--ui-radius-pill); }
+@media (pointer:coarse), (max-width:767px) {
+  .annotation-number::before { content:''; position:absolute; inset:-9px; }
+}
+</style>

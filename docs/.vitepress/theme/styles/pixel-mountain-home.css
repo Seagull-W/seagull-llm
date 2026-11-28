@@ -1,63 +1,75 @@
-/* The picture belongs to the layout so its framing survives the entire scroll. */
+/* A single reading panel leaves the ridge visible while the page scrolls. */
 .Layout.pixel-mountain-home {
   isolation: isolate;
-  background: #1039a0;
-  --mountain-gutter: max(6%, calc((100% - 1440px) / 2));
-  --mountain-measure: min(630px, 45vw);
+  background: var(--mountain-sky);
+  --mountain-gutter: max(5vw, calc((100% - 1440px) / 2));
+  --mountain-measure: min(636px, 45vw);
+  --mountain-section-gap: clamp(32px, 4vw, 52px);
 }
-.dark .Layout.pixel-mountain-home { background: #0c2d7d; }
 .pixel-mountain-world { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.pixel-mountain-world img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 63% 65%; image-rendering: pixelated; }
-.dark .pixel-mountain-world img { filter: brightness(.78); }
-.Layout.pixel-mountain-home .VPNav .VPNavBar { background: var(--vp-nav-bg-color); border-color: var(--vp-c-divider); }
+.pixel-mountain-world img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 63% 65%; image-rendering: pixelated; }
+.dark .pixel-mountain-world img { filter: brightness(.65) contrast(1.08) saturate(.84); }
+.dark .pixel-mountain-world::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 72% 70%, transparent 15%, rgb(15 19 53 / .38) 100%),
+    linear-gradient(to bottom, rgb(16 22 58 / .42), rgb(42 64 106 / .08) 68%, rgb(15 24 45 / .18));
+}
+
+/* Blur the bar rather than the nav wrapper, which also contains the mobile menu. */
+.Layout.pixel-mountain-home .VPNav .VPNavBar.home,
+.Layout.pixel-mountain-home .VPFooter {
+  background: var(--mountain-bar);
+  color: var(--vp-c-text-1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  backdrop-filter: blur(14px) saturate(1.12);
+}
+.Layout.pixel-mountain-home .VPNav .VPNavBar.home { border-bottom: 1px solid var(--mountain-rule); }
 .Layout.pixel-mountain-home .VPNavBar .content-body { background: transparent; }
 .pixel-mountain-home .VPNavBar .visual-logo { filter: none; }
+.Layout.pixel-mountain-home .VPFooter { border-top: 1px solid var(--mountain-rule); box-shadow: none; }
 .pixel-mountain-home .VPHome { margin-bottom: 0; }
-/* Scrolling can put a label over snow. Keep contrast at the letter edges. */
-.pixel-mountain-home :is(.seagull-hero-wordmark, .pixel-cliff-discovery, .pixel-journal, .gallery-header, .closing-line) {
-  text-shadow: 0 0 2px #0c2857, 0 1px 3px #0c2857;
-}
+
 .pixel-mountain-home .VPHome .VPHero {
-  margin: 0;
-  padding: clamp(32px, 6vh, 76px) var(--mountain-gutter) clamp(30px, 5vh, 66px);
+  margin: 0; padding: clamp(36px, 6vh, 76px) var(--mountain-gutter) clamp(28px, 5vh, 60px);
 }
 .pixel-mountain-home .VPHome .VPHero .container { max-width: none; }
 .pixel-mountain-home .home-illustrated-hero { min-height: 0; overflow: visible; background: transparent; border: 0; }
 .pixel-mountain-home .home-illustrated-hero .hero-copy { width: auto; padding: 0; }
-.pixel-mountain-home .seagull-hero-wordmark { font-size: clamp(70px, 7.2vw, 118px); line-height: .98; }
-.pixel-mountain-home .VPHome > .vp-doc {
-  width: auto; max-width: none; margin: 0 var(--mountain-gutter); padding: 0 0 30px;
+.pixel-mountain-home .seagull-hero-wordmark {
+  font-size: clamp(70px, 7.2vw, 118px); line-height: .98; color: #f4f8ff;
+  text-shadow: 0 4px 20px rgb(7 22 47 / .24);
 }
-.pixel-mountain-home .format-home { width: var(--mountain-measure); max-width: 100%; }
-.pixel-mountain-home .VPHome .pixel-journal { display: block; margin-top: clamp(34px,6vh,66px); padding: 0; border: 0; }
+.pixel-mountain-home .VPHome > .vp-doc {
+  width: auto; max-width: none; margin: 0 var(--mountain-gutter); padding: 0 0 var(--mountain-section-gap);
+}
+.pixel-mountain-home .format-home {
+  box-sizing: border-box; width: var(--mountain-measure); max-width: 100%;
+  padding: clamp(20px, 2.4vw, 36px);
+  color: var(--vp-c-text-1); background: var(--mountain-board); border: 1px solid var(--mountain-rule);
+  box-shadow: inset 0 1px var(--mountain-glint);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.pixel-mountain-home .VPHome .pixel-journal { display: block; margin-top: var(--mountain-section-gap); padding: 0; border: 0; }
 .pixel-mountain-home .VPHome .pixel-journal h2 { padding-bottom: 10px; border-bottom: 1px solid var(--vp-c-divider); font: 600 clamp(24px,2vw,32px)/1.35 'Seagull Academic Serif', SimSun, serif; }
 .pixel-mountain-home .pixel-journal ul { gap: 0; }
 .pixel-mountain-home .pixel-journal li { gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--vp-c-divider); }
 .pixel-mountain-home .pixel-journal li a { font-weight: 400; }
-.pixel-mountain-home .VPHome .video-gallery { padding: clamp(30px,6vh,66px) 0 0; }
+.pixel-mountain-home .VPHome .video-gallery { padding: var(--mountain-section-gap) 0 0; }
 .pixel-mountain-home .video-gallery .gallery-header { border: 0; padding: 0 0 10px; margin-bottom: 14px; border-bottom: 1px solid var(--vp-c-divider); }
 .pixel-mountain-home .video-gallery .gallery-header h2 { font: 600 clamp(24px,2vw,32px)/1.35 'Seagull Academic Serif', SimSun, serif; }
 .pixel-mountain-home .video-gallery .gallery-header h2::before { content: none; }
-.pixel-mountain-home .video-gallery .video-card { --pixel-panel: #142e52; }
 .pixel-mountain-home .VPHome .video-gallery .gallery-intro { display: none; }
-.pixel-mountain-home .home-colophon .closing-line { border-top: 1px solid var(--vp-c-divider); }
-.pixel-mountain-home .home-colophon .closing-line a { display: flex; align-items: center; min-height: 44px; }
-.pixel-mountain-home .home-colophon .closing-line a:first-child { margin-left: 0; }
-.Layout.pixel-mountain-home .VPFooter { background: rgb(6 22 43 / .76); border-top: 1px solid var(--vp-c-divider); box-shadow: none; }
+
 @media (min-width: 640px) and (max-width: 1000px) {
-  .Layout.pixel-mountain-home { --mountain-measure: 52vw; }
+  .Layout.pixel-mountain-home { --mountain-measure: clamp(370px, 54vw, 520px); }
 }
 @media (max-width: 639px) {
-  .Layout.pixel-mountain-home { --mountain-gutter: clamp(14px, 4.6vw, 24px); --mountain-measure: 100%; }
-  .pixel-mountain-world img { object-position: left 52%; }
-  .pixel-mountain-home .VPHome .VPHero { padding-top: 28px; padding-bottom: clamp(98px, 27svh, 224px); }
-  .pixel-mountain-home .seagull-hero-wordmark { font-size: clamp(43px, 11vw, 68px); }
-  .pixel-mountain-home .VPHome .format-home :is(.cliff-reading, .cliff-directory, .pixel-journal, .video-gallery, .closing-line) {
-    padding: 17px 0;
-  }
-  .pixel-mountain-home :is(.pixel-cliff-discovery, .pixel-journal, .gallery-header, .closing-line) {
-    -webkit-text-stroke: 2px #142f5e;
-    paint-order: stroke fill;
-  }
-  .pixel-mountain-home .VPHome .format-home :is(.pixel-journal, .video-gallery) { margin-top: 22px; }
+  .Layout.pixel-mountain-home { --mountain-gutter: clamp(16px, 5vw, 28px); --mountain-measure: 100%; --mountain-section-gap: 32px; }
+  .pixel-mountain-world img { object-position: 18% 52%; }
+  /* The summit sits roughly 72% down the portrait. Keep it above the sheet edge. */
+  .pixel-mountain-home .VPHome .VPHero { min-height: calc(83svh - var(--vp-nav-height)); padding-block: clamp(32px, 6svh, 52px) 20px; }
+  .pixel-mountain-home .seagull-hero-wordmark { font-size: clamp(48px, 13vw, 76px); }
+  .pixel-mountain-home .VPHome > .vp-doc { margin: 0; padding: 0; }
+  .pixel-mountain-home .format-home { border-inline: 0; padding: 22px var(--mountain-gutter) 16px; }
 }

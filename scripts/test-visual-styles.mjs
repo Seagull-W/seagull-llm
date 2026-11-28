@@ -8,7 +8,7 @@ import { join, sep } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import sharp from 'sharp'
-import { closingImageFor, gracePortraitMedia, heroImageFor, heroMediaFor, pageArtPreload, visualStyles, resolveVisualStyle, visualStyleBoot } from '../docs/.vitepress/theme/visual-styles.ts'
+import { closingImageFor, gracePortraitMedia, hasHomeSearch, heroImageFor, heroMediaFor, pageArtPreload, visualStyles, resolveVisualStyle, visualStyleBoot } from '../docs/.vitepress/theme/visual-styles.ts'
 import { pixelArtPalettes, pixelDaylightMatrix } from '../docs/.vitepress/theme/pixel-daylight.ts'
 import { pixelSectionArtwork } from '../docs/.vitepress/components/section-artwork.ts'
 import { graceParties, graceCharacterFor, graceReadingPortraits, readingPortraitFor, portraitPath } from '../docs/.vitepress/components/grace-characters.ts'
@@ -185,6 +185,13 @@ test('both reading appearances cycle through all five distinct cutouts on the sa
     const { min, max } = (await image.stats()).channels[3]
     assert.deepEqual([min, max], [0, 255], asset)
   }
+})
+
+test('paper and cinema put search below the hero while pixel and grace keep it in the navbar', () => {
+  assert.equal(hasHomeSearch(visualStyles['paper-coast']), true)
+  assert.equal(hasHomeSearch(visualStyles['along-the-way']), true)
+  assert.equal(hasHomeSearch(visualStyles['pixel-voyage']), false)
+  assert.equal(hasHomeSearch(visualStyles['grace-archive']), false)
 })
 
 test('the pixel homepage uses its landscape and portrait mountain crops in both appearances', async () => {

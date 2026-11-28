@@ -2,6 +2,16 @@
 
 /* Shared UI tokens. Each visual style supplies its palette. */
 :root {
+  --ui-radius-sm: 4px;
+  --ui-radius: 8px;
+  --ui-radius-panel: 12px;
+  --ui-radius-pill: 999px;
+  --ui-ease: cubic-bezier(.22, 1, .36, 1);
+  --ui-edge: var(--vp-c-divider);
+  --ui-control-bg: var(--vp-c-bg-soft);
+  --ui-control-hover: color-mix(in srgb, var(--vp-c-brand-1) 9%, var(--vp-c-bg-alt));
+  --ui-control-active: color-mix(in srgb, var(--vp-c-brand-1) 15%, var(--vp-c-bg-alt));
+  --ui-shadow: 0 12px 38px -12px rgb(10 24 32 / .34), 0 2px 6px rgb(10 24 32 / .08);
   --vp-font-family-base:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
   --vp-font-family-mono:'Cascadia Code',Consolas,monospace;
   --section-accent:var(--vp-c-brand-1); --section-tint:var(--vp-c-bg-soft);
@@ -11,6 +21,13 @@
 }
 body,.Layout { background:var(--vp-c-bg); }
 body { min-width:0; }
+.ui-keycap {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.7em; padding: 2px 5px; white-space: nowrap;
+  font: 500 11px/1.35 var(--vp-font-family-mono);
+  color: var(--vp-c-text-2); background: var(--ui-control-bg);
+  border: 1px solid var(--ui-edge); border-bottom-width: 2px; border-radius: var(--ui-radius-sm);
+}
 :where(a,button,input,select,summary,[tabindex="0"]):focus-visible { outline:2px solid var(--vp-c-brand-1); outline-offset:3px; }
 button,summary,select { cursor:pointer; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
@@ -105,5 +122,19 @@ button,summary,select { cursor:pointer; }
   .VPHome .video-gallery { padding-top:32px; }
   .Layout.chapter-index .vp-doc .document-intro { padding-bottom:18px; margin-bottom:22px; }
 }
-@media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; } }
+@media (prefers-reduced-motion: no-preference) {
+  :where(.seagull-nav-actions, .home-discover, .search-suggestions, .selection-row, .notebook-panel) button:enabled:active {
+    translate: 0 1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-delay: 0s !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
+    transition-duration: 0s !important;
+  }
+}
 @media print { .reading-progress,.reader-tools,.reader-toc { display:none; } }

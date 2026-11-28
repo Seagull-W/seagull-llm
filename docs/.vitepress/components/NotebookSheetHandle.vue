@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
+
+const expanded = defineModel<boolean>('expanded', { required:true })
+const emit = defineEmits<{ close:[] }>()
+const handle = ref<HTMLButtonElement>()
+let drag: { host:HTMLElement; id:number; y:number; height:number; available:number } | undefined
+let moved = false
+
+function start(event:PointerEvent) {
+  if (event.button !== 0 || !event.isPrimary) return
+  const host = handle.value?.closest<HTMLElement>('.annotation-notebook')
+  if (!host) return
+  moved = false
+  drag = { host, id:event.pointerId, y:event.clientY, height:host.clientHeight, available:window.visualViewport?.height ?? window.innerHeight }
+  handle.value!.setPointerCapture(event.pointerId)
+}
+function move(event:PointerEvent) {
+  if (!drag || drag.id !== event.pointerId) return
+  const distance = drag.y - event.clientY
+  if (!moved && Math.abs(distance) < 5) return
+  moved = true
+  const height = Math.max(0, Math.min(drag.available * .88, drag.height + distance))
+  drag.host.style.setProperty('--notebook-drag-height', height + 'px')
+  drag.host.classList.add('sheet-dragging')
+}
+function reset() {
+  if (!drag) return
+  drag.host.classList.remove('sheet-dragging')
+  drag.host.style.removeProperty('--notebook-drag-height')
+  drag = undefined
+}
+function end(event:PointerEvent) {
+  if (!drag || drag.id !== event.pointerId) return
+  const released = (drag.height + drag.y - event.clientY) / drag.available
+  if (moved) {
+    if (released < .26) emit('close')
+    else expanded.value = released > .68
+  }
+  reset()
+}
+function toggle(event:MouseEvent) {
+  // Pointer capture also produces a click after a completed drag.
+  if (event.detail === 0 || !moved) expanded.value = !expanded.value
+}
+onBeforeUnmount(reset)
+</script>
+<template>
+  <button ref="handle" type="button" class="notebook-sheet-handle"
+    :aria-label="expanded ? '将笔记缩至半屏' : '展开笔记至全屏'" :aria-expanded="expanded"
+    @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="reset" @lostpointercapture="reset"
+    @keydown.up.prevent="expanded=true" @keydown.down.prevent="expanded ? expanded=false : emit('close')" @click="toggle">
+    <span aria-hidden="true"></span>
+  </button>
+</template>

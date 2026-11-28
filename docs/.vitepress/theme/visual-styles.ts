@@ -126,6 +126,9 @@ export const defaultVisualStyle: VisualStyleId = 'paper-coast'
 export const visualStyleStorageKey = 'seagull-visual-style'
 export const heroMobileMedia = '(max-width: 639px)'
 export const gracePortraitMedia = '(max-aspect-ratio: 1/1)'
+export function hasHomeSearch(style: VisualStyle): boolean {
+  return style.iconSet === 'paper' || style.iconSet === 'cinema'
+}
 export function heroMediaFor(style: VisualStyle) {
   return style.iconSet === 'grace' ? gracePortraitMedia : heroMobileMedia
 }

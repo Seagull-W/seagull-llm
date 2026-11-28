@@ -36,6 +36,9 @@ export function useAnnotationSource(options: {
   const marks = shallowRef<Mark[]>([]), missing = shallowRef<string[]>([])
   const selection = shallowRef<Anchor>(), toolPoint = shallowRef<Point & { bottom: number }>()
   const visualRects = shallowRef<DOMRect[]>([])
+  let selectedTextRange: Range | undefined
+  let selectionFrame = 0
+  let collapseTimer: ReturnType<typeof setTimeout> | undefined
   let direct = false, suppressClick = false, consumedEnter = false
   const boxMode = ref(false), sourceImages = shallowRef(new Map<string,string>()), connector = ref('')
   const scroller = () => target()?.closest<HTMLElement>('.pdf-scroll')
@@ -46,8 +49,33 @@ export function useAnnotationSource(options: {
   const rendered = new Map<number,number>()
   const imageStamps = new Map<string,{ id:string; anchor:Anchor; stamp:string }>()
   const ranges = new Map<Anchor, Range>()
+  let articleIndex: { root:Element; nodes:Text[]; text:string; offsets:Map<Node,number> } | undefined
   let drag: { element: HTMLElement; id: number; start: Point; manual:boolean; preview?: HTMLElement } | undefined
 
+  function indexedArticle(root:Element) {
+    if (articleIndex?.root === root) return articleIndex
+    const nodes = textNodes(root), offsets = new Map<Node,number>()
+    let offset = 0
+    for (const node of nodes) { offsets.set(node,offset); offset += node.length }
+    articleIndex = { root, nodes, offsets, text:nodes.map(n => n.data).join('') }
+    return articleIndex
+  }
+  function rangeOffset(range: Range, start: boolean, index: ReturnType<typeof indexedArticle>) {
+    const node = start ? range.startContainer : range.endContainer
+    const offset = index.offsets.get(node)
+    if (offset !== undefined) return offset + (start ? range.startOffset : range.endOffset)
+    // Select-all and native handles at paragraph edges can end between DOM
+    // children. Locate the next indexed text node at that element boundary.
+    const boundary = range.cloneRange()
+    boundary.collapse(start)
+    let left = 0, right = index.nodes.length
+    while (left < right) {
+      const mid = (left + right) >>> 1
+      if (boundary.comparePoint(index.nodes[mid], 0) < 0) left = mid + 1
+      else right = mid
+    }
+    return index.offsets.get(index.nodes[left]) ?? index.text.length
+  }
   function rects(a: Anchor) {
     if (kind === 'pdf') {
       const bounds = new Map<number,DOMRect>()
@@ -66,10 +94,10 @@ export function useAnnotationSource(options: {
       const el = locateHtmlRegion(root,a.region), box = el && visibleRegionBounds(el,a.region,root)
       return box ? [box] : []
     }
-    const cached = ranges.get(a)
+    const cached = (a === selection.value && selectedTextRange) || ranges.get(a)
     if (cached) return Array.from(cached.getClientRects())
-    const nodes = textNodes(root)
-    return Array.from(htmlRange(a, nodes, nodes.map(n => n.data).join(''))?.getClientRects() ?? [])
+    const {nodes,text} = indexedArticle(root)
+    return Array.from(htmlRange(a,nodes,text)?.getClientRects() ?? [])
   }
   function visibleArea() {
     const r = scroller()?.getBoundingClientRect()
@@ -90,7 +118,7 @@ export function useAnnotationSource(options: {
       ranges.clear()
       const parents = new Map<number, HTMLElement>()
       const nextBadgeY = new Map<number, number>()
-      const nodes = kind === 'html' ? textNodes(root) : [], text = nodes.map(n => n.data).join('')
+      const article = kind === 'html' && options.annotations.value.length ? indexedArticle(root) : undefined
       for (const [i, n] of options.annotations.value.entries()) {
         const base = { id: n.id, number: i + 1, filled: n.highlighted, color: n.highlightColor }
         if (kind === 'pdf') {
@@ -122,7 +150,7 @@ export function useAnnotationSource(options: {
             style: { left:r.x+scrollX+'px', top:r.y+scrollY+'px', width:r.width+'px', height:r.height+'px' } })
           if (options.showing()) updateHtmlImage(n,el)
         } else {
-          const range = htmlRange(n.anchor, nodes, text)
+          const range = article && htmlRange(n.anchor, article.nodes, article.text)
           if (!range) { lost.push(n.id); continue }
           ranges.set(n.anchor,range)
           Array.from(range.getClientRects()).forEach((r, part) => {
@@ -162,22 +190,19 @@ export function useAnnotationSource(options: {
       if (anchor.boxes.length > 1000) { options.notice('选区过长，请分段批注。'); return }
       selection.value = anchor
     } else {
-      const nodes = textNodes(root)
-      let offset = 0, start = -1, end = -1
-      for (const node of nodes) {
-        if (node === range.startContainer) start = offset + range.startOffset
-        if (node === range.endContainer) end = offset + range.endOffset
-        offset += node.length
-      }
-      if (start < 0 || end < start) return
-      const text = nodes.map(n => n.data).join(''), raw = text.slice(start, end), exact = raw.trim()
+      const index = indexedArticle(root), text = index.text
+      let start = rangeOffset(range,true,index)
+      const raw = text.slice(start,rangeOffset(range,false,index)), exact = raw.trim()
       if (!exact) return
       start += raw.length - raw.trimStart().length
+      selectedTextRange = range.cloneRange()
       selection.value = { quote: exact, boxes: [], start, prefix: text.slice(Math.max(0,start-40),start), suffix: text.slice(start+exact.length,start+exact.length+40) }
     }
     updateLayout()
   }
   function resetSelection() {
+    clearTimeout(collapseTimer)
+    selectedTextRange = undefined
     direct = false; selection.value = undefined; toolPoint.value = undefined; visualRects.value = []
   }
   function clearSelection() {
@@ -346,9 +371,13 @@ export function useAnnotationSource(options: {
     const el = e.target as Element
     if (el.closest('.selection-actions') || !e.isPrimary || e.button !== 0) return
     suppressClick = false
-    if (!e.shiftKey) clearSelection()
     const root = target()
     selecting = !!root?.contains(el)
+    // Let the browser move its native touch handles. Clearing the range here
+    // would dismiss both the handles and the actions before the drag finishes.
+    const nativeTouch = e.pointerType === 'touch' && selecting && !boxMode.value
+    clearTimeout(collapseTimer)
+    if (!e.shiftKey && !nativeTouch) clearSelection()
     const manual = boxMode.value
     const element = kind === 'pdf' ? el.closest<HTMLElement>('.page') : manual ? root : undefined
     if (!selecting || !element) return
@@ -405,15 +434,27 @@ export function useAnnotationSource(options: {
       }
       return
     }
-    if (target()?.contains(e.target as Node)) requestAnimationFrame(capture)
+    if (target()?.contains(e.target as Node)) selectionChanged()
   }
   function selectionChanged() {
-    if (selecting || drag) return
-    // Moving focus into the palette can collapse the browser range. Keep the
-    // captured anchor until the author applies a color or leaves the toolbar.
-    if (selection.value && document.activeElement?.closest('.selection-actions')) return
-    if (ownedRange()) capture()
-    else if (!direct || !window.getSelection()?.isCollapsed) resetSelection()
+    if (!options.editable() || selecting || drag || selectionFrame) return
+    selectionFrame = requestAnimationFrame(() => {
+      selectionFrame = 0
+      if (selecting || drag) return
+      // The desktop custom-color inputs may take focus and collapse the range.
+      if (selection.value && document.activeElement?.closest('.selection-actions')) return
+      clearTimeout(collapseTimer)
+      if (ownedRange()) { capture(); return }
+      if (!selection.value || (direct && window.getSelection()?.isCollapsed)) return
+      // Mobile browsers briefly report a collapsed range between handle updates.
+      collapseTimer = setTimeout(() => {
+        if (!selecting && !ownedRange() && !document.activeElement?.closest('.selection-actions')) resetSelection()
+      }, 140)
+    })
+  }
+  function pointerCancelled() {
+    cancelDrag()
+    selectionChanged()
   }
   function click(e: MouseEvent) {
     if (!target()?.contains(e.target as Node)) return
@@ -468,11 +509,15 @@ export function useAnnotationSource(options: {
   }
   function bind() {
     observer?.disconnect(); resize?.disconnect()
+    articleIndex = undefined
     const root = target()
     if (!root) return
     observer = new MutationObserver(changes => {
-      if (changes.some(c => Array.from(c.removedNodes).some(n => n instanceof Element && n.matches('.notebook-marks')) ||
-        Array.from(c.addedNodes).some(n => n instanceof Element && !n.closest('.notebook-marks,.annotation-drag')) || c.type === 'characterData')) rebuild()
+      if (kind === 'html') {
+        articleIndex = undefined
+        rebuild()
+      } else if (changes.some(c => Array.from(c.removedNodes).some(n => n instanceof Element && n.matches('.notebook-marks')) ||
+        Array.from(c.addedNodes).some(n => n instanceof Element && !n.closest('.notebook-marks,.annotation-drag')))) rebuild()
     })
     observer.observe(root, { childList:true, subtree:true, characterData:kind==='html' })
     resize = new ResizeObserver(rebuild); resize.observe(root)
@@ -495,42 +540,25 @@ export function useAnnotationSource(options: {
   function sourceLoaded(event: Event) {
     if (event.target instanceof HTMLImageElement && target()?.contains(event.target)) rebuild()
   }
-  let keyboardResizeTimer: ReturnType<typeof setTimeout> | undefined
-  function monitorKeyboard(viewport: VisualViewport, signal: AbortSignal) {
-    let settledHeight = viewport.height
-    viewport.addEventListener('resize', () => {
-      clearTimeout(keyboardResizeTimer)
-      keyboardResizeTimer = setTimeout(() => {
-        const heightLost = settledHeight - viewport.height
-        settledHeight = viewport.height
-        // Browser bars can also resize the viewport during normal reading.
-        if (heightLost < 100 || viewport.scale !== 1) return
-        const field = document.activeElement
-        const panel = options.panel.value
-        if (!options.showing() || !(field instanceof HTMLTextAreaElement) || !panel?.contains(field) || getComputedStyle(panel).containerName !== 'notebook-sheet') return
-        const note = options.annotations.value.find(n => n.id === options.active.value)
-        if (note) void focusSource(note, partIndex, 'if-hidden')
-      }, 100)
-    }, { signal })
-  }
   let events: AbortController
   onMounted(() => {
     mounted=true; bind(); events=new AbortController()
     const listener = { signal:events.signal, capture:true }
     document.addEventListener('pointerdown',down,listener); document.addEventListener('pointermove',move,listener)
-    document.addEventListener('pointerup',up,listener); document.addEventListener('pointercancel',cancelDrag,listener)
+    document.addEventListener('pointerup',up,listener); document.addEventListener('pointercancel',pointerCancelled,listener)
     document.addEventListener('selectionchange',selectionChanged,{ signal:events.signal })
     document.addEventListener('click',click,listener)
     document.addEventListener('keydown',keydown,listener)
     document.addEventListener('keyup',keyup,listener)
     window.addEventListener('scroll',scrollChanged,listener); window.addEventListener('resize',rebuild,{ signal:events.signal })
     if (kind === 'html') document.addEventListener('load',sourceLoaded,listener)
-    if (window.visualViewport) monitorKeyboard(window.visualViewport, events.signal)
+    window.visualViewport?.addEventListener('resize', layout, { signal:events.signal })
+    window.visualViewport?.addEventListener('scroll', layout, { signal:events.signal })
     document.fonts.ready.then(rebuild)
   })
   onBeforeUnmount(() => {
     mounted=false; events?.abort(); observer?.disconnect(); resize?.disconnect(); cardResize?.disconnect()
-    clearTimeout(keyboardResizeTimer)
+    clearTimeout(collapseTimer); cancelAnimationFrame(selectionFrame)
     cancelAnimationFrame(geometryFrame); cancelAnimationFrame(layoutFrame); cancelDrag()
     target()?.classList.remove(boxClass)
     target()?.querySelectorAll('.notebook-marks').forEach(el => el.remove())

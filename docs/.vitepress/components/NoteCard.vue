@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { anchorLabel, isVisualPart, type Annotation, type PaperNote } from './annotations'
 import ReaderIcon from './ReaderIcon.vue'
 import NoteEditor from './NoteEditor.vue'
@@ -24,6 +24,8 @@ function chooseColor(color: string | undefined) {
   void toggleColor()
 }
 const excerptOpen = ref(true)
+const writingQuoteOpen = ref(false)
+watch(() => props.mode, () => { writingQuoteOpen.value=false })
 const previews = computed(() => {
   const n = props.note
   if (n.type !== 'annotation') return []
@@ -75,6 +77,14 @@ function act(name: CardAction,part?:number) {
     <template v-if="note.type==='annotation'">
       <HighlightColorPicker v-if="author && picking" :id="pickerId" ref="picker" :color="note.highlightColor" @color="chooseColor" @close="toggleColor" />
       <div v-if="note.anchor.quote || note.anchor.region?.label || previews.length" class="note-excerpt">
+        <button v-if="mode==='edit'" type="button" class="writing-quote" :aria-expanded="writingQuoteOpen"
+          aria-label="展开或折叠原文摘录" @pointerdown.prevent @click="writingQuoteOpen=!writingQuoteOpen">
+          <ReaderIcon name="next" />
+          <span>{{ note.anchor.quote || note.anchor.region?.label || '查看原文区域' }}</span>
+        </button>
+        <div v-if="mode==='edit' && writingQuoteOpen && previews.length" class="writing-source-images">
+          <img v-for="p in previews" :key="p.part" :src="p.image" alt="所选原文区域" />
+        </div>
         <button class="note-excerpt-toggle" :aria-expanded="excerptOpen" @click="excerptOpen=!excerptOpen">
           {{ note.anchor.quote ? '原文摘录' : '原文区域' }}<ReaderIcon name="next" />
         </button>
@@ -93,11 +103,4 @@ function act(name: CardAction,part?:number) {
 <style scoped>
 .note-card-actions .note-color-trigger { min-width:28px; min-height:28px; }
 .note-color-trigger i { width:13px; height:13px; border-radius:50%; border:1px solid var(--nw-muted); background:var(--nw-accent); }
-</style>
-<style>
-@container notebook-sheet (min-width:0px) {
-  .notebook-panel .note-card.is-editing { margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
-  .note-card.is-editing .note-card-head,
-  .note-card.is-editing:not(:has(.note-hint)) .note-excerpt { display:none; }
-}
 </style>

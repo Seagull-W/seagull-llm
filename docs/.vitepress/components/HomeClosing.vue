@@ -54,15 +54,11 @@ onUnmounted(() => {
 
 <style scoped>
 .home-colophon { max-width:1120px; margin:20px auto 0; }
-.pixel-closing-frame { --hunt-ratio:3.2; position:relative; margin-top:32px; }
+.home-colophon[data-index='pixel'] { margin-top:var(--mountain-section-gap,clamp(32px,4vw,52px)); }
+.pixel-closing-frame { --hunt-ratio:3.2; position:relative; padding-bottom:44px; }
 .hunt-land {
   display:block; width:100%; height:auto; aspect-ratio:var(--hunt-ratio); object-fit:cover;
-  background:#789793; image-rendering:pixelated; pointer-events:none;
-}
-.dark .hunt-land { background:#273950; }
-@media(max-width:760px) {
-  /* The mobile controls sit below the landscape, including while they load. */
-  .pixel-closing-frame { margin-top:22px; padding-bottom:44px; }
+  background:var(--pixel-panel); image-rendering:pixelated; pointer-events:none;
 }
 @media(max-width:639px) {
   .pixel-closing-frame { --hunt-ratio:2.05; }
@@ -75,5 +71,7 @@ html[data-visual-style]:not([data-visual-style='paper-coast']) .paper-closing-sc
 .closing-line i { margin-left:8px; font:italic 15px Georgia,serif; }
 .home-colophon[data-index='paper'] .closing-line { font-family:'Seagull Academic Serif',SimSun,serif; letter-spacing:.04em; }
 .home-colophon[data-index='pixel'] .closing-line { border:0; font-family:var(--vp-font-family-mono); }
+.home-colophon[data-index='pixel'] .closing-line a { display:inline-flex; align-items:center; min-height:44px; }
+.home-colophon[data-index='pixel'] .closing-line a:first-child { margin-inline-start:0; }
 .home-colophon[data-index='grace'] .closing-line { color:var(--vp-c-brand-1); font-family:var(--grace-serif); border:0; }
 </style>
