@@ -4,7 +4,7 @@ import { onBeforeUnmount, ref } from 'vue'
 const expanded = defineModel<boolean>('expanded', { required:true })
 const emit = defineEmits<{ close:[] }>()
 const handle = ref<HTMLButtonElement>()
-let drag: { host:HTMLElement; id:number; y:number; height:number; available:number } | undefined
+let drag: { host:HTMLElement; id:number; y:number; fraction:number; snapHeight:number } | undefined
 let moved = false
 
 function start(event:PointerEvent) {
@@ -12,7 +12,12 @@ function start(event:PointerEvent) {
   const host = handle.value?.closest<HTMLElement>('.annotation-notebook')
   if (!host) return
   moved = false
-  drag = { host, id:event.pointerId, y:event.clientY, height:host.clientHeight, available:window.visualViewport?.height ?? window.innerHeight }
+  const style = getComputedStyle(host)
+  const basis = style.getPropertyValue('--notebook-snap-height').trim()
+  // Registered CSS lengths resolve to px. Older engines use the layout viewport.
+  const snapHeight = basis.endsWith('px') ? parseFloat(basis) : document.documentElement.clientHeight
+  if (snapHeight <= 0) return
+  drag = { host, id:event.pointerId, y:event.clientY, fraction:Number(style.getPropertyValue('--notebook-sheet-fraction')), snapHeight }
   handle.value!.setPointerCapture(event.pointerId)
 }
 function move(event:PointerEvent) {
@@ -20,7 +25,7 @@ function move(event:PointerEvent) {
   const distance = drag.y - event.clientY
   if (!moved && Math.abs(distance) < 5) return
   moved = true
-  const fraction = Math.max(0, Math.min(.88, (drag.height + distance) / drag.available))
+  const fraction = Math.max(0, Math.min(.88, drag.fraction + distance / drag.snapHeight))
   drag.host.style.setProperty('--notebook-sheet-fraction', String(fraction))
   drag.host.classList.add('sheet-dragging')
 }
@@ -32,7 +37,7 @@ function reset() {
 }
 function end(event:PointerEvent) {
   if (!drag || drag.id !== event.pointerId) return
-  const released = (drag.height + drag.y - event.clientY) / drag.available
+  const released = drag.fraction + (drag.y - event.clientY) / drag.snapHeight
   if (moved) {
     if (released < .26) emit('close')
     else expanded.value = released > .68

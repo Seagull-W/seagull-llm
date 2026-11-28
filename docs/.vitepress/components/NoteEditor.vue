@@ -89,7 +89,7 @@ function insert(before: string, after = '', placeholder = '文字') {
         <div v-if="showPreview && modelValue.trim()" class="note-rendered" v-html="formatted" />
         <p v-else class="note-empty-body">输入后在这里预览文字和公式。</p>
       </section>
-      <div class="editor-actions" role="group" aria-label="编辑工具" @pointerdown.prevent>
+      <div class="editor-actions" role="group" aria-label="编辑工具" @mousedown.prevent>
         <button type="button" class="note-formula" aria-label="插入行内公式" title="插入行内公式" @click="insert('$', '$', 'x')"><span aria-hidden="true">ƒ<sub>x</sub></span><span class="formula-label">公式</span></button>
         <button type="button" class="quick-format" aria-label="插入粗体" @click="insert('**', '**')">粗体</button>
         <button type="button" class="quick-format" aria-label="插入列表" @click="insert('- ')">列表</button>
@@ -99,7 +99,7 @@ function insert(before: string, after = '', placeholder = '文字') {
         </button>
         <button type="button" class="note-done" title="完成（Ctrl / ⌘ + Enter）" @click="emit('mode', 'read')"><ReaderIcon name="check" />完成</button>
       </div>
-      <div v-show="showFormats" :id="id + '-formats'" class="format-tools" role="group" aria-label="Markdown 与 LaTeX 格式" @pointerdown.prevent>
+      <div v-show="showFormats" :id="id + '-formats'" class="format-tools" role="group" aria-label="Markdown 与 LaTeX 格式" @mousedown.prevent>
         <button type="button" @click="insert('## ')">标题</button>
         <button type="button" class="desktop-format" @click="insert('**', '**')">粗体</button>
         <button type="button" class="desktop-format" @click="insert('- ')">列表</button>

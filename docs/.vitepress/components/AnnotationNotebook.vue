@@ -6,6 +6,7 @@ import SelectionToolbar from './SelectionToolbar.vue'
 import { useAnnotationSource, type SourceAction } from './useAnnotationSource'
 import { useCloudNotebook } from './useCloudNotebook'
 import { useNotebook } from './useNotebook'
+import { notebookViewport } from './notebook-viewport'
 import { cropPdfBox } from './pdf-selection'
 import { isHighlightColor, jsonBackup, markdownBackup, newerEntry, parseBackup, type Anchor, type Annotation, type Bookmark, type Entry, type Kind, type PaperNote } from './annotations'
 import type { CardAction } from './NoteCard.vue'
@@ -103,17 +104,30 @@ onBeforeUnmount(() => {
   if (props.kind==='html') document.body.classList.remove('annotation-html-open')
 })
 
-// Mobile keyboards can shrink and pan the visual viewport while fixed elements
-// still use the full layout viewport. Share the inset with the article/PDF too.
+// Share the visible bounds with the sheet and the reading area behind it.
 watch([open, host], ([shown, element], _, onCleanup) => {
   if (!shown || !element) return
   const viewport = window.visualViewport
   const owner = props.kind === 'html' ? document.body : element.closest<HTMLElement>('.pdf-reader')
   if (!viewport || !owner) return
+  let snapWidth = 0
   const update = () => {
-    const inset = Math.max(0, document.documentElement.clientHeight - viewport.height - viewport.offsetTop)
+    const { clientHeight:layoutHeight, clientWidth } = document.documentElement
+    // Some mobile hosts resize the layout viewport as well as the visual one.
+    // Keep the pre-keyboard snap height until a rotation or width change.
+    if (clientWidth !== snapWidth) {
+      snapWidth = clientWidth
+      owner.style.removeProperty('--notebook-session-height')
+      if (window.matchMedia('(pointer: coarse)').matches) {
+        const basis = getComputedStyle(element).getPropertyValue('--notebook-snap-height').trim()
+        owner.style.setProperty('--notebook-session-height', basis.endsWith('px') ? basis : layoutHeight + 'px')
+      }
+    }
+    const ownerBottom = props.kind === 'pdf' ? owner.getBoundingClientRect().bottom : layoutHeight
+    const { top, height, inset } = notebookViewport(layoutHeight, viewport, ownerBottom)
+    owner.style.setProperty('--notebook-viewport-top', top + 'px')
     owner.style.setProperty('--notebook-viewport-inset', inset + 'px')
-    owner.style.setProperty('--notebook-viewport-height', viewport.height + 'px')
+    owner.style.setProperty('--notebook-viewport-height', height + 'px')
   }
   update()
   viewport.addEventListener('resize', update)
@@ -123,6 +137,8 @@ watch([open, host], ([shown, element], _, onCleanup) => {
     viewport.removeEventListener('resize', update)
     viewport.removeEventListener('scroll', update)
     window.removeEventListener('resize', update)
+    owner.style.removeProperty('--notebook-session-height')
+    owner.style.removeProperty('--notebook-viewport-top')
     owner.style.removeProperty('--notebook-viewport-inset')
     owner.style.removeProperty('--notebook-viewport-height')
   })

@@ -172,20 +172,34 @@ body > .annotation-mark.is-region.is-filled,
   inherits:false;
   initial-value:.48;
 }
+@property --notebook-snap-height {
+  syntax:"<length>";
+  inherits:false;
+  initial-value:0px;
+}
 /* Reserve space for the settled sheet. Only the sheet resizes during a drag. */
 .annotation-notebook, .pdf-body, body.annotation-html-open {
+  --notebook-snap-height:var(--notebook-session-height,100svh);
   --notebook-sheet-fraction:.48;
-  --notebook-sheet-height:calc(var(--notebook-viewport-height,100dvh) * var(--notebook-sheet-fraction));
+  --notebook-snap-top:calc(var(--notebook-snap-height) * (1 - var(--notebook-sheet-fraction)));
+  --notebook-sheet-top:var(--notebook-snap-top);
+  --notebook-sheet-height:max(0px,calc(var(--notebook-viewport-height,100dvh) - var(--notebook-sheet-top)));
 }
 .annotation-notebook:has(> .is-expanded), .pdf-body:has(> .annotation-notebook > .is-expanded),
 body.annotation-html-open:has(> .notebook-html > .is-expanded) {
   --notebook-sheet-fraction:.88;
 }
+/* Leave room for the editor controls even with a landscape keyboard. */
+.annotation-notebook:has(> .is-writing), .pdf-body:has(> .annotation-notebook > .is-writing) {
+  --notebook-editor-space:180px;
+  --notebook-sheet-top:min(var(--notebook-snap-top),max(0px,calc(var(--notebook-viewport-height,100dvh) - var(--notebook-editor-space))));
+}
 @media(max-width:1099px) {
-  body.annotation-html-open .VPContent { margin-bottom:calc(var(--notebook-sheet-height) + var(--notebook-viewport-inset,0px)); }
+  :root:has(> body.annotation-html-open), :root:has(.pdf-body > .notebook-open) { overscroll-behavior-y:none; }
+  body.annotation-html-open .VPContent { margin-bottom:calc(max(100lvh,var(--notebook-session-height,0px)) - var(--notebook-sheet-top)); }
   .annotation-notebook.notebook-html {
-    container:notebook-sheet / size; top:auto; left:0; bottom:var(--notebook-viewport-inset,0px);
-    width:100%; height:var(--notebook-sheet-height);
+    container:notebook-sheet / size; left:0; width:100%;
+    top:calc(var(--notebook-viewport-top,0px) + var(--notebook-sheet-top)); bottom:var(--notebook-viewport-inset,0px);
     transform:translateY(101%); visibility:hidden;
     transition:transform .24s var(--ui-ease),--notebook-sheet-fraction .24s var(--ui-ease),visibility 0s .24s;
   }
@@ -255,7 +269,10 @@ body.annotation-html-open:has(> .notebook-html > .is-expanded) {
   .notebook-panel .note-card.is-editing {
     display:flex; flex-direction:column; flex:1; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
   }
-  .note-card.is-editing .note-excerpt { flex:none; overflow:auto; max-height:28cqh; margin:4px 0; }
+  .note-card.is-editing .note-excerpt {
+    flex:none; overflow:auto; margin:4px 0;
+    max-height:clamp(36px,calc(100cqh - var(--notebook-editor-space)),24svh);
+  }
   .note-card.is-editing .note-excerpt > :is(.note-excerpt-toggle,div:not(.writing-source-images)) { display:none!important; }
   .note-card.is-editing .writing-quote {
     display:flex; align-items:baseline; justify-content:flex-start; width:100%; min-height:36px; padding:6px 9px; gap:7px;
@@ -268,8 +285,9 @@ body.annotation-html-open:has(> .notebook-html > .is-expanded) {
   .note-card.is-editing .writing-source-images { display:grid; }
   .writing-source-images img { max-width:100%; max-height:120px; object-fit:contain; }
 }
-@container notebook-sheet (max-height:300px) {
-  /* The action row remains reachable with a landscape or third-party keyboard. */
+/* Keep the title and excerpt in place when the keyboard is dismissed. Use
+   compact controls only when the full header would crowd out the input. */
+@container notebook-sheet (max-height:220px) {
   .notebook-panel.is-writing .notebook-head { display:none; }
   .note-card.is-editing .note-excerpt { max-height:23cqh; }
   .note-card.is-editing .writing-quote[aria-expanded=false] span { -webkit-line-clamp:1; }

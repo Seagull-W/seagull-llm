@@ -1,7 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { notebookViewport } from '../docs/.vitepress/components/notebook-viewport.ts'
 import { validateNotes, locateQuote, markdownNotes } from '../docs/.vitepress/components/annotations.ts'
 const note = { id:'test-1',document:'pdf:abc',kind:'pdf',quote:'原文',body:'笔记',boxes:[{page:1,x:.1,y:.2,w:.3,h:.1}],created:'2026-11-18T00:00:00Z',updated:'2026-11-18T00:00:00Z' }
+test('the mobile sheet ignores elastic offsets and keeps genuine keyboard panning', () => {
+  for (const offsetTop of [-65, 0, 36]) {
+    assert.deepEqual(notebookViewport(844, {height:844, offsetTop}), {top:0, height:844, inset:0})
+  }
+  assert.deepEqual(notebookViewport(844, {height:478, offsetTop:36}), {top:36, height:478, inset:330})
+  assert.deepEqual(notebookViewport(844, {height:820, offsetTop:36}), {top:24, height:820, inset:0})
+})
+test('a PDF sheet stays within the reader when the keyboard is dismissed', () => {
+  assert.deepEqual(notebookViewport(844, {height:478, offsetTop:36}, 780), {top:36, height:478, inset:266})
+  assert.deepEqual(notebookViewport(844, {height:844, offsetTop:0}, 780), {top:0, height:780, inset:0})
+})
 test('backup validates identity, geometry and format before importing',()=>{
  assert.equal(validateNotes({version:1,notes:[note]},'pdf:abc','pdf').length,1)
  for(const bad of [{...note,document:'pdf:other'}, {...note,boxes:[{page:1,x:.9,y:0,w:.5,h:1}]}, {...note,updated:'invalid'}, {...note,body:3}]) assert.throws(()=>validateNotes({version:1,notes:[bad]},'pdf:abc','pdf'))

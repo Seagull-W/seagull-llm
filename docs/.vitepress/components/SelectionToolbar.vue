@@ -58,7 +58,7 @@ onMounted(() => {
 onBeforeUnmount(() => { viewportEvents.abort(); observer?.disconnect() })
 </script>
 <template>
-  <div ref="root" class="selection-actions" :class="{ 'selection-docked': docked }" role="toolbar" aria-label="选文操作" :style="style" @pointerdown.prevent @mousedown.prevent>
+  <div ref="root" class="selection-actions" :class="{ 'selection-docked': docked }" role="toolbar" aria-label="选文操作" :style="style" @mousedown.prevent>
     <div class="selection-row">
       <button title="高亮" @click="emit('highlight')"><ReaderIcon name="mark" />高亮</button>
       <button ref="trigger" type="button" class="selection-color-trigger" aria-label="高亮颜色" title="高亮颜色"

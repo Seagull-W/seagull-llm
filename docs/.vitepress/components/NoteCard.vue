@@ -78,7 +78,7 @@ function act(name: CardAction,part?:number) {
       <HighlightColorPicker v-if="author && picking" :id="pickerId" ref="picker" :color="note.highlightColor" @color="chooseColor" @close="toggleColor" />
       <div v-if="note.anchor.quote || note.anchor.region?.label || previews.length" class="note-excerpt">
         <button v-if="mode==='edit'" type="button" class="writing-quote" :aria-expanded="writingQuoteOpen"
-          aria-label="展开或折叠原文摘录" @pointerdown.prevent @click="writingQuoteOpen=!writingQuoteOpen">
+          aria-label="展开或折叠原文摘录" @mousedown.prevent @click="writingQuoteOpen=!writingQuoteOpen">
           <ReaderIcon name="next" />
           <span>{{ note.anchor.quote || note.anchor.region?.label || '查看原文区域' }}</span>
         </button>
