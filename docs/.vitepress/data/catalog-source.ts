@@ -75,7 +75,7 @@ export function catalogLoader<T = ContentEntry[]>(output: boolean | ((entries: C
         catalog.push({ title: String(fm.title), url: page.url, description: String(fm.description || ''), tags: topicTags(fm.tags || []), section, kind, maturity, updated: date })
         if (fullText) documents.push({ url: page.url, sections: searchSections(source, Boolean(htmlFile)) })
       }
-      for (const video of scienceVideos) catalog.push({ title: video.title, url: '/videos/#' + video.bvid, description: video.description, tags: video.bvid === 'BV1VTaZ6iE6Q' ? ['强化学习', 'RLHF', 'GAE'] : ['梯度下降'], section: 'videos', kind: '视频', maturity: 'budding', updated: video.publishedAt })
+      for (const video of scienceVideos) catalog.push({ title: video.title, url: '/videos/#' + video.bvid, description: video.description, tags: video.tags, section: 'videos', kind: '视频', maturity: 'budding', updated: video.publishedAt })
       if (typeof output === 'function') return output(catalog)
       return fullText ? documents : catalog.sort(newestFirst)
     }

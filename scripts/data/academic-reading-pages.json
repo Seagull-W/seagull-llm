@@ -1,7 +1,7 @@
 {
   "family": "Noto Serif SC",
   "license": "SIL OFL 1.1",
-  "character_count": 1622,
+  "character_count": 1627,
   "pages": [
     {
       "path": "/cs336/a1-bpe.md",
@@ -82,6 +82,10 @@
     {
       "path": "/datawhale-agentic-rl/task-05.md",
       "title": "task05 general opd 实战与 SFT 对照"
+    },
+    {
+      "path": "/datawhale-agentic-rl/task-06.md",
+      "title": "Task 06 · Search-R1 多轮搜索强化学习"
     },
     {
       "path": "/linux-notes/linux-isolation.md",

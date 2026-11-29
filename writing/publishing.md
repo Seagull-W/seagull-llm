@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 已有栏目的笔记、讲义或论文解读 | 同名 `.html` 写正文，`.md` 放元数据与 include | 栏目侧边栏和栏目 `index.html` 的文章卡片 |
 | 每日调研 | `docs/research/` 下的 Markdown | 只登记调研目录数据；栏目卡片和侧边栏由它生成 |
+| 科普视频 | 在视频清单登记 BV 号和元数据，封面放入 `docs/public/videos/` | 视频页、站内搜索和知识星图共用此清单，核对步骤见下文 |
 | 全新栏目 | 栏目 `index.html` 写简介和卡片，`index.md` 放目录页元数据 | 栏目清单、顶栏、侧边栏；默认标签与学术阅读版式从栏目清单推导 |
 
 ## 正文格式对照
@@ -41,6 +42,12 @@ contentFormat: html
 **3. 登记读者入口。** 在[共享侧边栏](../docs/.vitepress/sidebar.ts)的对应分组追加 `{ text, link }`，并在本栏目 `index.html` 已有的 `ChapterCards` 数组中追加一项。卡片填写 `title`、`link`、`description`，按分组需要可加 `label` 或 `date`。标题与摘要同文章元数据核对，原有条目和顺序要保留。用户明确要求展示的文章补齐入口，不能仅因尚未登记侧边栏就当作隐藏内容。[CS336 栏目卡片示例](../docs/cs336/index.html)
 
 如果这篇属于一组按序阅读的课程，还需在[栏目与阅读顺序配置](../docs/.vitepress/content-catalog.ts)的 `readingSeries` 中核对位置，才能接到对应的上一篇和下一篇。独立笔记按普通文章发布即可。
+
+## 核对知识星图与新视频
+
+1. 发布科普视频后，打开[作者的 Bilibili 投稿列表](https://space.bilibili.com/1210982145/upload/video)，按最新投稿逐条对照[视频清单](../docs/.vitepress/data/videos.ts)的 BV 号。补录漏项，按发布日期从新到旧排列。填写标题、简介、主题标签、发布日期、时长和封面路径，将对应 WebP 放入 `docs/public/videos/`。
+2. 文章从栏目卡片打开，核对侧边栏和元数据中的公开状态。有序课程同时核对上一篇和下一篇。星图从[公开内容目录](../docs/.vitepress/data/catalog-source.ts)生成，每篇文章和每条视频各有一个节点，连接所属栏目和主题。视频节点的目标是 `/videos/#<BV号>`。
+3. 完成下方构建后运行 `node scripts/test-content-discovery.mjs --built`，核对目录与星图节点、栏目及主题连线，以及每条视频实际生成的卡片、封面和播放链接。发布后在 `/atlas` 按 `/` 搜索新标题，选中节点并点「前往阅读」。文章应打开对应正文，视频应定位到同一 BV 号的卡片，点击卡片能进入对应投稿。
 
 ## 新增每日调研
 

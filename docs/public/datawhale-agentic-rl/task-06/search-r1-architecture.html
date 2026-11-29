@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Search-R1 代码架构与核心算法流程图</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f6f4ee;
+      --card: #fffefa;
+      --border: #c9d4ca;
+      --foreground: #1b3534;
+      --muted-foreground: #506662;
+      --primary: #126958;
+      --primary-foreground: #ffffff;
+      --secondary: #e5efe5;
+      --secondary-foreground: #104c42;
+      --code-foreground: #104c42;
+      --success: #15803d;
+      --error: #b91c1c;
+      --chart-1: #126958;
+      --chart-2: #245877;
+      --chart-3: #b76422;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font: 14px/1.6 var(--sans);
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 0.92em;
+      color: var(--code-foreground);
+      background: var(--secondary);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px 20px 36px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .header-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    h1 { margin: 4px 0; font-size: 24px; line-height: 1.25; }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    h3 { margin: 2px 0 0; font-size: 16px; }
+    p { margin: 0; }
+    .muted { color: var(--muted-foreground); font-size: 13px; }
+    .mono { font-family: var(--mono); }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      font: 12px/1.4 var(--mono);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--background);
+    }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      margin-top: 14px; padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .tab-btn {
+      cursor: pointer;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      font: 500 13px/1.2 var(--sans);
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .hidden { display: none; }
+    .grid-overview { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: start; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 860px) {
+      .grid-overview, .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; font-size: 12px; color: var(--muted-foreground); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .stage-card {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--background);
+      border-radius: 9px;
+      padding: 11px 13px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .stage-card:hover, .stage-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(18, 105, 88, 0.18);
+    }
+    .stage-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .stage-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+    .badge-num {
+      width: 22px; height: 22px; border-radius: 6px;
+      color: #fff; font: 700 12px/22px var(--mono); text-align: center; flex-shrink: 0;
+    }
+    .flow-arrow { position: relative; height: 24px; display: flex; justify-content: center; }
+    .flow-arrow::before { content: ""; width: 2px; height: 100%; background: var(--border); }
+    .flow-arrow::after {
+      content: ""; position: absolute; bottom: 0;
+      border-left: 5px solid transparent; border-right: 5px solid transparent;
+      border-top: 7px solid var(--muted-foreground);
+    }
+    .inspector { position: sticky; top: 16px; }
+    .inspector-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .inspector ul { margin: 0; padding-left: 18px; }
+    .inspector li { margin-bottom: 7px; font-size: 13px; }
+    .why-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); font-size: 13px; }
+    .sub-box { padding: 11px 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 6px 5px; border-bottom: 1px solid var(--border); text-align: center; }
+    th:first-child, td:first-child { text-align: left; width: 112px; font-family: var(--sans); color: var(--muted-foreground); }
+    .scroll-x { overflow-x: auto; }
+    .group-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 8px; }
+    @media (max-width: 640px) { .group-grid { grid-template-columns: repeat(4, 1fr); } }
+    .g-cell { padding: 6px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); text-align: center; font: 12px/1.4 var(--mono); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card">
+      <div class="header-top">
+        <div>
+          <div class="mono muted">experiments/search-r1 · Agentic RL · Multi-Turn Search GRPO</div>
+          <h1>Search-R1 代码架构与核心算法流程图</h1>
+          <p class="muted">本地 Python 控制多轮工具状态机与在线搜索环境，PyTRIO 远端负责 LoRA 采样、梯度累加与策略更新</p>
+        </div>
+        <div class="pills">
+          <span class="pill">Qwen3.5-4B · LoRA r=32</span>
+          <span class="pill">8 题 × 8 轨迹 = 64</span>
+          <span class="pill">Max 8,192 tokens</span>
+        </div>
+      </div>
+      <div class="tabs">
+        <button id="tab-overview" class="tab-btn active" onclick="switchTab('overview')">1. 端到端训练闭环（7 阶段）</button>
+        <button id="tab-rollout" class="tab-btn" onclick="switchTab('rollout')">2. 多轮分叉 Rollout 与 Token 拼接</button>
+        <button id="tab-mask" class="tab-btn" onclick="switchTab('mask')">3. Observation Mask 与右移对齐</button>
+        <button id="tab-modules" class="tab-btn" onclick="switchTab('modules')">4. 模块依赖与文件地图</button>
+      </div>
+    </header>
+
+    <!-- TAB 1 -->
+    <section id="panel-overview" class="grid-overview">
+      <div class="card">
+        <div class="stage-head" style="margin-bottom:8px;">
+          <h2 style="margin:0;">单 Step 训练闭环（点击任意节点查看详情）</h2>
+          <span class="mono muted">train.py :: main()</span>
+        </div>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--chart-1)"></span>本地 Python 控制面</span>
+          <span><span class="dot" style="background:var(--chart-2)"></span>PyTRIO 远端计算面</span>
+          <span><span class="dot" style="background:var(--chart-3)"></span>在线搜索环境</span>
+        </div>
+
+        <div class="stage-card active" data-stage="s0" onclick="selectStage('s0')">
+          <div class="stage-head">
+            <div class="stage-title"><span class="badge-num" style="background:var(--chart-1)">0</span>数据准备与批次采样</div>
+            <span class="mono muted">prepare_data.py · data.py</span>
+          </div>
+          <p class="muted" style="margin-top:5px;">NQ + HotpotQA 169,615 题固定 seed 打乱；<code>take_batch()</code> 每步取 8 题（仅含 question &amp; answers）。</p>
+        </div>
+        <div class="flow-arrow"></div>
+
+        <div class="stage-card" data-stage="s1" onclick="selectStage('s1')">
+          <div class="stage-head">
+            <div class="stage-title"><span class="badge-num" style="background:var(--chart-2)">1</span>同步当前 LoRA 权重到 Sampler</div>
+            <span class="mono muted">PyTRIO Remote</span>
+          </div>
+          <p class="muted" style="margin-top:5px;"><code>save_weights_and_get_sampling_client()</code> 导出当前步最新 LoRA 权重，确保本轮采样严格 On-Policy。</p>
+        </div>
+        <div class="flow-arrow"></div>
+
+        <div class="stage-card" data-stage="s2" onclick="selectStage('s2')">
+          <div class="stage-head">
+            <div class="stage-title"><span class="badge-num" style="background:var(--chart-3)">2</span>多轮分叉 Rollout 与并发在线搜索</div>
+            <span class="mono muted">rollout.py · protocol.py · search.py</span>
+          </div>
+          <p class="muted" style="margin-top:5px;">首轮共享 prompt (<code>num_samples=8</code>) 分叉出 64 条轨迹 → 后续每条未结束轨迹独立 <code>sample_async(num_samples=1)</code> + 线程池并发搜索。</p>
+        </div>
+        <div class="flow-arrow"></div>
+
+        <div class="grid-2">
+          <div class="stage-card" data-stage="s3" onclick="selectStage('s3')">
+            <div class="stage-title"><span class="badge-num" style="background:var(--chart-1)">3</span>Outcome Reward 评分</div>
+            <p class="muted" style="margin-top:5px;"><code>reward.py</code> 只评最终 <code>Answer:</code>：EM 命中 <b>1.0</b> / 格式对答错 <b>0.0</b> / 格式错 <b>-0.1</b>。</p>
+          </div>
+          <div class="stage-card" data-stage="s4" onclick="selectStage('s4')">
+            <div class="stage-title"><span class="badge-num" style="background:var(--chart-1)">4</span>组内中心化 Advantage</div>
+            <p class="muted" style="margin-top:5px;">按题分组（每组 8 条）：<code>A_i = r_i - mean(r_group)</code>（不做标准差除权）。</p>
+          </div>
+        </div>
+        <div class="flow-arrow"></div>
+
+        <div class="stage-card" data-stage="s5" onclick="selectStage('s5')">
+          <div class="stage-head">
+            <div class="stage-title"><span class="badge-num" style="background:var(--chart-1)">5</span>Observation Mask 与 Datum 构造</div>
+            <span class="mono muted">train.py :: build_datum()</span>
+          </div>
+          <p class="muted" style="margin-top:5px;">system/user/tool 填 <code>adv=0, lp=0</code>，assistant 填真实 <code>A_i, old_lp</code>，统一自回归右移。</p>
+        </div>
+        <div class="flow-arrow"></div>
+
+        <div class="stage-card" data-stage="s6" onclick="selectStage('s6')">
+          <div class="stage-head">
+            <div class="stage-title"><span class="badge-num" style="background:var(--chart-2)">6</span>远端策略更新与日志 / Checkpoint</div>
+            <span class="mono muted">PyTRIO + SwanLab</span>
+          </div>
+          <p class="muted" style="margin-top:5px;">全批 64 Datum 一次提交 <code>forward_backward("importance_sampling")</code> + <code>optim_step()</code>；整批全零则跳过更新。</p>
+        </div>
+      </div>
+
+      <aside class="card inspector">
+        <div class="inspector-head">
+          <div>
+            <div id="detail-badge" class="mono" style="font-size:12px;color:var(--primary);font-weight:700;">STAGE 0</div>
+            <h3 id="detail-title"></h3>
+          </div>
+          <span id="detail-file" class="pill"></span>
+        </div>
+        <div id="detail-body"></div>
+        <div class="why-box">
+          <div class="muted" style="font-weight:700;margin-bottom:4px;">关键设计原因</div>
+          <p id="detail-why"></p>
+        </div>
+      </aside>
+    </section>
+
+    <!-- TAB 2 -->
+    <section id="panel-rollout" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. 为什么必须「首轮共享，次轮分叉」？</h2>
+          <p class="muted" style="margin-bottom:10px;">单轮 GRPO 中同一题的 8 条轨迹共享同一个 prompt；而在 Search-R1 中，一旦执行首次搜索，不同分支的 query 和搜索结果不同，上下文彻底分化。</p>
+          <div class="scroll-x sub-box">
+            <svg viewBox="0 0 540 265" style="width:100%;min-width:420px;display:block;" xmlns="http://www.w3.org/2000/svg">
+              <rect x="145" y="10" width="250" height="44" rx="8" fill="#fffefa" stroke="#126958" stroke-width="2" />
+              <text x="270" y="29" text-anchor="middle" fill="#1b3534" font-size="12" font-weight="600">Shared Root Prompt (Question q)</text>
+              <text x="270" y="45" text-anchor="middle" fill="#506662" font-size="12">Turn 1: sample_async(num_samples=8)</text>
+              <path d="M270 54 L270 72 L95 72 L95 92 M270 54 L270 92 M270 54 L270 72 L445 72 L445 92" fill="none" stroke="#96aaa0" stroke-width="1.8" />
+              <rect x="18" y="92" width="154" height="58" rx="7" fill="#fffefa" stroke="#b76422" stroke-width="1.5" />
+              <text x="95" y="111" text-anchor="middle" fill="#1b3534" font-size="12" font-weight="600">Branch #0 (deepcopy)</text>
+              <text x="95" y="127" text-anchor="middle" fill="#506662" font-size="12">search("Little Prince...")</text>
+              <text x="95" y="142" text-anchor="middle" fill="#b76422" font-size="12">→ Obs A (独立上下文)</text>
+              <rect x="193" y="92" width="154" height="58" rx="7" fill="#fffefa" stroke="#b76422" stroke-width="1.5" />
+              <text x="270" y="111" text-anchor="middle" fill="#1b3534" font-size="12" font-weight="600">Branch #1 (deepcopy)</text>
+              <text x="270" y="127" text-anchor="middle" fill="#506662" font-size="12">search("author of...")</text>
+              <text x="270" y="142" text-anchor="middle" fill="#b76422" font-size="12">→ Obs B (独立上下文)</text>
+              <rect x="368" y="92" width="154" height="58" rx="7" fill="#fffefa" stroke="#15803d" stroke-width="1.5" />
+              <text x="445" y="111" text-anchor="middle" fill="#1b3534" font-size="12" font-weight="600">Branch #7 (deepcopy)</text>
+              <text x="445" y="127" text-anchor="middle" fill="#506662" font-size="12">Answer: France</text>
+              <text x="445" y="142" text-anchor="middle" fill="#15803d" font-size="12">done = True (提前结束)</text>
+              <line x1="95" y1="150" x2="95" y2="178" stroke="#96aaa0" stroke-width="1.8" />
+              <line x1="270" y1="150" x2="270" y2="178" stroke="#96aaa0" stroke-width="1.8" />
+              <rect x="18" y="178" width="329" height="44" rx="8" fill="#fffefa" stroke="#245877" stroke-width="1.8" />
+              <text x="182" y="197" text-anchor="middle" fill="#1b3534" font-size="12" font-weight="600">Turn 2+: 每条未结束轨迹独立 num_samples=1</text>
+              <text x="182" y="213" text-anchor="middle" fill="#506662" font-size="12">asyncio.gather 并发采样 + ThreadPoolExecutor 并发搜索</text>
+              <text x="270" y="248" text-anchor="middle" fill="#506662" font-size="12">单条轨迹内严格串行（保持因果），跨轨迹并发（隐藏 API 与采样延迟）</text>
+            </svg>
+          </div>
+        </div>
+        <div class="card">
+          <h2>2. 状态转移、终止边界与证据截断</h2>
+          <div class="sub-box" style="margin-bottom:10px;">
+            <strong>A. 协议解析 <code>parse_assistant(text)</code></strong>
+            <p class="muted" style="margin-top:4px;">恰好 1 个合法 <code>&lt;tool_call&gt;</code> 且后无正文 → <code>tool</code>；不含标签 → <code>answer</code> 并结束；多调用或半残标签 → <code>invalid</code> 并结束（reward=-0.1）。</p>
+          </div>
+          <div class="sub-box" style="margin-bottom:10px;">
+            <strong>B. 强制终止条件</strong>
+            <p class="muted" style="margin-top:4px;"><code>search_calls ≥ 4</code>、<code>turns ≥ 6</code>、<code>len(prompt) ≥ 8192</code> 或 <code>fit_tool_content() is None</code>。</p>
+          </div>
+          <div class="sub-box">
+            <strong>C. 证据预算装填 <code>fit_tool_content()</code></strong>
+            <p class="muted" style="margin-top:4px;">在单次工具回复 ≤ 1,024 tokens 且总长 ≤ 8,192 约束下优先完整装入 Top-N 证据；若第 1 条超限则对首条正文执行<b>二分截断</b>并保留 Title/Source/URL。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. 无损 Token 拼接：<code>protocol.py :: build_next_prompt()</code></h2>
+        <p class="muted" style="margin-bottom:12px;">Qwen3.5 chat template 会 trim 消息内容，不能直接对历史 messages 重新 encode。代码原样保留真实采样 token，仅差分提取闭合符与 tool observation，确保 <code>old_logprobs</code> 严格对齐：</p>
+        <div class="grid-4">
+          <div class="sub-box"><div class="muted">① 历史已确认</div><div class="mono"><b>previous_prompt_tokens</b></div><div class="muted" style="margin-top:4px;">上一轮喂给模型的精确序列</div></div>
+          <div class="sub-box" style="border-color:var(--chart-2)"><div class="muted">② 真实采样</div><div class="mono" style="color:var(--chart-2)"><b>completion_tokens</b></div><div class="muted" style="margin-top:4px;">原样保留，绝不重新分词</div></div>
+          <div class="sub-box"><div class="muted">③ 模板闭合补齐</div><div class="mono"><b>closing[overlap:]</b></div><div class="muted" style="margin-top:4px;">空 assistant 差分提取结束符并去重</div></div>
+          <div class="sub-box" style="border-color:var(--chart-3)"><div class="muted">④ 新增 Tool 观测</div><div class="mono" style="color:var(--chart-3)"><b>observation_tokens</b></div><div class="muted" style="margin-top:4px;">差分提取 tool 消息段与下轮前缀</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3 -->
+    <section id="panel-mask" class="hidden">
+      <div class="card">
+        <div class="header-top" style="margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0;">交互式演示：Group Advantage 与 Token-level Mask 右移对齐</h2>
+            <p class="muted">切换同组不同轨迹，观察 <code>train.py :: build_datum()</code> 的掩码与右移机制</p>
+          </div>
+          <div>
+            <label class="muted">选择样例轨迹：
+              <select id="traj-select" onchange="renderMaskDemo()" style="padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--background);font-family:var(--mono);">
+                <option value="0">轨迹 #0 · 答对 (r = 1.0)</option>
+                <option value="1">轨迹 #1 · 格式对答错 (r = 0.0)</option>
+                <option value="3">轨迹 #3 · 格式非法 (r = -0.1)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="sub-box" style="margin-bottom:14px;">
+          <div class="stage-head">
+            <strong>同题 8 条轨迹 Reward 分布（Group Size = 8）</strong>
+            <span class="mono muted">mean_reward = 0.225</span>
+          </div>
+          <div id="group-grid" class="group-grid"></div>
+        </div>
+
+        <div class="stage-head" style="margin-bottom:6px;">
+          <strong>步骤 A：拼接完整序列 <code>full_tokens</code>（未右移，L = 12）</strong>
+          <span id="selected-adv-label" class="mono" style="font-weight:700;"></span>
+        </div>
+        <div class="scroll-x" style="margin-bottom:14px;">
+          <table>
+            <thead><tr><th>索引 i</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th></tr></thead>
+            <tbody id="tape-raw" class="mono"></tbody>
+          </table>
+        </div>
+
+        <div class="stage-head" style="margin-bottom:6px;">
+          <strong>步骤 B：统一自回归右移构造 <code>trio.Datum</code>（L - 1 = 11）</strong>
+          <span class="mono muted">input=full[:-1] · target=full[1:] · lp=lp[1:] · adv=adv[1:]</span>
+        </div>
+        <div class="scroll-x">
+          <table>
+            <thead><tr><th>位置 t</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr></thead>
+            <tbody id="tape-shifted" class="mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4 -->
+    <section id="panel-modules" class="hidden">
+      <div class="card">
+        <h2>experiments/search-r1 文件职责与调用关系</h2>
+        <div class="grid-3">
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">prepare_data.py</div><p class="muted" style="margin-top:4px;">从 ModelScope 下载固定版本 <code>nq_hotpotqa_train</code>，清洗为 4 字段 JSONL，并从 7 个测试集各抽 10 题生成固定 70 题 <code>dev.jsonl</code>。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">data.py</div><p class="muted" style="margin-top:4px;">定义 <code>SearchExample</code>，提供 <code>load_examples()</code>、<code>shuffled_examples()</code> 与循环取批 <code>take_batch()</code>。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">protocol.py</div><p class="muted" style="margin-top:4px;">定义 <code>SEARCH_TOOL</code>、<code>SYSTEM_PROMPT</code>、<code>parse_assistant()</code> 与无损拼接 <code>build_next_prompt()</code>。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">search.py</div><p class="muted" style="margin-top:4px;">统一 DeepSeek Search API（并发 16，Top-3 snippet）与 Wikipedia（免 Key，并发 3，200 RPM）两种后端及线程安全指标统计。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">reward.py</div><p class="muted" style="margin-top:4px;">提取唯一非空 <code>Answer:</code> 行，归一化后按 1.0 / 0.0 / -0.1 计算纯 Outcome Reward。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">rollout.py</div><p class="muted" style="margin-top:4px;">多轮状态机：首轮共享、次轮异步分叉、线程池并发搜索、证据二分截断、打分与组内 advantage。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">train.py</div><p class="muted" style="margin-top:4px;">PyTRIO 训练主循环：权重同步、<code>build_datum()</code>、<code>importance_sampling</code> 更新、SwanLab 监控与双格式 Checkpoint 保存。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">eval.py</div><p class="muted" style="margin-top:4px;">复用 <code>rollout_batch(group_size=1, temp=0)</code> 在固定 70 题上评测 Base / Checkpoint 并流式落盘 JSONL。</p></div>
+          <div class="sub-box"><div class="mono" style="font-weight:700;color:var(--primary)">analyse.py</div><p class="muted" style="margin-top:4px;">读取评测 JSONL 末行 <code>summary</code>，校验 70 题与搜索配置一致性后绘制 Macro EM / Format Rate 对比图。</p></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STAGE_DETAILS = {
+      s0: {
+        badge: "STAGE 0 · 数据准备与取批", title: "无人工轨迹的问答数据流", file: "prepare_data.py / data.py",
+        bullets: [
+          "数据源：ModelScope 镜像 <code>nq_hotpotqa_train</code>（79,168 NQ + 90,447 HotpotQA = <b>169,615 题</b>）。",
+          "固定评测集：7 个 benchmark 各抽 10 题，共 <b>70 题</b> <code>dev.jsonl</code>。",
+          "每条样本仅保留 <code>{id, question, answers, data_source}</code>，训练时按 seed 打乱并每步循环取 8 题。"
+        ],
+        why: "Search-R1 不依赖 SFT 搜索示范，模型只拿到问题与最终答案的奖励信号，自主通过 RL 学习多跳检索决策。"
+      },
+      s1: {
+        badge: "STAGE 1 · 权重同步", title: "On-Policy Sampler 刷新", file: "train.py :: L470",
+        bullets: [
+          "每步调用 <code>training_client.save_weights_and_get_sampling_client()</code> 导出当前 LoRA 权重快照。",
+          "通过 <code>training_client.get_tokenizer()</code> 复用与服务端完全一致的分词器。"
+        ],
+        why: "确保本步采样严格来自最新策略（On-Policy），同时本地无需维护 GPU 或 vLLM 推理服务。"
+      },
+      s2: {
+        badge: "STAGE 2 · 多轮分叉 Rollout", title: "异步采样 + 并发搜索状态机", file: "rollout.py / protocol.py / search.py",
+        bullets: [
+          "<b>首轮共享</b>：8 题各发 1 个 <code>sample_async(num_samples=8)</code>，深拷贝分叉出 64 条独立轨迹。",
+          "<b>并发搜索</b>：<code>ThreadPoolExecutor</code> 并发调用 DeepSeek（16 并发）或 Wikipedia（3 并发 + 200 RPM）。",
+          "<b>次轮独立</b>：<code>build_next_prompt()</code> 无损拼接采样 token 与 tool observation，未结束轨迹以 <code>num_samples=1</code> 并发推进，受 4 次搜索 / 6 轮 / 8192 tokens 约束。"
+        ],
+        why: "以在线搜索 API 替代 160 GB 本地检索基础设施；PyTRIO 按实际训练 Token 计费，搜索等待与长尾轨迹不产生 GPU 空转费用。"
+      },
+      s3: {
+        badge: "STAGE 3 · Outcome Reward", title: "极简三档结果奖励", file: "reward.py :: score_answer()",
+        bullets: [
+          "提取唯一非空 <code>Answer: &lt;short answer&gt;</code> 行；缺失、为空或多行记 <b>-0.1</b>。",
+          "格式合法时，经小写/去标点/去英文冠词归一化后与参考答案 Exact Match：命中记 <b>1.0</b>，否则 <b>0.0</b>。"
+        ],
+        why: "不设中间搜索次数或关键词奖励，防止模型通过刷搜索或堆砌关键词进行 reward hacking。"
+      },
+      s4: {
+        badge: "STAGE 4 · 组内相对 Advantage", title: "GRPO 组内中心化", file: "rollout.py :: assign_group_advantages()",
+        bullets: [
+          "64 条轨迹按 <code>question_index</code> 分为 8 组，每组计算 <code>advantage = reward - mean_reward</code>。",
+          "整组同奖则 advantage 全为 0，计入 <code>rollout/degenerate_group_rate</code>。"
+        ],
+        why: "省去 Critic 网络；不做标准差除权，避免低方差题组放大梯度噪声。"
+      },
+      s5: {
+        badge: "STAGE 5 · Token Masking 与右移", title: "只训练 Assistant 动作 Token", file: "train.py :: build_datum()",
+        bullets: [
+          "逐轮校验 <code>prompt_tokens</code> 为已有轨迹的前缀扩展，提取增量 <code>delta_observation</code>。",
+          "<code>delta_observation</code> 填 <code>old_logprob=0, advantage=0</code>；<code>completion_tokens</code> 填采样时的真实 <code>old_logprobs</code> 与 <code>trajectory.advantage</code>。",
+          "整条序列统一自回归右移（<code>[:-1]</code> 与 <code>[1:]</code>）封装为 <code>trio.Datum</code>。"
+        ],
+        why: "搜索结果属于环境状态而非策略动作；保留在上下文中支撑后续推理，同时通过 <code>advantage=0</code> 屏蔽其策略梯度。"
+      },
+      s6: {
+        badge: "STAGE 6 · 远端更新与监控", title: "Importance Sampling 策略优化", file: "train.py :: L493-L550",
+        bullets: [
+          "若整批 64 条轨迹 advantage 全为 0，则设 <code>update_skipped=True</code> 跳过更新。",
+          "否则一次性提交全部 64 条 Datum（保留零 advantage 轨迹维持完整归一化分母），由 PyTRIO SDK 自动梯度累加并执行 <code>optim_step</code>。",
+          "同步记录 reward / rollout / search / trainer 指标至 SwanLab，并保存 <code>*-state</code> 与 <code>*-weights</code>。"
+        ],
+        why: "保持梯度归一化分母恒定，同时把搜索环境指标与 reward 并列监控，避免把外部 API 异常误判为策略退化。"
+      }
+    };
+
+    function selectStage(id) {
+      document.querySelectorAll(".stage-card").forEach(el => el.classList.toggle("active", el.dataset.stage === id));
+      const d = STAGE_DETAILS[id];
+      document.getElementById("detail-badge").textContent = d.badge;
+      document.getElementById("detail-title").textContent = d.title;
+      document.getElementById("detail-file").textContent = d.file;
+      document.getElementById("detail-body").innerHTML = "<ul>" + d.bullets.map(b => `<li>${b}</li>`).join("") + "</ul>";
+      document.getElementById("detail-why").innerHTML = d.why;
+    }
+
+    function switchTab(tab) {
+      ["overview", "rollout", "mask", "modules"].forEach(id => {
+        document.getElementById(`panel-${id}`).classList.toggle("hidden", id !== tab);
+        document.getElementById(`tab-${id}`).classList.toggle("active", id === tab);
+      });
+    }
+
+    const GROUP_REWARDS = [1.0, 0.0, 0.0, -0.1, 1.0, 0.0, 0.0, -0.1];
+    const GROUP_MEAN = 0.225;
+    const TOKENS = [
+      { tok: "[SYS]", role: "obs", lp: 0.0 }, { tok: "[USER]", role: "obs", lp: 0.0 },
+      { tok: "<tool>", role: "asst", lp: -0.42 }, { tok: "search", role: "asst", lp: -0.15 },
+      { tok: "query", role: "asst", lp: -0.88 }, { tok: "</tool>", role: "asst", lp: -0.05 },
+      { tok: "[END]", role: "obs", lp: 0.0 }, { tok: "[OBS1]", role: "obs", lp: 0.0 },
+      { tok: "[OBS2]", role: "obs", lp: 0.0 }, { tok: "Answer:", role: "asst", lp: -0.11 },
+      { tok: "France", role: "asst", lp: -0.23 }, { tok: "<eos>", role: "asst", lp: -0.02 }
+    ];
+
+    function renderMaskDemo() {
+      const idx = Number(document.getElementById("traj-select").value);
+      const adv = Number((GROUP_REWARDS[idx] - GROUP_MEAN).toFixed(3));
+      const advStr = adv > 0 ? `+${adv.toFixed(3)}` : adv.toFixed(3);
+
+      document.getElementById("group-grid").innerHTML = GROUP_REWARDS.map((r, i) => {
+        const a = r - GROUP_MEAN;
+        const border = i === idx ? "border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);" : "";
+        const color = a > 0 ? "var(--success)" : "var(--error)";
+        return `<div class="g-cell" style="${border}"><div class="muted">#${i}</div><div><b>r=${r.toFixed(1)}</b></div><div style="color:${color}">A=${a > 0 ? "+" : ""}${a.toFixed(3)}</div></div>`;
+      }).join("");
+
+      const lbl = document.getElementById("selected-adv-label");
+      lbl.textContent = `当前轨迹 Advantage = ${advStr}`;
+      lbl.style.color = adv > 0 ? "var(--success)" : "var(--error)";
+
+      const bg = r => r === "asst" ? "background:#dcebf2;color:#1b3534;" : "background:#ecebe4;color:#506662;";
+      document.getElementById("tape-raw").innerHTML = `
+        <tr><td>token</td>${TOKENS.map(t => `<td style="${bg(t.role)}">${t.tok}</td>`).join("")}</tr>
+        <tr><td>old_logprob</td>${TOKENS.map(t => `<td>${t.role === "asst" ? t.lp.toFixed(2) : "0.00"}</td>`).join("")}</tr>
+        <tr><td>advantage</td>${TOKENS.map(t => `<td style="font-weight:700;color:${t.role === "asst" ? (adv > 0 ? "var(--success)" : "var(--error)") : "var(--muted-foreground)"}">${t.role === "asst" ? advStr : "0.000"}</td>`).join("")}</tr>
+      `;
+      const inp = TOKENS.slice(0, -1), tgt = TOKENS.slice(1);
+      document.getElementById("tape-shifted").innerHTML = `
+        <tr><td>model_input</td>${inp.map(t => `<td class="muted">${t.tok}</td>`).join("")}</tr>
+        <tr><td>target_tokens</td>${tgt.map(t => `<td style="${bg(t.role)}">${t.tok}</td>`).join("")}</tr>
+        <tr><td>logprobs</td>${tgt.map(t => `<td>${t.role === "asst" ? t.lp.toFixed(2) : "0.00"}</td>`).join("")}</tr>
+        <tr><td>advantages</td>${tgt.map(t => `<td style="font-weight:700;color:${t.role === "asst" ? (adv > 0 ? "var(--success)" : "var(--error)") : "var(--muted-foreground)"}">${t.role === "asst" ? advStr : "0.000"}</td>`).join("")}</tr>
+        <tr><td>参与 Loss?</td>${tgt.map(t => `<td style="font-weight:700;color:${t.role === "asst" ? "var(--primary)" : "var(--muted-foreground)"}">${t.role === "asst" ? "✓ 训练" : "× Mask"}</td>`).join("")}</tr>
+      `;
+    }
+
+    selectStage("s0");
+    renderMaskDemo();
+  </script>
+</body>
+</html>

@@ -10,6 +10,7 @@ const result = await build({
   stdin: {
     contents: [
       "export * from './docs/.vitepress/data/catalog-source.ts'",
+      "export { scienceVideos } from './docs/.vitepress/data/videos.ts'",
       "export { default as graphLoader } from './docs/.vitepress/data/knowledge-graph.data.mts'",
       "export * from './docs/.vitepress/content-catalog.ts'",
       "export * from './docs/.vitepress/components/home-discovery-data.ts'",
@@ -23,7 +24,7 @@ const result = await build({
     build.onLoad({ filter: /.*/, namespace: 'loader' }, () => ({ contents: 'export function createContentLoader(patterns, options) { return { patterns, ...options } }' }))
   } }]
 })
-const { catalogLoader, graphLoader, searchContent, topicTags, readingSeries, sections, maturities, maturityLabels, isMaturity, getHomeTopics, discoveryGroups, graceColumns, graceIssues, connectedColumns } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'))
+const { catalogLoader, graphLoader, searchContent, topicTags, readingSeries, sections, maturities, maturityLabels, isMaturity, getHomeTopics, discoveryGroups, graceColumns, graceIssues, connectedColumns, scienceVideos } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'))
 const inputs = readdirSync('docs', { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.md') && !/^(?:\.vitepress|public)\//.test(f)).map(f => {
   const src = readFileSync('docs/' + f, 'utf8')
   return { src, frontmatter: matter(src).data, url: '/' + f.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '') }
@@ -55,13 +56,15 @@ test('home directory covers each column once and topic readings resolve to publi
   assert.deepEqual(getHomeTopics([]), [])
 })
 test('one public catalog includes articles and individually addressable videos', () => {
-  assert.equal(pages.length, documents.length + 2)
+  assert.equal(pages.length, documents.length + scienceVideos.length)
   assert.equal(new Set(pages.map(p => p.url)).size, pages.length)
   assert.ok(pages.length >= 55)
   assert.ok(!pages.some(p => /llm-book|adr|unlisted/.test(p.url)))
   assert.ok(pages.every(p => p.title && p.section && p.description))
   assert.ok(pages.every(p => isMaturity(p.maturity)))
   assert.ok(pages.filter(p => p.kind === '视频').every(p => p.maturity === 'budding'))
+  assert.deepEqual(pages.filter(p => p.kind === '视频').map(p => p.url).sort(),
+    scienceVideos.map(video => '/videos/#' + video.bvid).sort())
   assert.equal(searchContent(pages, documents, '尺度变换')[0].page.url, '/videos/#BV1Meap6cEfd')
 })
 test('knowledge graph preserves the public catalog and one undirected link per article membership', () => {
@@ -114,7 +117,7 @@ test('explicit maturity takes precedence over research, lecture and study-note d
     url: '/research/2026-11-27-slm-pretraining-2026', src: '',
     frontmatter: { title: 'research', maturity: 'evergreen' }
   }])
-  assert.equal(explicitResearch[0].maturity, 'evergreen')
+  assert.equal(explicitResearch.find(page => page.url === '/research/2026-11-27-slm-pretraining-2026')?.maturity, 'evergreen')
 })
 test('full text finds commands and groups matches by article with useful context', () => {
   const commands = searchContent(pages, documents, 'unshare --user')
@@ -142,6 +145,18 @@ test('topic aliases and explicit course order do not create arbitrary sequences'
   assert.equal(course.paths.length, 8)
   assert.ok(!course.paths.includes('/westlake-rl/策略梯度'))
   assert.ok(!readingSeries.some(s => s.paths.some(p => p.startsWith('/papers/'))))
+})
+if (process.argv.includes('--built')) test('every video opens its published card and has a cover', () => {
+  const dist = 'docs/.vitepress/dist'
+  const html = readFileSync(dist + '/videos/index.html', 'utf8')
+  const cards = [...html.matchAll(/<a\b[^>]*\bid="(BV[^"]+)"[^>]*>[\s\S]*?<\/a>/g)]
+  assert.deepEqual(cards.map(card => card[1]), scienceVideos.map(video => video.bvid))
+  for (const [i, video] of scienceVideos.entries()) {
+    const card = cards[i][0]
+    assert.ok(card.includes(`href="https://www.bilibili.com/video/${video.bvid}/"`), video.bvid)
+    assert.ok(card.includes(`src="${video.cover}"`), video.bvid)
+    assert.ok(existsSync(dist + video.cover), video.cover)
+  }
 })
 if (process.argv.includes('--built')) test('every search passage points to an actual built heading', () => {
   for (const doc of documents) {

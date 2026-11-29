@@ -1,0 +1,311 @@
+<article class="native-document format-lab" data-format="lab" data-design="linux-notebook" aria-label="Task 06 · Search-R1 多轮搜索强化学习">
+<header class="document-intro note-hero">
+<p class="note-kicker">DataWhale Agentic RL</p>
+<h1 id="task-06" tabindex="-1">Task 06 · Search-R1 多轮搜索强化学习 <a class="header-anchor" href="#task-06" aria-label="章节链接">&#8203;</a></h1>
+<p class="note-deck">用 Qwen3.5-4B 训练 100 步，对照基座、第 50 步和第 100 步在固定 70 题上的答案准确率、格式合规率与搜索次数。</p>
+<blockquote><p>本文为 <a href="https://github.com/datawhalechina">DataWhale</a> 开源项目 <a href="https://github.com/datawhalechina/agentic-rl-lab">agentic-rl-lab</a> 的学习笔记与实验记录，感谢 DataWhale 与 PyTRIO 的支持。</p></blockquote>
+</header>
+<nav class="note-jump" aria-label="页内导航"><details><summary>本页目录</summary>
+<a href="#architecture">多轮搜索如何进入策略更新</a>
+<a href="#training">100 步训练中的搜索行为与有效梯度</a>
+<a href="#evaluation">固定 70 题评测与逐题对照</a>
+</details></nav>
+<section class="document-section note-panel" aria-labelledby="architecture">
+<h2 id="architecture" tabindex="-1">多轮搜索如何进入策略更新 <a class="header-anchor" href="#architecture" aria-label="章节链接">&#8203;</a></h2>
+<blockquote>
+<p>交互式架构流程图：<a href="/datawhale-agentic-rl/task-06/search-r1-architecture.html" target="_blank" rel="noopener">打开交互式架构图</a>（含端到端 7 阶段训练闭环、多轮分叉与 Token 拼接、Observation Mask 右移对齐演示与模块文件地图）。</p>
+</blockquote>
+<p>传统 RAG 把检索固定在回答之前，面对多跳问题（例如“《小王子》的作者出生在哪个国家？”）很难一次性凑齐证据。<strong>Search-R1</strong> 将搜索变成模型在推理过程中可反复调用的动作，通过强化学习直接把「何时搜索、如何构造多跳 query、何时停止并作答」学进 LoRA 参数里；搜索引擎本身作为固定环境保留。</p>
+<h3 id="search-environment" tabindex="-1">1.1 三层解耦与在线搜索替代 <a class="header-anchor" href="#search-environment" aria-label="章节链接">&#8203;</a></h3>
+
+<p><a href="https://arxiv.org/abs/2503.09516">Search-R1 原论文</a>基于 veRL 与本地约 160 GB 的 Wikipedia + E5 检索服务。本次复现的 <a href="https://github.com/Seagull-W/agentic-rl-lab/tree/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/">experiments/search-r1/</a> 将系统拆为三层，把注意力集中在核心算法闭环上：</p>
+<ul>
+<li><strong>本地 Python 控制面</strong>：数据采样、工具协议解析、多轮状态机、reward 与 advantage 计算、SwanLab 记录；</li>
+<li><strong>PyTRIO 远端计算面</strong>：<code>Qwen/Qwen3.5-4B</code>（LoRA rank 32）的在线采样、自动梯度累加反传、Adam 更新与权重快照；同一轮中，不同轨迹的搜索请求可以并发执行。</li>
+<li><strong>可切换在线搜索环境</strong>（<a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/search.py">search.py</a>）：统一 <code>search(query) -&gt; SearchResult</code> 接口，默认调用 DeepSeek 官方 Search API（<code>POST /v1/tools/search</code>，<code>need_content=false</code>，取 Top-3 <code>snippet</code> 短摘要，默认并发 16、超时 60s），也支持免 Key 的英文 Wikipedia Action API（并发 3、约 200 RPM 限速）。</li>
+</ul>
+<h3 id="rollout" tabindex="-1">1.2 多轮分叉 Rollout 与证据预算截断 <a class="header-anchor" href="#rollout" aria-label="章节链接">&#8203;</a></h3>
+
+<p>与单轮 GRPO 不同，Search-R1 的同一道题在首次搜索后，各分支生成的 query 和收到的网页摘要各不相同，上下文彻底分叉。状态机 <a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/rollout.py#L347-L472">rollout_batch()</a> 采用「<strong>首轮共享、次轮独立并发</strong>」的设计：</p>
+<ol type="1">
+<li><strong>首轮共享根</strong>：8 道题各发 1 个 <code>sample_async(num_samples=8)</code> 并发采样，再用 <code>copy.deepcopy</code> 分叉出 64 条独立 <code>Trajectory</code>。</li>
+<li><strong>协议解析与终止边界</strong>：<a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/protocol.py#L147-L159">parse_assistant()</a> 用正则识别唯一合法 <code>&lt;tool_call&gt;</code>（调用后不得夹带多余正文），其余归为 <code>answer</code> 或 <code>invalid</code> 并结束轨迹。每条轨迹同时受 <code>max_search_calls = 4</code>、<code>max_assistant_turns = 6</code> 与 <code>max_trajectory_tokens = 8,192</code> 约束。</li>
+<li><strong>跨轨迹并发搜索与二分截断</strong>：<a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/rollout.py#L301-L321">resolve_searches()</a> 用 <code>ThreadPoolExecutor</code> 并发执行不同轨迹的搜索；<a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/rollout.py#L127-L193">fit_tool_content()</a> 在单次工具回复 ≤ 1,024 tokens 且总长 ≤ 8,192 约束下优先贪心装入完整条目，若首条（如回退到长 <code>summary</code>）就超限，则对首条正文执行<strong>二分截断</strong>并保留 Title/Source/URL。</li>
+<li><strong>次轮独立推进</strong>：所有未结束轨迹以 <code>num_samples=1</code> 通过 <code>asyncio.gather</code> 并发采样，单条轨迹内部严格串行以保持因果顺序。</li>
+</ol>
+<h3 id="token-alignment" tabindex="-1">1.3 无损 Token 拼接（保证 <code>old_logprobs</code> 严格对齐） <a class="header-anchor" href="#token-alignment" aria-label="章节链接">&#8203;</a></h3>
+
+<p><code>Qwen3.5</code> 的 chat template 会对消息内容做 trim，直接对历史 <code>messages</code> 重新 <code>apply_chat_template</code> 会造成 token 序列与采样时不一致，从而破坏 <code>old_logprobs</code> 逐位对齐。</p>
+<p><a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/protocol.py#L100-L144">build_next_prompt()</a> 原样保留上一轮 <code>previous_prompt_tokens</code> 与真实采样的 <code>completion_tokens</code>，仅通过“渲染空 assistant 的差分”提取闭合符并去重补齐，再拼上新增的 <code>observation_tokens</code>，确保下一轮输入严格是上一轮轨迹的前缀扩展。</p>
+<h3 id="reward" tabindex="-1">1.4 纯 Outcome Reward 与组内中心化 Advantage <a class="header-anchor" href="#reward" aria-label="章节链接">&#8203;</a></h3>
+
+<p>数据集 <a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/prepare_data.py">prepare_data.py</a> 仅提供问题和标准答案（NQ 79,168 题 + HotpotQA 90,447 题，共 169,615 题），不含人工搜索轨迹。<a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/reward.py#L41-L48">score_answer()</a> 只对最终回复中唯一非空的 <code>Answer:</code> 行评分：</p>
+<div class="note-table" tabindex="0" role="region" aria-label="多轮搜索如何进入策略更新数据表"><table>
+<thead>
+<tr>
+<th>最终结果</th>
+<th style="text-align: right;">Reward</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>格式合法且 EM 命中</td>
+<td style="text-align: right;"><code>1.0</code></td>
+<td>小写、去标点、去英文冠词 <code>a/an/the</code> 后与任一参考答案精确匹配</td>
+</tr>
+<tr>
+<td>格式合法但答案错误</td>
+<td style="text-align: right;"><code>0.0</code></td>
+<td>存在唯一非空 <code>Answer:</code> 行但未命中参考答案</td>
+</tr>
+<tr>
+<td>格式非法或无最终答案</td>
+<td style="text-align: right;"><code>-0.1</code></td>
+<td>缺失、为空、多行 <code>Answer:</code> 或非法 <code>&lt;tool_call&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>不给搜索次数或中间 query 设过程奖励，避免诱导模型刷搜索或堆关键词（reward hacking）。随后 <a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/rollout.py#L332-L344">assign_group_advantages()</a> 在同题 8 条轨迹内部计算中心化优势：</p>
+<div class="math-block" data-tex="A_i = r_i - \frac{1}{8}\sum_{j=1}^{8} r_j"></div>
+
+<p>不做标准差除权，避免低方差题组放大梯度噪声；若整组 8 条轨迹 reward 完全相同，则整组 advantage 为 <code>0</code>，计入 <code>rollout/degenerate_group_rate</code>。</p>
+<h3 id="observation-mask" tabindex="-1">1.5 Observation Token Masking 与完整 Batch 更新 <a class="header-anchor" href="#observation-mask" aria-label="章节链接">&#8203;</a></h3>
+
+<p>一条多轮轨迹混合了四类 token：<code>system + user</code>、<code>assistant tool_call</code>、<code>tool observation</code>、<code>assistant final Answer</code>。搜索结果是环境状态而非策略动作，必须留在上下文中支撑后续推理，但绝不能当成模型动作参与策略梯度。</p>
+<p><a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/train.py#L62-L129">build_datum()</a> 逐轮校验前缀扩展后提取增量 <code>delta_observation</code>，直接将其 <code>old_logprob</code> 与 <code>advantage</code> 置零，而 <code>completion_tokens</code> 填入采样时的真实 <code>old_logprobs</code> 与 <code>trajectory.advantage</code>，随后整条轨迹统一自回归右移（<code>[:-1]</code> 与 <code>[1:]</code>）封装为 <code>trio.Datum</code>。</p>
+<p>更新时，<a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/train.py#L493-L508">train.py</a> 将全部 64 条 Datum（保留零 advantage 的退化组以维持完整 batch 归一化分母）一次交给 <code>forward_backward(loss_fn="importance_sampling")</code>，由 PyTRIO SDK 自动拆批并累加梯度，随后执行一次 <code>optim_step</code>；仅当整批 64 条轨迹 advantage 全为 0 时跳过本次更新。</p>
+</section>
+<section class="document-section note-panel" aria-labelledby="training">
+<h2 id="training" tabindex="-1">100 步训练中的搜索行为与有效梯度 <a class="header-anchor" href="#training" aria-label="章节链接">&#8203;</a></h2>
+<p>本次在 <code>Qwen/Qwen3.5-4B</code> 上使用 <strong>DeepSeek 官方 Search API</strong> 完成 100 步完整训练（LoRA rank 32，学习率 <code>4e-5</code>，每步 8 题 × 8 轨迹 = 64 条轨迹，<code>save_every = 50</code>，总耗时 <strong>10,211.3 秒 / 约 2 小时 50 分钟</strong>，均步耗时 <code>102.1 秒</code>）。本次 SwanLab 运行编号为 <code>fiknxv6s</code>，绘图脚本见 <a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/%E4%B8%AA%E4%BA%BA%E7%AC%94%E8%AE%B0/figures/task06/plot_results.py">plot_results.py</a>。</p>
+<p>这次实验记录的费用合计约 117 元，其中 DeepSeek Search 约 57 元（账单口径 11,325 次），PyTRIO 约 60 元。下文的 10,975 次仅统计训练阶段。</p>
+<figure class="note-figure"><a href="/datawhale-agentic-rl/task-06/training.png"><img src="/datawhale-agentic-rl/task-06/training.png" alt="Search-R1 100 步训练过程：EM 与格式合规率、分数据源 Reward、搜索次数与退化组、上下文与有效 Loss Token"></a><figcaption>Search-R1 100 步训练过程：EM 与格式合规率、分数据源 Reward、搜索次数与退化组、上下文与有效 Loss Token。</figcaption></figure>
+
+<p>按每 20 步分段汇总与首尾 10 步对比如下：</p>
+<div class="note-table" tabindex="0" role="region" aria-label="100 步训练中的搜索行为与有效梯度数据表"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th style="text-align: right;"><code>reward/mean</code></th>
+<th style="text-align: right;"><code>reward/correct</code> (EM)</th>
+<th style="text-align: right;"><code>reward/format</code></th>
+<th style="text-align: right;"><code>reward/hotpotqa</code></th>
+<th style="text-align: right;"><code>reward/nq</code></th>
+<th style="text-align: right;">平均搜索次数</th>
+<th style="text-align: right;">退化题组占比</th>
+<th style="text-align: right;">均步 Loss Tokens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Step 1–20</td>
+<td style="text-align: right;">0.426</td>
+<td style="text-align: right;">43.5%</td>
+<td style="text-align: right;">90.7%</td>
+<td style="text-align: right;">0.447</td>
+<td style="text-align: right;">0.346</td>
+<td style="text-align: right;">1.75</td>
+<td style="text-align: right;">49.4%</td>
+<td style="text-align: right;">3,047</td>
+</tr>
+<tr>
+<td>Step 21–40</td>
+<td style="text-align: right;">0.426</td>
+<td style="text-align: right;">43.0%</td>
+<td style="text-align: right;">96.2%</td>
+<td style="text-align: right;">0.510</td>
+<td style="text-align: right;">0.307</td>
+<td style="text-align: right;">2.01</td>
+<td style="text-align: right;">73.8%</td>
+<td style="text-align: right;">1,582</td>
+</tr>
+<tr>
+<td>Step 41–60</td>
+<td style="text-align: right;">0.455</td>
+<td style="text-align: right;">46.3%</td>
+<td style="text-align: right;">93.0%</td>
+<td style="text-align: right;">0.557</td>
+<td style="text-align: right;">0.306</td>
+<td style="text-align: right;">1.82</td>
+<td style="text-align: right;">68.1%</td>
+<td style="text-align: right;">4,383</td>
+</tr>
+<tr>
+<td>Step 61–80</td>
+<td style="text-align: right;">0.480</td>
+<td style="text-align: right;">48.7%</td>
+<td style="text-align: right;">93.2%</td>
+<td style="text-align: right;">0.525</td>
+<td style="text-align: right;">0.428</td>
+<td style="text-align: right;">1.56</td>
+<td style="text-align: right;">60.6%</td>
+<td style="text-align: right;">5,784</td>
+</tr>
+<tr>
+<td>Step 81–100</td>
+<td style="text-align: right;">0.474</td>
+<td style="text-align: right;">47.6%</td>
+<td style="text-align: right;">98.3%</td>
+<td style="text-align: right;">0.556</td>
+<td style="text-align: right;">0.377</td>
+<td style="text-align: right;">1.43</td>
+<td style="text-align: right;">70.6%</td>
+<td style="text-align: right;">2,456</td>
+</tr>
+<tr>
+<td><strong>前 10 步 → 后 10 步</strong></td>
+<td style="text-align: right;"><strong>0.396 → 0.521</strong></td>
+<td style="text-align: right;"><strong>40.3% → 52.2%</strong></td>
+<td style="text-align: right;"><strong>93.1% → 98.6%</strong></td>
+<td style="text-align: right;"><strong>0.411 → 0.622</strong></td>
+<td style="text-align: right;"><strong>0.307 → 0.413</strong></td>
+<td style="text-align: right;"><strong>1.47 → 1.39</strong></td>
+<td style="text-align: right;"><strong>41.3% → 67.5%</strong></td>
+<td style="text-align: right;"><strong>3,521 → 2,192</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>分段统计中，搜索次数与有效训练信号有不同的变化。</p>
+<ol type="1">
+<li><p><strong>正确率与格式合规率同步抬升，多跳题增益更明显</strong></p>
+<ul>
+<li>从前 10 步到后 10 步，训练集 EM 从 <strong>40.3% 升至 52.2%</strong>（+11.9 个百分点），格式合规率从 <strong>93.1% 升至 98.6%</strong>（+5.5 个百分点），合法工具调用率从 <strong>97.4% 升至 99.3%</strong>。</li>
+<li>分数据源看，多跳推理题 <code>HotpotQA</code> 的平均 reward 从 <strong>0.411 升至 0.622</strong>（+0.211），高于开放域单跳为主的 <code>NQ</code>（<strong>0.307 → 0.413</strong>，+0.106），与 Search-R1 擅长“多轮检索串联实体”的设计目标一致。</li>
+</ul></li>
+<li><p><strong>搜索策略呈现「先探索增加、后精准收敛」</strong></p>
+<ul>
+<li>每条轨迹平均搜索次数在第 21–40 步升至 <strong>2.01 次</strong>（单步最高达 <code>3.64</code> 次），随后在后半程逐步回落到 <strong>1.43 次</strong>（最后 10 步 <code>1.39</code> 次），而同期的 EM 反而更高。后期训练样本中，平均搜索次数下降，精确匹配率上升。</li>
+</ul></li>
+<li><p><strong>非零优势的 assistant token 占输入 token 的 3.83%</strong></p>
+<ul>
+<li>100 步共生成 6,400 条完整轨迹，总输入上下文 <strong>9,008,434 tokens</strong>（均步 <code>90,084</code> tokens），但真正带非零 advantage 参与 loss 的 assistant token 共 <strong>345,076 tokens</strong>（均步 <code>3,451</code> tokens），占比仅 <strong>3.83%</strong>。</li>
+<li>其余位置包括提示、搜索结果和零优势的模型输出。前两类由 observation mask 排除，同题同奖的模型输出则在组内中心化时得到零优势。</li>
+</ul></li>
+<li><p><strong>退化题组随训练收敛上升，共跳过 4 步无效更新</strong></p>
+<ul>
+<li>800 个题组中全程平均退化率为 <strong>64.5%</strong>（前 10 步 <code>41.3%</code> → 后 10 步 <code>67.5%</code>），第 <code>29、36、60、99</code> 步出现 8 个题组全同奖，触发 <code>update_skipped = True</code>，因此 100 步中实际执行参数更新 <strong>96 次</strong>。</li>
+</ul></li>
+<li><p><strong>在线搜索的成功率与延迟</strong></p>
+<ul>
+<li>100 步共发起约 <strong>10,975 次</strong> DeepSeek Search API 调用，累计成功率 <strong>99.95%</strong>，<code>429</code> 限流率与超时率均为 <strong>0%</strong>，平均延迟 <strong>1.23 秒</strong>，平均每次返回 <strong>3.00 条</strong>证据。这里记录的是请求是否成功；同一查询在不同时刻返回的网页内容仍可能变化。</li>
+</ul></li>
+</ol>
+</section>
+<section class="document-section note-panel" aria-labelledby="evaluation">
+<h2 id="evaluation" tabindex="-1">固定 70 题评测与逐题对照 <a class="header-anchor" href="#evaluation" aria-label="章节链接">&#8203;</a></h2>
+<p>在固定 70 题 <code>dev.jsonl</code>（7 个 benchmark 各 10 题）上，用完全相同的 DeepSeek 官方 Search API 配置（<code>count=3</code>、<code>snippet</code> 短摘要、并发 16、超时 60s、<code>temperature=0.0</code>）分别评测基座模型、Step 50 权重（<code>search-r1-qwen35-4b-deepseek-step-50-weights</code>）与 Step 100 最终权重（<code>search-r1-qwen35-4b-deepseek-final-weights</code>）。下表按各组 10 道题计算 EM（归一化答案精确匹配率），逐题翻转示例见后文。</p>
+<p>三次评测的 <code>search/success_rate</code> 均为 <strong>100%</strong>（<code>0</code> 超时、<code>0</code> 限流、<code>0</code> 错误），平均搜索延迟分别为 <code>1.33s</code>、<code>1.38s</code> 和 <code>1.42s</code>。</p>
+<figure class="note-figure"><a href="/datawhale-agentic-rl/task-06/evaluation.png"><img src="/datawhale-agentic-rl/task-06/evaluation.png" alt="固定 70 题离线评测：Base、RL Step 50 与 RL Step 100 的整体指标及 7 个 Benchmark 分项 EM 对比"></a><figcaption>固定 70 题离线评测：Base、RL Step 50 与 RL Step 100 的整体指标及 7 个 Benchmark 分项 EM 对比。</figcaption></figure>
+
+<div class="note-table" tabindex="0" role="region" aria-label="固定 70 题评测与逐题对照数据表"><table>
+<thead>
+<tr>
+<th>模型 / Checkpoint</th>
+<th style="text-align: right;">Macro EM</th>
+<th style="text-align: right;">Format Rate</th>
+<th style="text-align: right;">搜索触发率</th>
+<th style="text-align: right;">平均搜索次数</th>
+<th style="text-align: right;">2Wiki</th>
+<th style="text-align: right;">Bamboogle</th>
+<th style="text-align: right;">HotpotQA</th>
+<th style="text-align: right;">MuSiQue</th>
+<th style="text-align: right;">NQ</th>
+<th style="text-align: right;">PopQA</th>
+<th style="text-align: right;">TriviaQA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base (<code>Qwen3.5-4B</code>)</td>
+<td style="text-align: right;">42.86% (30/70)</td>
+<td style="text-align: right;">81.43% (57/70)</td>
+<td style="text-align: right;">94.29%</td>
+<td style="text-align: right;">1.73</td>
+<td style="text-align: right;">50%</td>
+<td style="text-align: right;">70%</td>
+<td style="text-align: right;">70%</td>
+<td style="text-align: right;">10%</td>
+<td style="text-align: right;">30%</td>
+<td style="text-align: right;">10%</td>
+<td style="text-align: right;">60%</td>
+</tr>
+<tr>
+<td><strong>RL Step 50</strong></td>
+<td style="text-align: right;"><strong>45.71% (32/70)</strong></td>
+<td style="text-align: right;">90.00% (63/70)</td>
+<td style="text-align: right;"><strong>100.00%</strong></td>
+<td style="text-align: right;"><strong>2.13</strong></td>
+<td style="text-align: right;"><strong>60%</strong></td>
+<td style="text-align: right;"><strong>80%</strong></td>
+<td style="text-align: right;">50%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;"><strong>40%</strong></td>
+<td style="text-align: right;"><strong>30%</strong></td>
+<td style="text-align: right;">60%</td>
+</tr>
+<tr>
+<td>RL Step 100 (<code>final</code>)</td>
+<td style="text-align: right;">42.86% (30/70)</td>
+<td style="text-align: right;"><strong>97.14% (68/70)</strong></td>
+<td style="text-align: right;"><strong>100.00%</strong></td>
+<td style="text-align: right;">1.70</td>
+<td style="text-align: right;">50%</td>
+<td style="text-align: right;">70%</td>
+<td style="text-align: right;">50%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;"><strong>40%</strong></td>
+<td style="text-align: right;"><strong>30%</strong></td>
+<td style="text-align: right;">60%</td>
+</tr>
+<tr>
+<td><strong>Step 50 vs Base</strong></td>
+<td style="text-align: right;"><strong>+2.86 pp (+2题)</strong></td>
+<td style="text-align: right;"><strong>+8.57 pp</strong></td>
+<td style="text-align: right;"><strong>+5.71 pp</strong></td>
+<td style="text-align: right;"><strong>+0.40</strong></td>
+<td style="text-align: right;">+10 pp</td>
+<td style="text-align: right;">+10 pp</td>
+<td style="text-align: right;">-20 pp</td>
+<td style="text-align: right;">-10 pp</td>
+<td style="text-align: right;">+10 pp</td>
+<td style="text-align: right;">+20 pp</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table></div>
+<p>三个检查点使用同一组题，可以把答案是否命中与格式是否合规分开看。</p>
+<ol type="1">
+<li><p><strong>Base → Step 50（平均搜索次数增加，EM 达到 45.71%）</strong></p>
+<ul>
+<li>平均搜索次数从 <code>1.73</code> 升至 <code>2.13</code>，模型更愿意做多跳追查，<strong>Macro EM 从 42.86% 升至 45.71%（+2.86 pp，净增 2 题）</strong>，在 7 个 benchmark 中有 4 个提升（<code>PopQA +20 pp</code>、<code>2Wiki +10 pp</code>、<code>Bamboogle +10 pp</code>、<code>NQ +10 pp</code>），<code>Format Rate</code> 也从 <code>81.43%</code> 升至 <code>90.00%</code>（+8.57 pp）。</li>
+<li>更关键的是，Step 50 仅剩的 <strong>7 例格式失败（7/7）全部集中在 <code>search_calls = 4, turns = 5</code></strong>——即用满 4 次搜索上限后仍想继续发 <code>&lt;tool_call&gt;</code> 而被状态机截断。换言之，只要未撞上搜索次数上限，Step 50 的格式合规率已经达到 <strong>100%</strong>。</li>
+</ul></li>
+<li><p><strong>Step 50 → Step 100（平均搜索次数下降，格式继续升至 97.14% 但 EM 回落至 42.86%）</strong></p>
+<ul>
+<li>结合训练日志，后半程退化题组比例升至 <code>67.5%</code>，策略逐渐转向“少搜、早停、更短答案”：平均搜索次数从 <code>2.13</code> 回落至 <code>1.70</code>，把撞 4 次上限截断的题从 7 题压到 2 题，推动 <code>Format Rate</code> 升至 <strong>97.14%（68/70）</strong>；但同时也在 2Wiki 和 Bamboogle 上各回吐 1 题，Macro EM 回落至 <code>42.86%</code>。</li>
+</ul></li>
+</ol>
+<h3 id="answer-changes" tabindex="-1">3.1 逐题翻转归因 <a class="header-anchor" href="#answer-changes" aria-label="章节链接">&#8203;</a></h3>
+
+<ul>
+<li><p><strong>Base → Step 50（7 改对 / 5 改错，净增 +2 题）</strong></p>
+<ul>
+<li><strong>改对的 7 题</strong>：3 题来自格式修复直接拿分（<code>2Wiki dev_4869</code>、<code>NQ test_81</code>、<code>PopQA test_12121</code>），1 题来自答案精简命中 EM（<code>Bamboogle test_8</code> 精简为 <code>Answer: Yes</code>），<strong>3 题来自真实多轮检索增益</strong>（<code>2Wiki dev_5358</code> 从 1 次增至 3 次搜索答对 <code>Venezuelan</code>、<code>Bamboogle test_65</code> 从 2 次增至 3 次搜索答对 <code>1045 BC</code>、<code>PopQA test_7310</code> 准确搜到 <em>My Last Day</em> 导演 <code>Barry Cook</code>）。</li>
+<li><strong>改错的 5 题</strong>：2 题因多搜撞上 4 次上限被截断在 <code>&lt;tool_call&gt;</code>（<code>2Wiki dev_7774</code>、<code>HotpotQA dev_2165</code>），2 题为答案别名/粒度未命中 EM（<code>Bamboogle test_108</code> 拼成 <code>Toghan Timur</code> 未命中 <code>Toghon Temür</code>、<code>MuSiQue dev_1101</code> 简答 <code>Greek</code> 未命中 <code>Greek mythology</code>），1 题为实体答偏（<code>HotpotQA dev_3412</code>）。</li>
+</ul></li>
+<li><p><strong>Base → Step 100（6 改对 / 6 改错，净变 0 题）</strong></p>
+<ul>
+<li>Base 全部 13 道格式失败题在 Step 100 <strong>13/13 全部修复</strong>（其中 3 题直接得分），<code>2Wiki dev_4229</code> 与 <code>Bamboogle test_8</code> 靠答案精简命中 EM、<code>PopQA test_7310</code> 靠检索纠错命中；但失分的 6 题中出现了过度精简和检索提前结束的例子（如 <code>Bamboogle test_30</code> 把 <code>November 20, 1889</code> 压成 <code>1889</code>、<code>2Wiki dev_6133</code> 漏掉第 2 跳简答 <code>Francis I</code>、<code>HotpotQA dev_2407</code> 比较出生年份算反）。</li>
+</ul></li>
+</ul>
+<h3 id="checkpoint-choice" tabindex="-1">3.2 小结与改进启发 <a class="header-anchor" href="#checkpoint-choice" aria-label="章节链接">&#8203;</a></h3>
+
+<p>按本次 70 题的评测结果选择检查点时，要区分两项指标。</p>
+<ol type="1">
+<li><strong>早停 / Checkpoint 选择很关键</strong>：在本实验的 <code>Qwen3.5-4B + LoRA</code> 配置下，<strong>Step 50</strong> 取得最佳平衡（Macro EM <code>45.71%</code>，+2.86 pp；Format <code>90.00%</code>），继续训到 Step 100 虽把格式合规推到 <code>97.14%</code>，却伴随搜索探索收缩与 EM 回落。</li>
+<li><strong>状态机边界可显式优化</strong>：Step 50 的 7/7 例与 Step 100 的 2/2 例格式失败，<strong>100% 都源于第 5 轮用满 <code>max_search_calls = 4</code> 后仍输出 <code>&lt;tool_call&gt;</code> 被直接截断</strong>。如果在最后一次允许的 turn 移除工具 schema 并提示模型直接给出 <code>Answer:</code>，可以在同一批题上重跑，分别统计少了几次截断、又多答对了几题。这项改动尚待验证。</li>
+</ol>
+</section>
+<footer><p><a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/%E4%B8%AA%E4%BA%BA%E7%AC%94%E8%AE%B0/task_06.md">实验笔记原文</a> · <a href="https://github.com/Seagull-W/agentic-rl-lab/blob/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/start.md">复现实验步骤</a></p></footer>
+</article>
