@@ -1,5 +1,33 @@
 [
   {
+    "date": "2026-11-29",
+    "slug": "reward-model-2026",
+    "title": "大语言模型奖励模型：范式演化、过优化规律与工程边界",
+    "description": "奖励模型的演化不是新范式替代旧范式，而是监督位置、输出形态与标签来源三个正交轴的解耦。综合 Gao 的过优化缩放律、Lightman 的过程监督消融、GenRM、RewardBench 2 与 DeepSeek-R1，讲清 gold 与 proxy 的转折、MC 标注在重排与首错定位间的排名反转、五条缩放轴，以及为什么离线榜单选不出最优在线 PPO 裁判。",
+    "route": "/research/2026-11-29-reward-model-2026",
+    "source_urls": [
+      "https://arxiv.org/abs/2210.10760",
+      "https://arxiv.org/abs/2305.20050",
+      "https://arxiv.org/abs/2408.15240",
+      "https://arxiv.org/abs/2506.01937",
+      "https://arxiv.org/abs/2501.12948v2",
+      "https://arxiv.org/abs/2203.02155",
+      "https://arxiv.org/abs/2501.07301",
+      "https://arxiv.org/abs/2211.14275",
+      "https://arxiv.org/abs/2504.02495",
+      "https://arxiv.org/abs/2410.15115",
+      "https://arxiv.org/abs/2009.01325",
+      "https://arxiv.org/abs/2609.38526",
+      "https://arxiv.org/abs/2312.09244",
+      "https://arxiv.org/abs/2403.13787",
+      "https://arxiv.org/abs/2410.16184",
+      "https://arxiv.org/abs/2406.06592"
+    ],
+    "window_end": "2026-11-29T23:59:00+08:00",
+    "origin": "manual",
+    "featured": false
+  },
+  {
     "date": "2026-11-27",
     "slug": "slm-pretraining-2026",
     "title": "0.5B–3B 小模型预训练：过度训练边界、退火配方、深窄架构与蒸馏取舍",

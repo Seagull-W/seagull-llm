@@ -1,7 +1,7 @@
 {
   "family": "Noto Serif SC",
   "license": "SIL OFL 1.1",
-  "character_count": 1830,
+  "character_count": 1622,
   "pages": [
     {
       "path": "/cs336/a1-bpe.md",
@@ -88,6 +88,66 @@
       "title": "Linux 隔离机制：Namespace、cgroups 与 seccomp"
     },
     {
+      "path": "/papers/post-training-guide.md",
+      "title": "公开后训练项目阅读导引"
+    },
+    {
+      "path": "/research/2026-11-27-slm-pretraining-2026.md",
+      "title": "0.5B–3B 小模型预训练：过度训练边界、退火配方、深窄架构与蒸馏取舍"
+    },
+    {
+      "path": "/research/2026-11-29-reward-model-2026.md",
+      "title": "大语言模型奖励模型：范式演化、过优化规律与工程边界"
+    },
+    {
+      "path": "/rl-book/cha4对话模板与监督微调.md",
+      "title": "对话模板与监督微调"
+    },
+    {
+      "path": "/rl-book/cha5奖励建模.md",
+      "title": "奖励建模"
+    },
+    {
+      "path": "/rl-book/cha6-experiment.md",
+      "title": "强化学习训练实验与分析"
+    },
+    {
+      "path": "/rl-book/cha6强化学习.md",
+      "title": "强化学习"
+    },
+    {
+      "path": "/rl-book/奖励模型训练实验.md",
+      "title": "奖励模型训练实验与分析"
+    },
+    {
+      "path": "/rust-notes/多线程并发编程.md",
+      "title": "多线程并发编程"
+    },
+    {
+      "path": "/vllm-notes/architecture.md",
+      "title": "vLLM 源码架构分析"
+    },
+    {
+      "path": "/vllm-notes/core.md",
+      "title": "EngineCore：核心循环与初始化"
+    },
+    {
+      "path": "/vllm-notes/engine.md",
+      "title": "V1 Engine：文件职责、依赖与 Tensor IPC"
+    },
+    {
+      "path": "/vllm-notes/executor.md",
+      "title": "Executor：执行器与 Worker 调用"
+    },
+    {
+      "path": "/vllm-notes/kv-cache-config.md",
+      "title": "KV Cache 配置：逐代码解析"
+    },
+    {
+      "path": "/vllm-notes/offline-inference.md",
+      "title": "离线推理：LLM 类与调用链"
+    },
+    {
       "path": "/papers/agentic-rl-survey/index.md",
       "title": "大语言模型智能体强化学习全景：综述（中文 PDF）"
     },
@@ -164,16 +224,52 @@
       "title": "MAI-Gym：GUI 智能体的一体化评测与在线 RL 平台"
     },
     {
-      "path": "/papers/post-training-guide.md",
-      "title": "公开后训练项目阅读导引"
+      "path": "/papers/projects/coverage.md",
+      "title": "项目目录与全链路覆盖"
+    },
+    {
+      "path": "/papers/ripo/index.md",
+      "title": "RIPO：黎曼等距策略优化（中文译本）"
+    },
+    {
+      "path": "/papers/score-centering/index.md",
+      "title": "Score Centering：得分函数中心化使离策略强化学习更稳定（中文译本）"
+    },
+    {
+      "path": "/westlake-rl/价值函数方法/index.md",
+      "title": "第 8 讲：价值函数方法"
+    },
+    {
+      "path": "/westlake-rl/值迭代与策略迭代/index.md",
+      "title": "第 4 讲：值迭代与策略迭代"
+    },
+    {
+      "path": "/westlake-rl/强化学习基本概念与贝尔曼方程/index.md",
+      "title": "第 1–2 讲：强化学习基本概念与贝尔曼方程"
+    },
+    {
+      "path": "/westlake-rl/时序差分方法/index.md",
+      "title": "第 7 讲：时序差分方法"
+    },
+    {
+      "path": "/westlake-rl/最优状态价值与贝尔曼最优方程/index.md",
+      "title": "第 3 讲：最优状态价值与贝尔曼最优方程"
+    },
+    {
+      "path": "/westlake-rl/策略梯度方法/index.md",
+      "title": "第 9 讲：策略梯度方法"
+    },
+    {
+      "path": "/westlake-rl/蒙特卡洛方法/index.md",
+      "title": "第 5 讲：蒙特卡洛方法"
+    },
+    {
+      "path": "/westlake-rl/随机近似/课程讲义.md",
+      "title": "第 6 讲：随机近似"
     },
     {
       "path": "/papers/projects/codemidas/index.md",
       "title": "CodeMidas：从源码构建环境到 MiMo-V2.5 RL 实验"
-    },
-    {
-      "path": "/papers/projects/coverage.md",
-      "title": "项目目录与全链路覆盖"
     },
     {
       "path": "/papers/projects/deepswe-preview/index.md",
@@ -202,98 +298,6 @@
     {
       "path": "/papers/projects/mimo-v2-6/loss-and-metrics.md",
       "title": "MiMo 训练损失、稳定性与 benchmark"
-    },
-    {
-      "path": "/papers/ripo/index.md",
-      "title": "RIPO：黎曼等距策略优化（中文译本）"
-    },
-    {
-      "path": "/papers/score-centering/index.md",
-      "title": "Score Centering：得分函数中心化使离策略强化学习更稳定（中文译本）"
-    },
-    {
-      "path": "/research/2026-11-27-slm-pretraining-2026.md",
-      "title": "0.5B–3B 小模型预训练：过度训练边界、退火配方、深窄架构与蒸馏取舍"
-    },
-    {
-      "path": "/rl-book/奖励模型训练实验.md",
-      "title": "奖励模型训练实验与分析"
-    },
-    {
-      "path": "/rl-book/cha4对话模板与监督微调.md",
-      "title": "对话模板与监督微调"
-    },
-    {
-      "path": "/rl-book/cha5奖励建模.md",
-      "title": "奖励建模"
-    },
-    {
-      "path": "/rl-book/cha6-experiment.md",
-      "title": "强化学习训练实验与分析"
-    },
-    {
-      "path": "/rl-book/cha6强化学习.md",
-      "title": "强化学习"
-    },
-    {
-      "path": "/rust-notes/多线程并发编程.md",
-      "title": "多线程并发编程"
-    },
-    {
-      "path": "/vllm-notes/architecture.md",
-      "title": "vLLM 源码架构分析"
-    },
-    {
-      "path": "/vllm-notes/core.md",
-      "title": "EngineCore：核心循环与初始化"
-    },
-    {
-      "path": "/vllm-notes/engine.md",
-      "title": "V1 Engine：文件职责、依赖与 Tensor IPC"
-    },
-    {
-      "path": "/vllm-notes/executor.md",
-      "title": "Executor：执行器与 Worker 调用"
-    },
-    {
-      "path": "/vllm-notes/kv-cache-config.md",
-      "title": "KV Cache 配置：逐代码解析"
-    },
-    {
-      "path": "/vllm-notes/offline-inference.md",
-      "title": "离线推理：LLM 类与调用链"
-    },
-    {
-      "path": "/westlake-rl/策略梯度方法/index.md",
-      "title": "第 9 讲：策略梯度方法"
-    },
-    {
-      "path": "/westlake-rl/价值函数方法/index.md",
-      "title": "第 8 讲：价值函数方法"
-    },
-    {
-      "path": "/westlake-rl/蒙特卡洛方法/index.md",
-      "title": "第 5 讲：蒙特卡洛方法"
-    },
-    {
-      "path": "/westlake-rl/强化学习基本概念与贝尔曼方程/index.md",
-      "title": "第 1–2 讲：强化学习基本概念与贝尔曼方程"
-    },
-    {
-      "path": "/westlake-rl/时序差分方法/index.md",
-      "title": "第 7 讲：时序差分方法"
-    },
-    {
-      "path": "/westlake-rl/随机近似/课程讲义.md",
-      "title": "第 6 讲：随机近似"
-    },
-    {
-      "path": "/westlake-rl/值迭代与策略迭代/index.md",
-      "title": "第 4 讲：值迭代与策略迭代"
-    },
-    {
-      "path": "/westlake-rl/最优状态价值与贝尔曼最优方程/index.md",
-      "title": "第 3 讲：最优状态价值与贝尔曼最优方程"
     }
   ]
 }

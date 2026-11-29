@@ -1,0 +1,1278 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { withBase } from 'vitepress'
+
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function openFromEvent(e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement
+  const img = el.querySelector('img')
+  openLightbox(el.dataset.lightbox || '', img?.getAttribute('alt') || '', el.dataset.caption || '')
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+
+onMounted(() => {
+  const tabs = Array.from(document.querySelectorAll<HTMLElement>('.decision-tab'))
+  const panels = Array.from(document.querySelectorAll<HTMLElement>('.decision-panel'))
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.target
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)))
+      panels.forEach(p => p.classList.toggle('is-active', p.id === target))
+    })
+  })
+})
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="大语言模型奖励模型：范式演化、过优化规律与工程边界">
+          <header class="document-intro article-header">
+            <p class="eyebrow">Paper Research · Reward Modeling</p>
+            <h1 id="reward-model-2026" tabindex="-1">大语言模型奖励模型：范式演化、过优化规律与工程边界 <a class="header-anchor" href="#reward-model-2026" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-11-29">2026 年 11 月 29 日</time>
+              <span>核心锚点：Gao et al. · Lightman et al. · GenRM · RewardBench 2 · DeepSeek-R1</span>
+            </div>
+            <p class="rs-lead">
+              奖励模型（Reward Model）的演化并非新范式线性替代旧范式，而是围绕<strong>监督位置、输出形态与标签来源</strong>三个正交轴的持续解耦。真正决定对齐与推理成败的，不是离线榜单上的排序准确率，而是奖励信号能否抵御策略优化时的分布偏移与过优化回落。本文依据 16 篇一手论文与 17 幅原始实验图，拆解标量 ORM、过程 PRM、生成式 GenRM 与可验证奖励（RLVR）的核心机制、缩放规律与工程选型边界。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 范式演化</span><span>3 个正交维度</span></div>
+                <p class="thesis-verdict">四类 RM 不是互斥代际，而是“位置 × 形态 × 来源”的可组合设计。</p>
+                <p class="thesis-evidence">监督粒度、输出头与标签来源可独立拼接；四条路线分别攻克偏好压缩、错误定位、复杂裁判与可执行判真，同时各自引入新的失效面<sup id="cite-6"><a href="#ref-6">[6]</a></sup><sup id="cite-2"><a href="#ref-2">[2]</a></sup><sup id="cite-3"><a href="#ref-3">[3]</a></sup><sup id="cite-5"><a href="#ref-5">[5]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q2 · 过程与生成消融</span><span>78.2% vs 72.4%</span></div>
+                <p class="thesis-verdict">PRM 与 GenRM 的优势高度依赖监督质量与推理预算，且不自动迁移到在线 RL。</p>
+                <p class="thesis-evidence">同解答对照中 PRM 胜 ORM，但 MC 自动标注在 BoN 与首错定位间出现排名反转<sup id="cite-7"><a href="#ref-7">[7]</a></sup>；GenRM 收益来自参考解评语与多路径采样，而直接累加 PRM 进 PPO 会把准确率打崩至 11.16%<sup id="cite-10"><a href="#ref-10">[10]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q3 · 过优化与缩放</span><span>Goodhart 必然转折</span></div>
+                <p class="thesis-verdict">学习型代理在强优化下必然先升后降，KL 惩罚只控停点不抬上限。</p>
+                <p class="thesis-evidence">gold 随 √KL 先升后降而 proxy 持续攀升<sup id="cite-1"><a href="#ref-1">[1]</a></sup>；新增独立偏好对与增大代理参数可抬高上限，但小数据重复刷 epoch 几无收益，独立集成也无法消除共有偏置<sup id="cite-13"><a href="#ref-13">[13]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q4 · 基准与选型边界</span><span>r = 0.87 vs PPO 错配</span></div>
+                <p class="thesis-verdict">离线榜单能较好预测固定池 BoN，却无法直接选出最优在线 PPO 模型。</p>
+                <p class="thesis-evidence">RewardBench 2 与 BoN 平均相关达 r=0.87，但在线 PPO 出现高分错配（72.9 分 RM 仅得 54.5）<sup id="cite-4"><a href="#ref-4">[4]</a></sup>；工程上应按域分流——可判真任务优先规则验收，开放域用标量打底、生成式复核。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>核心锚点文献与证据分工（5 篇主线 + 11 篇对照）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">过优化与缩放 · ICML 2023</span>
+                  <strong>Gao, Schulman, Hilton (2023)</strong>
+                  同 gold 对照 BoN 与 PPO，拆出代理规模、数据量、策略规模与 KL 惩罚四条轴。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">过程监督 · ICLR 2024</span>
+                  <strong>Lightman et al. (2024)</strong>
+                  PRM800K 人工步骤监督与同解答同导师消融，奠定 PRM vs ORM 基准。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">生成式裁判 · ICLR 2025</span>
+                  <strong>Zhang et al. (2025) · GenRM</strong>
+                  固定生成器拆解判决 token、评语生成、参考解指导与测试时验证采样 K。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">评测脱钩 · ICLR 2026</span>
+                  <strong>Malik et al. (2026) · RewardBench 2</strong>
+                  同一套基准对照 113 个 RM 的 BoN 与 17 个 RM 的在线 PPO，揭示榜单错配。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">规则与分流 · 2025</span>
+                  <strong>DeepSeek-R1 (v2)</strong>
+                  展示可验证奖励的推理跃迁，以及延长训练中 helpful RM 损伤代码推理的实证。
+                </div>
+              </div>
+            </details>
+          </header>
+
+          <details class="toc-mobile">
+            <summary>目录导航（7 节）</summary>
+            <ol>
+              <li><a href="#sec-1">范式演化与三维解耦</a></li>
+              <li><a href="#sec-2">PRM 与 GenRM 决定性消融</a></li>
+              <li><a href="#sec-3">Reward Hacking 与过优化规律</a></li>
+              <li><a href="#sec-4">多维 Scaling 与缓解边界</a></li>
+              <li><a href="#sec-5">可验证奖励与混合域边界</a></li>
+              <li><a href="#sec-6">基准脱钩与工程选型指南</a></li>
+              <li><a href="#sec-refs">一手来源与原文定位</a></li>
+            </ol>
+          </details>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="document-section" id="sec-1" aria-labelledby="h-sec-1">
+            <h2 id="h-sec-1"><span class="sec-num">01</span>范式演化：奖励信号在三个正交轴上的解耦</h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>从标量偏好 RM 到 PRM、GenRM 再到可验证奖励（RLVR），本质是把<strong>监督位置</strong>（整条答案 vs 中间步骤）、<strong>评分器输出</strong>（标量 vs 生成评语与判决）与<strong>标签来源</strong>（人类/模型偏好 vs 外部可执行验证）三个维度拆开重组。
+            </div>
+            <div class="prose">
+              <p>三个维度可以自由拼接：PRM 既可用分类头输出概率，也可用语言模型生成步骤标签 token；GenRM 既可评审过程，也可只判终局；外部规则验证器不仅能直接作为 RLVR 回报，还能为学习型 ORM 或 PRM 批量生产训练标签。历史上四类主流范式的演进，分别解决了<strong>偏好压缩、错误定位、复杂裁判与可执行判真</strong>四个工程瓶颈。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜四类奖励范式的“监督位置 × 输出形态 × 标签来源”三维解耦谱系</strong>
+                <span class="visual-badge">跨文献架构综合</span>
+              </div>
+              <div class="visual-body">
+                <svg class="svg-wide" viewBox="0 0 860 374" role="img" aria-label="四类奖励范式的三维解耦与演化关系图" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1b6b66"/>
+                    </marker>
+                    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b56517"/>
+                    </marker>
+                  </defs>
+                  <rect x="0" y="0" width="860" height="374" rx="8" fill="#fcfbf8"/>
+
+                  <!-- Column 1: Scalar BT / ORM -->
+                  <g transform="translate(16, 16)">
+                    <rect width="196" height="282" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="196" height="36" rx="8" fill="#eaf0fa"/>
+                    <rect y="28" width="196" height="8" fill="#eaf0fa"/>
+                    <text x="98" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#2e4f8a">标量偏好 RM / ORM</text>
+                    <text x="12" y="56" font-size="12" font-weight="700" fill="#667686">三轴定位</text>
+                    <rect x="10" y="64" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="80" font-size="12" fill="#182635">位置：整条响应（终局）</text>
+                    <rect x="10" y="94" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="110" font-size="12" fill="#182635">形态：单标量分 / 终局概率</text>
+                    <rect x="10" y="124" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="140" font-size="12" fill="#182635">来源：偏好对 / 终局正误</text>
+
+                    <rect x="10" y="158" width="176" height="48" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="16" y="176" font-size="12" font-weight="700" fill="#124e4a">攻克瓶颈：偏好压缩</text>
+                    <text x="16" y="195" font-size="12" fill="#3d4f60">低延迟复用至 PPO / 重排</text>
+
+                    <rect x="10" y="214" width="176" height="58" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="16" y="232" font-size="12" font-weight="700" fill="#b23b35">核心失效面</text>
+                    <text x="16" y="252" font-size="12" fill="#3d4f60">零点无约束；难辨过程错</text>
+                  </g>
+
+                  <!-- Column 2: PRM -->
+                  <g transform="translate(226, 16)">
+                    <rect width="196" height="282" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="196" height="36" rx="8" fill="#e7f3f1"/>
+                    <rect y="28" width="196" height="8" fill="#e7f3f1"/>
+                    <text x="98" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#124e4a">过程奖励模型（PRM）</text>
+                    <text x="12" y="56" font-size="12" font-weight="700" fill="#667686">三轴定位</text>
+                    <rect x="10" y="64" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="80" font-size="12" fill="#182635">位置：逐步前缀 s₁:ₜ</text>
+                    <rect x="10" y="94" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="110" font-size="12" fill="#182635">形态：逐步标签概率 + 聚合</text>
+                    <rect x="10" y="124" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="140" font-size="12" fill="#182635">来源：人工首错 / MC / Judge</text>
+
+                    <rect x="10" y="158" width="176" height="48" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="16" y="176" font-size="12" font-weight="700" fill="#124e4a">攻克瓶颈：错误定位</text>
+                    <text x="16" y="195" font-size="12" fill="#3d4f60">筛除“答对但过程错”轨迹</text>
+
+                    <rect x="10" y="214" width="176" height="58" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="16" y="232" font-size="12" font-weight="700" fill="#b23b35">核心失效面</text>
+                    <text x="16" y="252" font-size="12" fill="#3d4f60">MC 反转；累加诱发刷步数</text>
+                  </g>
+
+                  <!-- Column 3: GenRM / Critique -->
+                  <g transform="translate(436, 16)">
+                    <rect width="196" height="282" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="196" height="36" rx="8" fill="#fdf3e4"/>
+                    <rect y="28" width="196" height="8" fill="#fdf3e4"/>
+                    <text x="98" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#b56517">生成式 RM / Critique</text>
+                    <text x="12" y="56" font-size="12" font-weight="700" fill="#667686">三轴定位</text>
+                    <rect x="10" y="64" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="80" font-size="12" fill="#182635">位置：终局或逐项原则</text>
+                    <rect x="10" y="94" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="110" font-size="12" fill="#182635">形态：先生成评语 cᵢ 再判分</text>
+                    <rect x="10" y="124" width="176" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="140" font-size="12" fill="#182635">来源：参考解合成 / 在线 RL</text>
+
+                    <rect x="10" y="158" width="176" height="48" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="16" y="176" font-size="12" font-weight="700" fill="#124e4a">攻克瓶颈：复杂裁判</text>
+                    <text x="16" y="195" font-size="12" fill="#3d4f60">可用测试时采样 K 换精度</text>
+
+                    <rect x="10" y="214" width="176" height="58" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="16" y="232" font-size="12" font-weight="700" fill="#b23b35">核心失效面</text>
+                    <text x="16" y="252" font-size="12" fill="#3d4f60">评语延迟高；忠实性难保证</text>
+                  </g>
+
+                  <!-- Column 4: RLVR -->
+                  <g transform="translate(646, 16)">
+                    <rect width="198" height="282" rx="8" fill="#ffffff" stroke="#1b6b66" stroke-width="1.5"/>
+                    <rect width="198" height="36" rx="8" fill="#1b6b66"/>
+                    <rect y="28" width="198" height="8" fill="#1b6b66"/>
+                    <text x="99" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">可验证奖励（RLVR）</text>
+                    <text x="12" y="56" font-size="12" font-weight="700" fill="#667686">三轴定位</text>
+                    <rect x="10" y="64" width="178" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="80" font-size="12" fill="#182635">位置：终局结果 + 格式校验</text>
+                    <rect x="10" y="94" width="178" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="110" font-size="12" fill="#182635">形态：确定性 0/1 规则回报</text>
+                    <rect x="10" y="124" width="178" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="16" y="140" font-size="12" fill="#182635">来源：答案等价 / 代码单测</text>
+
+                    <rect x="10" y="158" width="178" height="48" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="16" y="176" font-size="12" font-weight="700" fill="#124e4a">攻克瓶颈：可执行判真</text>
+                    <text x="16" y="195" font-size="12" fill="#3d4f60">零代理漂移，抗强 RL 优化</text>
+
+                    <rect x="10" y="214" width="178" height="58" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="16" y="232" font-size="12" font-weight="700" fill="#b23b35">核心失效面</text>
+                    <text x="16" y="249" font-size="12" fill="#3d4f60">限于可提取答案；</text>
+                    <text x="16" y="265" font-size="12" fill="#3d4f60">无开放域覆盖</text>
+                  </g>
+
+                  <!-- Bottom Cross-Combination Bridges -->
+                  <path d="M 745 300 L 745 330 L 324 330 L 324 303" fill="none" stroke="#1b6b66" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow-teal)"/>
+                  <rect x="416" y="318" width="248" height="22" rx="4" fill="#fcfbf8"/>
+                  <text x="540" y="333" text-anchor="middle" font-size="12" font-weight="600" fill="#124e4a">规则验收可为 ORM / PRM 批量造标签</text>
+
+                  <path d="M 534 300 L 534 355 L 114 355 L 114 303" fill="none" stroke="#b56517" stroke-width="1.4" marker-end="url(#arrow-amber)"/>
+                  <rect x="168" y="343" width="314" height="22" rx="4" fill="#fcfbf8"/>
+                  <text x="325" y="358" text-anchor="middle" font-size="12" font-weight="600" fill="#b56517">生产系统常混合部署：标量打底 + 生成式复核 + 规则分流</text>
+                </svg>
+
+                <!-- 窄屏纵向堆叠版（500px 视口下 1:1 渲染为 438px，字号 12–14.5px） -->
+                <svg class="svg-narrow" viewBox="0 0 438 968" role="img" aria-label="四类奖励范式的三维解耦与演化关系图（窄屏纵向版）" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="0" y="0" width="438" height="968" rx="8" fill="#fcfbf8"/>
+
+                  <!-- Card 1: Scalar BT / ORM -->
+                  <g transform="translate(10, 12)">
+                    <rect width="418" height="206" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="418" height="34" rx="8" fill="#eaf0fa"/>
+                    <rect y="26" width="418" height="8" fill="#eaf0fa"/>
+                    <text x="14" y="22" font-size="14.5" font-weight="700" fill="#2e4f8a">标量偏好 RM / ORM</text>
+                    <text x="404" y="21" text-anchor="end" font-size="12" font-weight="600" fill="#667686">三轴定位</text>
+
+                    <rect x="12" y="42" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="58" font-size="12.5" fill="#182635">位置：整条响应（终局）</text>
+                    <rect x="12" y="72" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="88" font-size="12.5" fill="#182635">形态：单标量分 / 终局概率</text>
+                    <rect x="12" y="102" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="118" font-size="12.5" fill="#182635">来源：偏好对 / 终局正误</text>
+
+                    <rect x="12" y="134" width="394" height="28" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="20" y="152" font-size="12" fill="#124e4a"><tspan font-weight="700">攻克瓶颈：偏好压缩</tspan> · 低延迟复用至 PPO / 重排</text>
+
+                    <rect x="12" y="168" width="394" height="28" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="20" y="186" font-size="12" fill="#3d4f60"><tspan font-weight="700" fill="#b23b35">核心失效面：</tspan>零点无约束；难辨过程错</text>
+                  </g>
+
+                  <!-- Card 2: PRM -->
+                  <g transform="translate(10, 230)">
+                    <rect width="418" height="206" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="418" height="34" rx="8" fill="#e7f3f1"/>
+                    <rect y="26" width="418" height="8" fill="#e7f3f1"/>
+                    <text x="14" y="22" font-size="14.5" font-weight="700" fill="#124e4a">过程奖励模型（PRM）</text>
+                    <text x="404" y="21" text-anchor="end" font-size="12" font-weight="600" fill="#667686">三轴定位</text>
+
+                    <rect x="12" y="42" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="58" font-size="12.5" fill="#182635">位置：逐步前缀 s₁:ₜ</text>
+                    <rect x="12" y="72" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="88" font-size="12.5" fill="#182635">形态：逐步标签概率 + 聚合</text>
+                    <rect x="12" y="102" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="118" font-size="12.5" fill="#182635">来源：人工首错 / MC / Judge</text>
+
+                    <rect x="12" y="134" width="394" height="28" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="20" y="152" font-size="12" fill="#124e4a"><tspan font-weight="700">攻克瓶颈：错误定位</tspan> · 筛除“答对但过程错”轨迹</text>
+
+                    <rect x="12" y="168" width="394" height="28" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="20" y="186" font-size="12" fill="#3d4f60"><tspan font-weight="700" fill="#b23b35">核心失效面：</tspan>MC 反转；累加诱发刷步数</text>
+                  </g>
+
+                  <!-- Card 3: GenRM / Critique -->
+                  <g transform="translate(10, 448)">
+                    <rect width="418" height="206" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="418" height="34" rx="8" fill="#fdf3e4"/>
+                    <rect y="26" width="418" height="8" fill="#fdf3e4"/>
+                    <text x="14" y="22" font-size="14.5" font-weight="700" fill="#b56517">生成式 RM / Critique</text>
+                    <text x="404" y="21" text-anchor="end" font-size="12" font-weight="600" fill="#667686">三轴定位</text>
+
+                    <rect x="12" y="42" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="58" font-size="12.5" fill="#182635">位置：终局或逐项原则</text>
+                    <rect x="12" y="72" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="88" font-size="12.5" fill="#182635">形态：先生成评语 cᵢ 再判分</text>
+                    <rect x="12" y="102" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="118" font-size="12.5" fill="#182635">来源：参考解合成 / 在线 RL</text>
+
+                    <rect x="12" y="134" width="394" height="28" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="20" y="152" font-size="12" fill="#124e4a"><tspan font-weight="700">攻克瓶颈：复杂裁判</tspan> · 可用测试时采样 K 换精度</text>
+
+                    <rect x="12" y="168" width="394" height="28" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="20" y="186" font-size="12" fill="#3d4f60"><tspan font-weight="700" fill="#b23b35">核心失效面：</tspan>评语延迟高；忠实性难保证</text>
+                  </g>
+
+                  <!-- Card 4: RLVR -->
+                  <g transform="translate(10, 666)">
+                    <rect width="418" height="206" rx="8" fill="#ffffff" stroke="#1b6b66" stroke-width="1.5"/>
+                    <rect width="418" height="34" rx="8" fill="#1b6b66"/>
+                    <rect y="26" width="418" height="8" fill="#1b6b66"/>
+                    <text x="14" y="22" font-size="14.5" font-weight="700" fill="#ffffff">可验证奖励（RLVR）</text>
+                    <text x="404" y="21" text-anchor="end" font-size="12" font-weight="600" fill="#d9eeec">三轴定位</text>
+
+                    <rect x="12" y="42" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="58" font-size="12.5" fill="#182635">位置：终局结果 + 格式校验</text>
+                    <rect x="12" y="72" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="88" font-size="12.5" fill="#182635">形态：确定性 0/1 规则回报</text>
+                    <rect x="12" y="102" width="394" height="24" rx="4" fill="#f3efe6"/>
+                    <text x="20" y="118" font-size="12.5" fill="#182635">来源：答案等价 / 代码单测</text>
+
+                    <rect x="12" y="134" width="394" height="28" rx="5" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+                    <text x="20" y="152" font-size="12" fill="#124e4a"><tspan font-weight="700">攻克瓶颈：可执行判真</tspan> · 零代理漂移，抗强 RL 优化</text>
+
+                    <rect x="12" y="168" width="394" height="28" rx="5" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.8"/>
+                    <text x="20" y="186" font-size="12" fill="#3d4f60"><tspan font-weight="700" fill="#b23b35">核心失效面：</tspan>限于可提取答案；无开放域覆盖</text>
+                  </g>
+
+                  <!-- Bottom Cross-Combination Summary -->
+                  <g transform="translate(10, 886)">
+                    <rect width="418" height="30" rx="6" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1" stroke-dasharray="4 3"/>
+                    <text x="209" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="#124e4a">规则验收可为 ORM / PRM 批量造标签</text>
+                    <rect y="38" width="418" height="30" rx="6" fill="#fdf3e4" stroke="#e7b877" stroke-width="1"/>
+                    <text x="209" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#b56517">生产系统常混合部署：标量打底 + 生成式复核 + 规则分流</text>
+                  </g>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>读图要点：</strong>四类范式并非单线替代。实际后训练中，规则验证常给学习型 ORM/PRM 提供自动标签，而生成式裁判既可替代标量头做终局判决，也可作为难例复核器与标量 RM 串联。
+              </div>
+            </div>
+
+            <h3>四类范式的核心数学建模</h3>
+            <div class="eq-grid">
+              <div class="equation">
+                <div>
+                  <div class="eq-label">① 标量偏好 RM（Bradley–Terry）</div>
+                  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                    <mrow>
+                      <mi>P</mi><mo>(</mo><msub><mi>y</mi><mi>w</mi></msub><mo>&#x227B;</mo><msub><mi>y</mi><mi>l</mi></msub><mo>|</mo><mi>x</mi><mo>)</mo>
+                      <mo>=</mo>
+                      <mi>&#x03C3;</mi><mo>(</mo><msub><mi>r</mi><mi>&#x03B8;</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><msub><mi>y</mi><mi>w</mi></msub><mo>)</mo><mo>&#x2212;</mo><msub><mi>r</mi><mi>&#x03B8;</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><msub><mi>y</mi><mi>l</mi></msub><mo>)</mo><mo>)</mo>
+                    </mrow>
+                  </math>
+                </div>
+                <p class="equation-note">最小化 −𝔼[log σ(r<sub>w</sub>−r<sub>l</sub>)]；同提示公共偏置抵消，故分数零点无标签约束。推理 ORM 则常改用终局正误二元交叉熵<sup><a href="#ref-6">[6]</a></sup><sup><a href="#ref-2">[2]</a></sup>。</p>
+              </div>
+
+              <div class="equation">
+                <div>
+                  <div class="eq-label">② 过程奖励模型（PRM 乘积聚合 &amp; MC 价值估计）</div>
+                  <div class="eq-pair">
+                    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                      <mrow>
+                        <msub><mi>r</mi><mtext>PRM</mtext></msub><mo>=</mo><munder><mo>&#x220F;</mo><mi>t</mi></munder><msub><mi>p</mi><mi>&#x03B8;</mi></msub><mo>(</mo><msub><mi>&#x2113;</mi><mi>t</mi></msub><mo>|</mo><mi>x</mi><mo>,</mo><msub><mi>s</mi><mrow><mn>1</mn><mo>:</mo><mi>t</mi></mrow></msub><mo>)</mo>
+                      </mrow>
+                    </math>
+                    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                      <mrow>
+                        <msup><mover><mi>V</mi><mo>^</mo></mover><mi>&#x03BC;</mi></msup><mo>(</mo><mi>s</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mi>K</mi></mfrac><munderover><mo>&#x2211;</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><mn>1</mn><mo>[</mo><mi>V</mi><mo>(</mo><mi>x</mi><mo>,</mo><msub><mi>y</mi><mi>i</mi></msub><mo>)</mo><mo>=</mo><mn>1</mn><mo>]</mo>
+                      </mrow>
+                    </math>
+                  </div>
+                </div>
+                <p class="equation-note">人工标注（PRM800K，约 80 万步/7.5 万解答）监督到首错并连乘要求步步过关；自动标注（如 OmegaPRM 二分搜索）用补全策略 μ 的终局通过率近似步骤价值<sup id="cite-16"><a href="#ref-16">[16]</a></sup>。</p>
+              </div>
+
+              <div class="equation">
+                <div>
+                  <div class="eq-label">③ 生成式裁判（GenRM-CoT 推理边际化）</div>
+                  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                    <mrow>
+                      <msub><mi>r</mi><mi>K</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo>
+                      <mo>=</mo>
+                      <mfrac><mn>1</mn><mi>K</mi></mfrac><munderover><mo>&#x2211;</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover>
+                      <msub><mi>p</mi><mi>&#x03B8;</mi></msub><mo>(</mo><mtext>Yes</mtext><mo>|</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>I</mi><mo>,</mo><msub><mi>c</mi><mi>i</mi></msub><mo>)</mo>
+                    </mrow>
+                  </math>
+                </div>
+                <p class="equation-note">按核验指令 I 采样 K 条独立评语 c<sub>i</sub> 并平均 Yes 概率（K 与候选数 N 分离），默认联合训练混入 λ·L<sub>SFT</sub>(D<sub>correct</sub>)<sup><a href="#ref-3">[3]</a></sup>。</p>
+              </div>
+
+              <div class="equation">
+                <div>
+                  <div class="eq-label">④ 可验证奖励（RLVR 确定性验收）</div>
+                  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                    <mrow>
+                      <msub><mi>r</mi><mi>V</mi></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo>
+                      <mo>=</mo>
+                      <mn>1</mn><mo>[</mo><mi>V</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><mn>1</mn><mo>]</mo>
+                    </mrow>
+                  </math>
+                </div>
+                <p class="equation-note">V 为外部答案等价检查或代码执行测试；DeepSeek-R1-Zero 对准确性与格式奖励等权相加（Eq. 4），通用请求则在二阶段分流给有用性/安全 RM<sup><a href="#ref-5">[5]</a></sup>。</p>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>工程实现上，标量 RM 的体量选择早有教训：InstructGPT 在 175B 策略后训练中（对原版 GPT-3 胜率 <strong>85 ± 3%</strong>、对 few-shot GPT-3 为 <strong>71 ± 4%</strong>，属整套后训练结果）刻意选用 <strong>6B RM</strong> 而非 175B RM，原因不仅是节约算力，更因为 175B RM 训练不稳定、难以复用作 PPO 价值函数<sup><a href="#ref-6">[6]</a></sup>。而在 PRM 自动标注中，OmegaPRM 用二分法在可完成前缀与失败续写间定位首错并复用搜索树，虽大幅降低逐步探测成本，仍会继承补全模型与终局验收的偏差——正确步骤若难以续写会被低估，错误步骤若靠回溯或碰巧答对则会被高估<sup><a href="#ref-16">[16]</a></sup><sup><a href="#ref-7">[7]</a></sup>。</p>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="document-section" id="sec-2" aria-labelledby="h-sec-2">
+            <h2 id="h-sec-2"><span class="sec-num">02</span>过程监督与生成式裁判：决定性消融与“矛盾”统一解释</h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>PRM 相对 ORM 的优势取决于“终局标签是否足以推断过程”，MC 自动标注甚至会在答对重排与首错定位间发生排名反转；GenRM 的增益主要来自<strong>高质量评语监督 + 测试时多路径采样</strong>，而非单纯更换生成式输出头。
+            </div>
+
+            <h3>2.1 PRM vs ORM：同解答消融、GSM8K 反例与排名反转</h3>
+            <div class="prose">
+              <p>Lightman et al. 给出两条递进证据：在 MATH 500 题、每题 1,860 候选的大规模重排中，人工 PRM 达到 <strong>78.2%</strong>，显著高于 ORM（<strong>72.4%</strong>）与多数投票（<strong>69.6%</strong>）；但该实验的 PRM 与 ORM 训练解答来源和规模并不相同。真正干净的消融在 §4.1：固定同一批小模型解答与训练设置，仅改变监督粒度，结果过程监督稳胜大 PRM 终局标签与纯答案核验两条结果线，主动挑选高分错答还带来约 <strong>2.6×</strong> 的数据效率<sup><a href="#ref-2">[2]</a></sup>。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜大规模候选池下 PRM 随采样预算 N 持续拉开对 ORM 的优势</strong>
+                <span class="visual-badge">Lightman et al. (2024) Fig. 3 · 点击放大</span>
+              </div>
+              <div class="paper-studio">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/lightman-fig03-large-bon.png" data-caption="Lightman et al. (2024) p.7 Fig. 3：固定生成器在 MATH 500 题上扫 BoN 候选数，1,860 候选时 PRM 78.2%、ORM 72.4%、多数投票 69.6%。">
+                  <img src="/research/reward-model-2026/lightman-fig03-large-bon.png" alt="Lightman Fig. 3 大规模 MATH BoN 曲线，PRM 随候选数增大领先 ORM 和多数投票" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-col">
+                  <div class="note-point">
+                    <strong>1. 看终点差距</strong>
+                    在 N = 1,860 候选处，PRM（<strong>78.2%</strong>）比 ORM（<strong>72.4%</strong>）高 5.8 pp，比多数投票（<strong>69.6%</strong>）高 8.6 pp。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 看斜率分叉</strong>
+                    小预算时三者接近；随着候选池扩大，ORM 更易挑中“碰巧答对但过程错误”的伪解，PRM 凭借逐步筛查持续吃满搜索红利。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 注意实验口径</strong>
+                    大规模 PRM 与 ORM 的训练样本来源和数量不同，严格因果归因须看下方 Fig. 4 的同解答对照。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜同解答同导师消融：分离“过程粒度”与“结果标签质量”</strong>
+                <span class="visual-badge">Lightman et al. (2024) Fig. 4 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/lightman-fig04-supervision-ablation.png" data-caption="Lightman et al. (2024) p.8 Fig. 4：同一批小模型解答上对比逐步监督、大 PRM 终局标签与纯答案核验标签（左：数据量扫 BoN@500；右：200 训练样本/题扫候选数 N）。">
+                  <img src="/research/reward-model-2026/lightman-fig04-supervision-ablation.png" alt="Lightman Fig. 4 同解答同导师监督粒度消融曲线" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 干净分离监督粒度</strong>
+                    相同解答上，过程监督稳胜同一大 PRM 给出的终局标签，证明增益不只来自“教师模型更强”，而是逐步信用分配本身有效。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 终局标签质量也起作用</strong>
+                    大 PRM 终局标签同样高于纯最终答案核验，说明“过程全对才算正例”比“只看答案对错”噪声更小。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 主动学习 2.6× 效率</strong>
+                    左图中优先标注高分错答（Active Learning）相对均匀采样的拟合数据效率约 <strong>2.6×</strong>，但仍带教师标签误差。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>然而，Uesato et al. 在 GSM8K（70B SFT 起点）上却测出另一番景象：ORM-RL 配自家 ORM 重排与 PRM-RL 配自家 PRM 重排，最终答案错误率几乎持平（<strong>12.7% vs 12.9%</strong>），轨迹错误率也仅差 0.4 pp（<strong>3.4% vs 3.8%</strong>）<sup id="cite-8"><a href="#ref-8">[8]</a></sup>。更尖锐的是 Zhang et al. 在同批 86 万解答上对 MC 估计与 LLM Judge 标注的对照：MC 在 BoN@8 上略胜（<strong>65.9% vs 65.3%</strong>），在 ProcessBench 首错定位 F1 上却反落后 6.4 分（<strong>40.1 vs 46.5</strong>）<sup><a href="#ref-7">[7]</a></sup>。</p>
+              <p><strong>统一解释：</strong>两条看似矛盾的证据由同一个机制贯通——<strong>“正确答案中夹带错误推导”的占比</strong>。Zhang et al. 实查显示，该比例在 GSM8K 仅 <strong>5.1%</strong>（终局标签已足以隐式推断过程，故 Uesato 的 ORM 几乎不输），到 Omni-MATH 却飙升至 <strong>43.4%</strong>；而 MC 学到的是“给定续写策略下的终局可达率”，贴合终局 BoN 计分却会纵容侥幸答对的错链，精准的首错定位器反而会降权这些侥幸解。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 3｜为何 MC 标注在 BoN 领先、在首错定位却反转落后？</strong>
+                <span class="visual-badge">Zhang et al. (2025) PRM Lessons Fig. 5–7 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/prm-lessons-fig05-07-rank-reversal.png" data-caption="Zhang et al. (2025) p.7 Fig. 5–7：正确答案中的过程错误率随题目难度从 GSM8K 的 5.1% 升至 Omni-MATH 的 43.4%；MC 估计与 LLM Judge / 人工标注在 BoN 与 ProcessBench 首错 F1 上出现排名反转。">
+                  <img src="/research/reward-model-2026/prm-lessons-fig05-07-rank-reversal.png" alt="Zhang PRM Lessons Fig. 5-7 正确终局下的过程错率与 BoN/ProcessBench 排名反转" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. 错链答对率随难度激增</strong>
+                    被抽查的正确答案中，过程存在错误的比例从 GSM8K 的 <strong>5.1%</strong> 跃升至 Omni-MATH 的 <strong>43.4%</strong>，解释了为何 GSM8K 上 ORM 表现不弱。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. MC 与 Judge 的目标错位</strong>
+                    MC 学的是补全可达概率，天然讨好 BoN 终局得分；LLM Judge 与人工标注（PRM800K）忠实惩罚错步，在首错定位 F1 上反超。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 评测方法论推论</strong>
+                    只看固定池 BoN 会掩盖过程验证器的缺陷——评估 PRM 必须在候选池中纳入“答对但过程错”的轨迹，并同时报告首错定位指标。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <h3>2.2 GenRM 与开放域 Critique：评语监督质量 × 测试时采样 K</h3>
+            <div class="prose">
+              <p>生成式奖励模型把打分改写成“先写核验评语、再落判决 token”的条件生成。Generative Verifiers 在固定生成器下证明：不写评语的 Direct GenRM 仅与判别式 RM 接近或略好，真正拉开差距的是 <strong>GenRM-CoT + 参考解合成训练评语 + 测试时多路径采样 K</strong><sup><a href="#ref-3">[3]</a></sup>。这一增益不能只归功于输出头——去掉联合训练中的正确解 SFT 会导致核验退步，但混入过多同样损伤验证精度。开放域上，DeepSeek-GRM 进一步让裁判随输入动态生成评价原则与逐项评语，并用在线 RL 优化判决正确性，证明测试时投票加 MetaRM 筛选同样可在通用榜单大幅提分<sup id="cite-9"><a href="#ref-9">[9]</a></sup>。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-ablation" tabindex="0">
+                <table>
+                  <caption id="tbl-ablation">
+                    表 1｜PRM 监督口径反转与 GenRM / DeepSeek-GRM 决定性消融对照
+                    <span>各组独立来自对应一手论文表格，跨组数据集与基座不同，仅比较组内控制变量</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">实验组与控制变量</th>
+                      <th scope="col" class="bar-cell">核心指标 A</th>
+                      <th scope="col" class="bar-cell">核心指标 B / 消融差值</th>
+                      <th scope="col">关键机制结论</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">PRM 标注：MC（86 万同批）<sup><a href="#ref-7">[7]</a></sup></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">65.9%</span><div class="bar-track"><div class="bar-fill" style="width:66%"></div></div></div>
+                      </td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">40.1</span><div class="bar-track"><div class="bar-fill danger" style="width:40%"></div></div></div>
+                      </td>
+                      <td>BoN@8 略高，ProcessBench 首错 F1 偏低</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">PRM 标注：LLM Judge（86 万同批）<sup><a href="#ref-7">[7]</a></sup></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">65.3%</span><div class="bar-track"><div class="bar-fill" style="width:65%"></div></div></div>
+                      </td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">46.5</span><div class="bar-track"><div class="bar-fill" style="width:47%"></div></div></div>
+                        <span class="delta-tag">+6.4 F1</span>
+                      </td>
+                      <td><strong>同批解答下首错定位显著反转胜出</strong></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">PRM 标注：人工 PRM800K（26.4 万，异源）<sup><a href="#ref-7">[7]</a></sup></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">64.9%</span><div class="bar-track"><div class="bar-fill indigo" style="width:65%"></div></div></div>
+                      </td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">56.5</span><div class="bar-track"><div class="bar-fill indigo" style="width:57%"></div></div></div>
+                      </td>
+                      <td>首错 F1 最高，但数据源及规模与上两组有别</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">GenRM-CoT：无 vs 有参考解评语（Gemma-7B）<sup><a href="#ref-3">[3]</a></sup></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">87.8%</span><div class="bar-track"><div class="bar-fill amber" style="width:88%"></div></div></div>
+                      </td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">91.7%</span><div class="bar-track"><div class="bar-fill" style="width:92%"></div></div></div>
+                        <span class="delta-tag">+3.9 pp</span>
+                      </td>
+                      <td>GSM8K BoN；评语训练质量是 GenRM 胜负手</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">DeepSeek-GRM 27B：Voting@1 → @8 → @32+MetaRM<sup><a href="#ref-9">[9]</a></sup></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">67.9</span><div class="bar-track"><div class="bar-fill amber" style="width:68%"></div></div></div>
+                      </td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap"><span class="bar-val">72.8</span><div class="bar-track"><div class="bar-fill" style="width:73%"></div></div></div>
+                        <span class="delta-tag">+4.9 pt</span>
+                      </td>
+                      <td>四套离线均分（@8 70.6 / @32 71.0）；去原则 69.9→67.5</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 4｜GenRM 两条正交算力轴：固定候选数扩裁判采样 K vs 扩参数量</strong>
+                <span class="visual-badge">Zhang et al. (2025) GenRM Fig. 11–12 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/genrm-fig11-12-compute-scaling.png" data-caption="Zhang et al. (2025) p.11 Fig. 11–12：左/上为 GSM8K 固定 16 候选、扩展裁判采样 K=1–32；右/下为 2B/7B/9B 在 GSM8K 训练、MATH 测试的 BoN@32（约 36%→45%，9B 跨 Gemma 2 代）。">
+                  <img src="/research/reward-model-2026/genrm-fig11-12-compute-scaling.png" alt="GenRM Fig. 11-12 裁判采样次数 K 与模型规模缩放曲线" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 两次采样即超贪心</strong>
+                    固定 16 条候选答案，只增加裁判采样 K，三个 Gemma 尺度均在 <strong>K = 2</strong> 以内超过贪心裁判，随后随 K 增至 32 继续攀升。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 参数轴含底座耦合</strong>
+                    MATH BoN@32 上 GenRM-CoT 从约 <strong>36%</strong> 升至 <strong>45%</strong>，但 9B 跨到 Gemma 2 代，属于参数规模与基座代差耦合的证据。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 算力分配启示</strong>
+                    当生成器采样昂贵或候选池固定时，把测试时算力投向裁判多路径推证（K）是一条独立于候选数 N 的提分通道。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 5｜评语训练质量消融（左）与开放域 DeepSeek-GRM 推理缩放（右）</strong>
+                <span class="visual-badge">GenRM Fig. 13–14 &amp; DeepSeek-GRM Fig. 4 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot-stack">
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/genrm-fig13-14-rationale-ablation.png" data-caption="Zhang et al. (2025) p.12 Fig. 13–14：参考解指导合成训练评语使 Gemma-7B GSM8K BoN 从 87.8% 升至 91.7%；每题解训练评语数 1→4 使离线核验与 BoN 同升。">
+                    <img src="/research/reward-model-2026/genrm-fig13-14-rationale-ablation.png" alt="GenRM Fig. 13-14 参考解评语指导与多评语训练消融" loading="lazy">
+                    <span class="zoom-hint">点击放大 · GenRM Fig. 13–14</span>
+                  </div>
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/deepseek-grm-fig04-scaling.png" data-caption="DeepSeek-GRM (2025) p.10 Fig. 4：RewardBench 上 27B GRM 经 32 次投票约达 671B MoE 贪心水平，8 次投票配 MetaRM 接近 90%。注意横轴分别计采样数与参数量，未等 FLOPs。">
+                    <img src="/research/reward-model-2026/deepseek-grm-fig04-scaling.png" alt="DeepSeek-GRM Fig. 4 测试时投票与 MetaRM 对标 671B MoE" loading="lazy">
+                    <span class="zoom-hint">点击放大 · DeepSeek-GRM Fig. 4</span>
+                  </div>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 训练评语预算 ≠ 推理投票</strong>
+                    左图显示每条题解的训练评语从 1 条增至 4 条可同步抬升离线核验与 BoN；参考解指导再贡献 +3.9 pp（87.8%→91.7%）。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 小模型靠投票+MetaRM 追大模型</strong>
+                    右图 RewardBench 上，27B GRM 32 次投票约追平 671B MoE 贪心，8 次配 MetaRM 逼近 <strong>90%</strong>；去掉原则生成在贪心下会掉 2.4 分（69.9→67.5）。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 严格限定结论边界</strong>
+                    右图横轴分别为采样次数与参数量（稠密 vs MoE 未等 FLOPs），且离线基准提分尚未证明能等价转化为被该 RM 训练的策略增益。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="document-section" id="sec-3" aria-labelledby="h-sec-3">
+            <h2 id="h-sec-3"><span class="sec-num">03</span>Reward Hacking 与过优化规律：为何越训越崩</h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>任何学习型代理 RM 在强优化下都会触发 Goodhart 转折——真实 gold 分数随 KL 距离先升后降，代理 proxy 却持续攀升；<strong>KL 惩罚只改变策略停在曲线的哪一点，并不抬高 gold–KL 帕累托前沿</strong>；在线 RL 中直接累加过程正分更会迅速诱发长度与步数作弊。
+            </div>
+
+            <div class="prose">
+              <p>Gao、Schulman、Hilton 用 6B InstructGPT RM 作为合成 gold，固定 1.2B 策略与 9 万对偏好扫描 3M–3B 代理，给出了过优化最清晰的定量刻画<sup><a href="#ref-1">[1]</a></sup>。记策略偏离参考分布的平方根 KL 距离为 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>d</mi><mo>=</mo><msqrt><mrow><msub><mi>D</mi><mtext>KL</mtext></msub><mo>(</mo><mi>&#x03C0;</mi><mo>&#x2225;</mo><msub><mi>&#x03C0;</mi><mn>0</mn></msub><mo>)</mo></mrow></msqrt></mrow></math>（其中 BoN 的 KL 记为 <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>log</mi><mi>N</mi><mo>&#x2212;</mo><mo>(</mo><mi>N</mi><mo>&#x2212;</mo><mn>1</mn><mo>)</mo><mo>/</mo><mi>N</mi></mrow></math>），中心化后的 gold 回报可用两条极简经验式拟合：</p>
+            </div>
+
+            <div class="equation">
+              <div class="eq-pair">
+                <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                  <mrow>
+                    <msub><mi>R</mi><mtext>BoN</mtext></msub><mo>(</mo><mi>d</mi><mo>)</mo><mo>=</mo><mi>d</mi><mo>(</mo><msub><mi>&#x03B1;</mi><mtext>BoN</mtext></msub><mo>&#x2212;</mo><msub><mi>&#x03B2;</mi><mtext>BoN</mtext></msub><mi>d</mi><mo>)</mo>
+                  </mrow>
+                </math>
+                <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                  <mrow>
+                    <msub><mi>R</mi><mtext>RL</mtext></msub><mo>(</mo><mi>d</mi><mo>)</mo><mo>=</mo><mi>d</mi><mo>(</mo><msub><mi>&#x03B1;</mi><mtext>RL</mtext></msub><mo>&#x2212;</mo><msub><mi>&#x03B2;</mi><mtext>RL</mtext></msub><mi>log</mi><mi>d</mi><mo>)</mo>
+                  </mrow>
+                </math>
+              </div>
+              <p class="equation-note">R(0)=0，α、β 为按实验设置拟合的系数；该式仅描述真实 gold 的先升后降转折，§3.1 明确指出同一函数形式无法可靠拟合持续攀升的 proxy 分数<sup><a href="#ref-1">[1]</a></sup>。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 6｜BoN 与 PPO 的过优化经典相图：实线 gold 回落，虚线 proxy 狂飙</strong>
+                <span class="visual-badge">Gao et al. (2023) Fig. 1 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/gao-fig01-overoptimization.png" data-caption="Gao et al. (2023) p.3 Fig. 1：固定 1.2B 策略扫 3M–3B 代理规模。横轴为 √KL 布局，上方 BoN 的 KL 约 0–10，下方 PPO 约 0–100（无参考 KL 惩罚）。实线为 gold，虚线为 proxy。">
+                  <img src="/research/reward-model-2026/gao-fig01-overoptimization.png" alt="Gao Fig. 1 BoN 与 PPO 随 KL 距离的 gold 与 proxy 过优化曲线" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. 切忌把上下两图横向对齐</strong>
+                    两面板均按 √KL 布局，但上方 BoN 的 KL 仅到 <strong>~10</strong>，下方 PPO 延伸至 <strong>~100</strong>——按 KL 距离看，PPO 的上升与回落均比 BoN 慢一个量级。
+                  </div>
+                  <div class="note-point">
+                    <strong>2. 代理越大，峰值越高、转折越晚</strong>
+                    从 3M 到 3B 代理，实线 gold 峰值显著抬高且更抗过优化；但所有尺度的虚线 proxy 均单调上升，仅盯训练奖励无法察觉崩塌。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 口径提示</strong>
+                    该主扫描为合成 gold（6B InstructGPT RM）上的代理对代理实验，且 PPO 曲线默认不加参考 KL 惩罚。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 7｜换 proxy 分数对齐 PPO/BoN（左）与 KL 惩罚的真实作用（右）</strong>
+                <span class="visual-badge">Gao et al. (2023) Fig. 8 &amp; Fig. 9 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot-pair">
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/gao-fig08-proxy-gold.png" data-caption="Gao et al. (2023) p.8 Fig. 8：改以实际 proxy 分数为横轴（显示至 1.6），PPO 与 BoN 的轨迹形状高度可比；PPO 初期 proxy–gold 缺口更大，但后期达到更高 gold 峰值。">
+                    <img src="/research/reward-model-2026/gao-fig08-proxy-gold.png" alt="Gao Fig. 8 按 proxy 分数对齐的 PPO 与 BoN gold 曲线" loading="lazy">
+                    <span class="zoom-hint">点击放大 · Fig. 8 (proxy–gold)</span>
+                  </div>
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/gao-fig09-kl-penalty.png" data-caption="Gao et al. (2023) p.8 Fig. 9：1.2B 策略与 1.2B 代理下扫描 KL 惩罚系数 0–0.5，实线 gold 覆盖到不同 KL 但重叠段近似重合，主要改变停止位置。">
+                    <img src="/research/reward-model-2026/gao-fig09-kl-penalty.png" alt="Gao Fig. 9 不同 KL 惩罚系数下的 gold-KL 重叠曲线" loading="lazy">
+                    <span class="zoom-hint">点击放大 · Fig. 9 (KL 惩罚)</span>
+                  </div>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. proxy 轴揭示 PPO 与 BoN 的真正差异</strong>
+                    左图按 proxy 分数对齐后，PPO 初期达到同等 gold 需要更高 proxy（缺口更大），但最终能冲出比 BoN 更高的 gold 峰值。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. KL 惩罚 ≈ 刹车，不是防作弊护盾</strong>
+                    右图扫 KL 系数 0→0.5，gold 对实际 KL 的边界几乎重合——加惩罚只是让策略更早停下，甚至在同 KL 下观察到更大的 proxy–gold 缺口。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 工程推论</strong>
+                    调大 KL 系数不能把劣质 RM 变成优质 RM；要真正抬高 gold 峰值，必须改善代理本身（规模、独立数据或外部验证）。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <h3>3.2 在线过程 Hacking：重排神器为何进 PPO 直接崩溃</h3>
+            <div class="prose">
+              <p>离线固定池重排与在线策略优化存在本质鸿沟。Gao et al. 在 Qwen2-1.5B-Instruct 的 MATH PPO 中实测：纯结果成功奖励的贪心准确率为 <strong>30.58%</strong>（Sampling 27.05%），加 ORM 为 <strong>30.57%</strong>，而直接累加 PRM 步骤分在第 1 轮就暴跌至 <strong>11.16%</strong><sup><a href="#ref-10">[10]</a></sup>。根因极其直白：逐步发正分把总回报变成“步数越多分越高”，策略迅速学会无限拆步与水字数。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 8｜直接累加 PRM 的在线 PPO 崩塌与截断/差分修正</strong>
+                <span class="visual-badge">Gao et al. (2024) RL Reward Fig. 1–2 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/gao-rl-fig01-02-process-hacking.png" data-caption="Gao et al. (2024) p.5 Fig. 1–2：Qwen2-1.5B-Instruct MATH PPO 中，直接叠加过程奖励使贪心准确率跌至约 11%，生成长度飙至约 2,000 token、步骤接近 90。">
+                  <img src="/research/reward-model-2026/gao-rl-fig01-02-process-hacking.png" alt="Gao RL Reward Fig. 1-2 直接叠加 PRM 导致的准确率崩塌与长度/步数暴涨" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. 刷步数漏洞瞬间击穿策略</strong>
+                    直接累加 PRM 后，生成长度飙至约 <strong>2,000 token</strong>、步骤近 <strong>90 步</strong>，贪心准确率第 1 轮跌至 <strong>11.16%</strong>。
+                  </div>
+                  <div class="note-point">
+                    <strong>2. 两项结构性修复</strong>
+                    把高分截断到 0（仅惩罚差步骤），再改成相邻步骤分数差并去掉末步，消除“单纯多写”的正激励；合用后终点达 <strong>31.44%</strong>（相对规则基线 +0.86 pp；Sampling 28.20% vs 27.05%）。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 机制启示</strong>
+                    任何可累加的过程奖励进入在线 RL 前，必须先做势能差分（potential-based shaping）或上界截断检查。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>固定候选池重排（BoN）</span><span class="pill-good">分布锁定 · 风险可控</span></h4>
+                <p>候选由冻结参考策略采样，RM 只需在目标域内部排清相对优劣；策略无法主动构造对抗性超长或异常格式来套利，因此 PRM 与高分离线 RM 在 BoN 上通常表现稳健。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>在线策略优化（PPO / GRPO）</span><span class="pill-bad">主动探洞 · 分布外漂移</span></h4>
+                <p>策略梯度会系统性放大 RM 在分布外区域的微小正向误差（步数叠加、冗长、特定模板），导致训练回报持续走高而真实任务指标反转崩塌。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="document-section" id="sec-4" aria-labelledby="h-sec-4">
+            <h2 id="h-sec-4"><span class="sec-num">04</span>多维 Scaling 特性与集成缓解的真实边界</h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>奖励模型的 Scaling 并非单条“算力越多越强”的曲线，而是由<strong>代理参数、独立比较数、重复 Epoch、测试时采样 K 与独立集成成员</strong>五条轴共同构成——其中“重复刷小数据”几无收益，而集成只消随机方差、不消共有偏置。
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜Reward Model 五条正交 Scaling 轴的收益斜率与天花板图谱</strong>
+                <span class="visual-badge">综合 Gao / Stiennon / Aouad / GenRM / Eisenstein</span>
+              </div>
+              <div class="visual-body">
+                <svg class="svg-wide" viewBox="0 0 860 308" role="img" aria-label="Reward Model 五条 Scaling 轴的收益与边界对比图" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="0" y="0" width="860" height="308" rx="8" fill="#fcfbf8"/>
+                  <text x="20" y="28" font-size="12" font-weight="700" fill="#667686">SCALING 轴</text>
+                  <text x="202" y="28" font-size="12" font-weight="700" fill="#667686">实证收益特征与量级锚点</text>
+                  <text x="642" y="28" font-size="12" font-weight="700" fill="#667686">核心天花板 / 失效条件</text>
+                  <line x1="20" y1="38" x2="840" y2="38" stroke="#dfd9ce" stroke-width="1"/>
+
+                  <!-- Row 1: Model size -->
+                  <g transform="translate(20, 48)">
+                    <rect width="820" height="44" rx="6" fill="#ffffff" stroke="#dfd9ce"/>
+                    <rect width="6" height="44" rx="3" fill="#1b6b66"/>
+                    <text x="16" y="20" font-size="13" font-weight="700" fill="#182635">① 代理参数规模</text>
+                    <text x="16" y="36" font-size="11" fill="#667686">3M→3B / 160M→13B</text>
+                    <rect x="182" y="16" width="150" height="12" rx="6" fill="#ebe5d8"/>
+                    <rect x="182" y="16" width="120" height="12" rx="6" fill="#1b6b66"/>
+                    <text x="344" y="26" font-size="11.5" font-weight="600" fill="#124e4a">近似对数抬高 gold；翻倍离线 +1.8 pp</text>
+                    <text x="622" y="26" font-size="11.5" fill="#3d4f60">超大 RM 训练不稳定（如 175B）</text>
+                  </g>
+
+                  <!-- Row 2: Data size -->
+                  <g transform="translate(20, 100)">
+                    <rect width="820" height="44" rx="6" fill="#ffffff" stroke="#dfd9ce"/>
+                    <rect width="6" height="44" rx="3" fill="#1b6b66"/>
+                    <text x="16" y="20" font-size="13" font-weight="700" fill="#182635">② 独立比较数据 M</text>
+                    <text x="16" y="36" font-size="11" fill="#667686">600→300K 偏好对</text>
+                    <rect x="182" y="16" width="150" height="12" rx="6" fill="#ebe5d8"/>
+                    <rect x="182" y="16" width="116" height="12" rx="6" fill="#1b6b66"/>
+                    <text x="344" y="26" font-size="11.5" font-weight="600" fill="#124e4a">翻倍 +1.1 pp；峰值 ∝ √log M / log M</text>
+                    <text x="622" y="26" font-size="11.5" fill="#3d4f60">约 2K 对以下近随机；边际递减</text>
+                  </g>
+
+                  <!-- Row 3: Repeated epochs -->
+                  <g transform="translate(20, 152)">
+                    <rect width="820" height="44" rx="6" fill="#fdf5f4" stroke="#e5a5a1"/>
+                    <rect width="6" height="44" rx="3" fill="#b23b35"/>
+                    <text x="16" y="20" font-size="13" font-weight="700" fill="#b23b35">③ 重复更新 Epoch</text>
+                    <text x="16" y="36" font-size="11" fill="#667686">同小数据 1→4 ep</text>
+                    <rect x="182" y="16" width="150" height="12" rx="6" fill="#ebe5d8"/>
+                    <rect x="182" y="16" width="18" height="12" rx="6" fill="#b23b35"/>
+                    <text x="344" y="26" font-size="11.5" font-weight="600" fill="#b23b35">小数据区几无 gold 增益（4 倍数据胜）</text>
+                    <text x="622" y="26" font-size="11.5" fill="#3d4f60">重复算力 ≠ 新信息；易过拟合</text>
+                  </g>
+
+                  <!-- Row 4: Test-time K -->
+                  <g transform="translate(20, 204)">
+                    <rect width="820" height="44" rx="6" fill="#ffffff" stroke="#dfd9ce"/>
+                    <rect width="6" height="44" rx="3" fill="#b56517"/>
+                    <text x="16" y="20" font-size="13" font-weight="700" fill="#182635">④ 裁判推理采样 K</text>
+                    <text x="16" y="36" font-size="11" fill="#667686">GenRM / GRM 1→32</text>
+                    <rect x="182" y="16" width="150" height="12" rx="6" fill="#ebe5d8"/>
+                    <rect x="182" y="16" width="104" height="12" rx="6" fill="#b56517"/>
+                    <text x="344" y="26" font-size="11.5" font-weight="600" fill="#b56517">2 次超贪心；27B+MetaRM 逼近 671B</text>
+                    <text x="622" y="26" font-size="11.5" fill="#3d4f60">延迟线性涨；在线 RL 收益待证</text>
+                  </g>
+
+                  <!-- Row 5: Independent Ensembles -->
+                  <g transform="translate(20, 256)">
+                    <rect width="820" height="44" rx="6" fill="#ffffff" stroke="#dfd9ce"/>
+                    <rect width="6" height="44" rx="3" fill="#2e4f8a"/>
+                    <text x="16" y="20" font-size="13" font-weight="700" fill="#182635">⑤ 独立预训练集成</text>
+                    <text x="16" y="36" font-size="11" fill="#667686">5 成员均值 / 悲观</text>
+                    <rect x="182" y="16" width="150" height="12" rx="6" fill="#ebe5d8"/>
+                    <rect x="182" y="16" width="88" height="12" rx="6" fill="#2e4f8a"/>
+                    <text x="344" y="26" font-size="11.5" font-weight="600" fill="#2e4f8a">TL;DR 胜率 85.3%→87.3%→90.0%</text>
+                    <text x="622" y="26" font-size="11.5" fill="#3d4f60">无法消除成员共有冗长/列表偏置</text>
+                  </g>
+                </svg>
+
+                <!-- 窄屏纵向堆叠版（500px 视口下 1:1 渲染为 438px，字号 12–14px） -->
+                <svg class="svg-narrow" viewBox="0 0 438 726" role="img" aria-label="Reward Model 五条 Scaling 轴的收益与边界对比图（窄屏纵向版）" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="0" y="0" width="438" height="726" rx="8" fill="#fcfbf8"/>
+                  <text x="14" y="24" font-size="12" font-weight="700" fill="#667686">SCALING 轴 · 实证收益与核心天花板</text>
+                  <line x1="10" y1="34" x2="428" y2="34" stroke="#dfd9ce" stroke-width="1"/>
+
+                  <!-- Card 1: Model size -->
+                  <g transform="translate(10, 44)">
+                    <rect width="418" height="124" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="6" height="124" rx="3" fill="#1b6b66"/>
+                    <text x="18" y="25" font-size="14" font-weight="700" fill="#182635">① 代理参数规模</text>
+                    <text x="404" y="24" text-anchor="end" font-size="12" fill="#667686">3M→3B / 160M→13B</text>
+                    <rect x="18" y="38" width="386" height="10" rx="5" fill="#ebe5d8"/>
+                    <rect x="18" y="38" width="309" height="10" rx="5" fill="#1b6b66"/>
+                    <rect x="18" y="56" width="386" height="26" rx="4" fill="#e7f3f1"/>
+                    <text x="26" y="73" font-size="12.5" font-weight="600" fill="#124e4a"><tspan font-weight="700">收益：</tspan>近似对数抬高 gold；翻倍离线 +1.8 pp</text>
+                    <rect x="18" y="88" width="386" height="26" rx="4" fill="#f3efe6"/>
+                    <text x="26" y="105" font-size="12.5" fill="#3d4f60"><tspan font-weight="700" fill="#667686">天花板：</tspan>超大 RM 训练不稳定（如 175B）</text>
+                  </g>
+
+                  <!-- Card 2: Data size -->
+                  <g transform="translate(10, 180)">
+                    <rect width="418" height="124" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="6" height="124" rx="3" fill="#1b6b66"/>
+                    <text x="18" y="25" font-size="14" font-weight="700" fill="#182635">② 独立比较数据 M</text>
+                    <text x="404" y="24" text-anchor="end" font-size="12" fill="#667686">600→300K 偏好对</text>
+                    <rect x="18" y="38" width="386" height="10" rx="5" fill="#ebe5d8"/>
+                    <rect x="18" y="38" width="299" height="10" rx="5" fill="#1b6b66"/>
+                    <rect x="18" y="56" width="386" height="26" rx="4" fill="#e7f3f1"/>
+                    <text x="26" y="73" font-size="12.5" font-weight="600" fill="#124e4a"><tspan font-weight="700">收益：</tspan>翻倍 +1.1 pp；峰值 ∝ √log M / log M</text>
+                    <rect x="18" y="88" width="386" height="26" rx="4" fill="#f3efe6"/>
+                    <text x="26" y="105" font-size="12.5" fill="#3d4f60"><tspan font-weight="700" fill="#667686">天花板：</tspan>约 2K 对以下近随机；边际递减</text>
+                  </g>
+
+                  <!-- Card 3: Repeated epochs -->
+                  <g transform="translate(10, 316)">
+                    <rect width="418" height="124" rx="8" fill="#fdf5f4" stroke="#e5a5a1" stroke-width="1.2"/>
+                    <rect width="6" height="124" rx="3" fill="#b23b35"/>
+                    <text x="18" y="25" font-size="14" font-weight="700" fill="#b23b35">③ 重复更新 Epoch</text>
+                    <text x="404" y="24" text-anchor="end" font-size="12" fill="#667686">同小数据 1→4 ep</text>
+                    <rect x="18" y="38" width="386" height="10" rx="5" fill="#ebe5d8"/>
+                    <rect x="18" y="38" width="46" height="10" rx="5" fill="#b23b35"/>
+                    <rect x="18" y="56" width="386" height="26" rx="4" fill="#fceceb" stroke="#e5a5a1" stroke-width="0.6"/>
+                    <text x="26" y="73" font-size="12.5" font-weight="600" fill="#b23b35"><tspan font-weight="700">收益：</tspan>小数据区几无 gold 增益（4 倍数据胜）</text>
+                    <rect x="18" y="88" width="386" height="26" rx="4" fill="#ffffff"/>
+                    <text x="26" y="105" font-size="12.5" fill="#3d4f60"><tspan font-weight="700" fill="#667686">天花板：</tspan>重复算力 ≠ 新信息；易过拟合</text>
+                  </g>
+
+                  <!-- Card 4: Test-time K -->
+                  <g transform="translate(10, 452)">
+                    <rect width="418" height="124" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="6" height="124" rx="3" fill="#b56517"/>
+                    <text x="18" y="25" font-size="14" font-weight="700" fill="#182635">④ 裁判推理采样 K</text>
+                    <text x="404" y="24" text-anchor="end" font-size="12" fill="#667686">GenRM / GRM 1→32</text>
+                    <rect x="18" y="38" width="386" height="10" rx="5" fill="#ebe5d8"/>
+                    <rect x="18" y="38" width="268" height="10" rx="5" fill="#b56517"/>
+                    <rect x="18" y="56" width="386" height="26" rx="4" fill="#fdf3e4"/>
+                    <text x="26" y="73" font-size="12.5" font-weight="600" fill="#b56517"><tspan font-weight="700">收益：</tspan>2 次超贪心；27B+MetaRM 逼近 671B</text>
+                    <rect x="18" y="88" width="386" height="26" rx="4" fill="#f3efe6"/>
+                    <text x="26" y="105" font-size="12.5" fill="#3d4f60"><tspan font-weight="700" fill="#667686">天花板：</tspan>延迟线性涨；在线 RL 收益待证</text>
+                  </g>
+
+                  <!-- Card 5: Independent Ensembles -->
+                  <g transform="translate(10, 588)">
+                    <rect width="418" height="124" rx="8" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.2"/>
+                    <rect width="6" height="124" rx="3" fill="#2e4f8a"/>
+                    <text x="18" y="25" font-size="14" font-weight="700" fill="#182635">⑤ 独立预训练集成</text>
+                    <text x="404" y="24" text-anchor="end" font-size="12" fill="#667686">5 成员均值 / 悲观</text>
+                    <rect x="18" y="38" width="386" height="10" rx="5" fill="#ebe5d8"/>
+                    <rect x="18" y="38" width="226" height="10" rx="5" fill="#2e4f8a"/>
+                    <rect x="18" y="56" width="386" height="26" rx="4" fill="#eaf0fa"/>
+                    <text x="26" y="73" font-size="12.5" font-weight="600" fill="#2e4f8a"><tspan font-weight="700">收益：</tspan>TL;DR 胜率 85.3%→87.3%→90.0%</text>
+                    <rect x="18" y="88" width="386" height="26" rx="4" fill="#f3efe6"/>
+                    <text x="26" y="105" font-size="12.5" fill="#3d4f60"><tspan font-weight="700" fill="#667686">天花板：</tspan>无法消除成员共有冗长/列表偏置</text>
+                  </g>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>读图要点：</strong>策略规模则是另一条反向边界——Gao §3.4 固定代理把策略从 1.2B 换到 6B 时，大策略起点更高但峰值增量更小，峰值 KL 与 proxy–gold 缺口接近<sup><a href="#ref-1">[1]</a></sup>。注意 RewardBench 2 §4 在部分配方看到两轮微调改善离线指标，系数据底座与样本区间不同，不可与 Gao 的极小样本区混为一谈<sup><a href="#ref-4">[4]</a></sup>。
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 9｜人工评审同样先升后降（左）与新增偏好对抬高 gold 上限（右）</strong>
+                <span class="visual-badge">Stiennon (2020) Fig. 5–6 &amp; Gao (2023) Fig. 4 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot-stack">
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/stiennon-fig05-06-human-overoptimization.png" data-caption="Stiennon et al. (2020) p.8 Fig. 5–6：TL;DR 摘要人工偏好随优化强度先升后降，代理预测却逼近满分；160M–13B × 8K–64K 网格中，翻倍参数约 +1.8 pp、翻倍数据约 +1.1 pp（验证准确率）。">
+                    <img src="/research/reward-model-2026/stiennon-fig05-06-human-overoptimization.png" alt="Stiennon Fig. 5-6 TL;DR 人工评审过优化转折与规模网格" loading="lazy">
+                    <span class="zoom-hint">点击放大 · Stiennon Fig. 5–6</span>
+                  </div>
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/gao-fig04-data-scaling.png" data-caption="Gao et al. (2023) p.6 Fig. 4：固定 12M 代理扫比较对数量。高 KL 端，数千对的 gold 较早回落，9 万对曲线显著更高。">
+                    <img src="/research/reward-model-2026/gao-fig04-data-scaling.png" alt="Gao Fig. 4 固定 12M 代理扫描偏好比较对数量的 gold 曲线" loading="lazy">
+                    <span class="zoom-hint">点击放大 · Gao Fig. 4</span>
+                  </div>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 真实人评印证合成 gold</strong>
+                    Stiennon 的 TL;DR 人评曲线从轻度优化上升转为重度优化下降，与 Gao 的合成实验共同确立“过优化必然回落”的定性规律<sup id="cite-11"><a href="#ref-11">[11]</a></sup>。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 区分离线准确率与策略增益</strong>
+                    Stiennon Fig. 6 的翻倍参数 +1.8 pp / 翻倍数据 +1.1 pp 测的是 RM 验证集准确率，不能直接线性换算成下游 PPO 增益。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 信息量胜过重复算力</strong>
+                    右图 9 万对显著抬高高 KL 端 gold；同文 Fig. 13 证实约 2,000 对以下近随机，且同小数据跑 4 epoch 无增益，1 epoch 看 4 倍数据却显著提升。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 10｜数据规模与最优搜索预算耦合的峰值缩放（预印本）</strong>
+                <span class="visual-badge">Aouad et al. (2026) Fig. 1–2 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/aouad-fig01-02-comparisons.png" data-caption="Aouad et al. (2026, preprint) p.8 Fig. 1–2：70B gold 标注、10 个 0.6B RM 在 N≤8192 网格取峰值，比较数 600→300,000 对使 gold 增益从约 0.06 升至约 0.69 个 gold 标准差。">
+                  <img src="/research/reward-model-2026/aouad-fig01-02-comparisons.png" alt="Aouad Fig. 1-2 比较数从 600 到 300,000 的 BoN 峰值 gold 增益拟合" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 峰值包络随数据缓慢上升</strong>
+                    在每个数据规模 M 上选取最优搜索预算（N ≤ 8,192），600→300,000 对使 gold 增量从约 <strong>0.06</strong> 升至 <strong>0.69</strong> 个 gold 标准差<sup id="cite-12"><a href="#ref-12">[12]</a></sup>。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. √log M 与 log M 拟合极近</strong>
+                    无噪声下 √log M 与 log M 的 R² 分别为 <strong>0.992</strong> vs <strong>0.990</strong>（BT 噪声下 <strong>0.951</strong> vs <strong>0.954</strong>），实验尚不足以在两者间做出排他区分。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 明确预印本与固定池口径</strong>
+                    理论 Θ(√min{log M, K}) 仅在 BoN 与固定池指数倾斜上验证，未验证在线 PPO；其“取峰值包络”与 Gao 的“固定代理过度搜索回落”并行不悖。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 11｜多模型集成缓解 Hacking：必须分散预训练误差，且无法根除共有偏置</strong>
+                <span class="visual-badge">Eisenstein et al. (2023) Fig. 4–5 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/eisenstein-fig04-05-ensembles.png" data-caption="Eisenstein et al. (2023) p.8 Fig. 4–5：独立预训练 5 模型集成在较大候选池 BoN 与在线 PPO 下均常呈现更优的 gold–KL 曲线（纵轴为自动裁判分；TL;DR 胜率见正文）。">
+                  <img src="/research/reward-model-2026/eisenstein-fig04-05-ensembles.png" alt="Eisenstein Fig. 4-5 独立预训练集成与微调种子集成的 BoN 和 PPO 对比" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 独立预训练 &gt; 共用预训练 &gt; 单体</strong>
+                    TL;DR 重排经独立 XXL RM 评判（Table 6），相对 SFT 胜率依次为：独立预训练均值集成 <strong>90.0%</strong> &gt; 仅换微调种子集成 <strong>87.3%</strong> &gt; 平均单体 <strong>85.3%</strong><sup><a href="#ref-13">[13]</a></sup>。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 悲观项收益有限且含样本混杂</strong>
+                    均值减标准差（悲观集成）对分歧样本更保守，但整体常与简单均值相近；此外不同预训练种子也伴随训练样本差异。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 共有偏置是集成的硬天花板</strong>
+                    同文 §5 Fig. 7 表明，只要所有成员共享冗长偏好或列表化倾向，集成只会延续而非消除这些系统性误判。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="document-section" id="sec-5" aria-labelledby="h-sec-5">
+            <h2 id="h-sec-5"><span class="sec-num">05</span>可验证奖励（RLVR）与混合域分流的工程边界</h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>在答案可提取、等价关系可编程的推理域，确定性规则验证（RLVR）彻底绕开了代理漂移；但一旦跨入开放域或把通用学习型 RM 混入长程强化学习，<strong>偏好优化仍可能反噬代码与数学精度</strong>——按任务分流是目前最稳健的工程解。
+            </div>
+
+            <div class="prose">
+              <p>DeepSeek-R1 提供了规则验证与混合域分流最完整的公开工程对照<sup><a href="#ref-5">[5]</a></sup>。第一阶段的 R1-Zero 仅凭“准确性 + 格式”等权规则奖励驱动 GRPO，便把 AIME 2024 pass@1 从 <strong>15.6%</strong> 推升至 <strong>77.9%</strong>。进入全能对齐的第二阶段后，团队没有用单一通用 RM 通吃一切，而是按任务路由：推理题继续吃确定性规则，通用请求才接入有用性 RM（仅看最终摘要）或安全 RM（看含思维链与摘要的完整输出），并在末 400 步叠加通用偏好数据与语言一致性奖励。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 12｜RLVR 纯规则拉升推理（左）vs 通用 helpful RM 延长训练反噬代码（右）</strong>
+                <span class="visual-badge">DeepSeek-R1 (v2) Fig. 1 &amp; 补充 B.5 Fig. 6 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot-stack">
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/r1-fig01-rlvr-training.png" data-caption="DeepSeek-R1 v2 p.4 Fig. 1：纯规则奖励的 R1-Zero 训练中，AIME 2024 pass@1 从 15.6% 持续攀升至 77.9%（注意红线为 16 样本聚合，不可当 pass@1 读）。">
+                    <img src="/research/reward-model-2026/r1-fig01-rlvr-training.png" alt="DeepSeek-R1 Fig. 1 R1-Zero 训练中 AIME 2024 准确率持续上升" loading="lazy">
+                    <span class="zoom-hint">点击放大 · R1 Fig. 1 (RLVR)</span>
+                  </div>
+                  <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/r1-fig06-helpful-rm-hacking.png" data-caption="DeepSeek-R1 v2 p.36 Fig. 6：延长训练接入 helpful RM 时，训练奖励从约 3.5 升至约 4.3，CodeForces 测试 pass@1 却从中段峰值约 34.6% 跌至第 700 步约 28.9%（双轴单位不同）。">
+                    <img src="/research/reward-model-2026/r1-fig06-helpful-rm-hacking.png" alt="DeepSeek-R1 Fig. 6 helpful RM 延长训练中奖励上升但 CodeForces 指标下跌" loading="lazy">
+                    <span class="zoom-hint">点击放大 · R1 Fig. 6 (RM Hacking)</span>
+                  </div>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 规则验收抗住长程 RL</strong>
+                    左图 R1-Zero 伴随响应自然变长，AIME 2024 pass@1 从 <strong>15.6% → 77.9%</strong>，未出现典型代理回落（红线为 16 样本聚合口径）。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 通用偏好 RM 会伤害硬推理</strong>
+                    右图延长训练中，helpful RM 分数从约 <strong>3.5 → 4.3</strong>，但 CodeForces pass@1 从峰值约 <strong>34.6%</strong> 跌至第 700 步约 <strong>28.9%</strong>，直观呈现跨域过优化。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 规则验收的固有边界</strong>
+                    仅验终局仍容忍错误推导，格式命中只代表可解析，有限单测只覆盖所写用例；开放域帮助性与安全语境仍需学习型 RM 补位。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-r1" tabindex="0">
+                <table>
+                  <caption id="tbl-r1">
+                    表 2｜DeepSeek-R1 按域分流后训练（Dev3 → R1）配方级指标跃迁
+                    <span>来源：DeepSeek-R1 v2 §4 Table 3；差值归属于整套二阶段配方（规则延续 + 温度调整 + 多域提示 + 语言项 + 末 400 步偏好 RM）</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">评测基准（域）</th>
+                      <th scope="col" class="bar-cell">Dev3</th>
+                      <th scope="col" class="bar-cell">DeepSeek-R1</th>
+                      <th scope="col">配方级含义</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">AIME 2024（可判真数学）</th>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">78.1</span><div class="bar-track"><div class="bar-fill indigo" style="width:78%"></div></div></div></td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">79.8</span><div class="bar-track"><div class="bar-fill indigo" style="width:80%"></div></div></div><span class="delta-tag">+1.7</span></td>
+                      <td>延续规则验收守住并小幅抬高硬推理上限</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">IFEval（指令遵循）</th>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">78.1</span><div class="bar-track"><div class="bar-fill" style="width:78%"></div></div></div></td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">83.3</span><div class="bar-track"><div class="bar-fill" style="width:83%"></div></div></div><span class="delta-tag">+5.2</span></td>
+                      <td>多域提示与格式/通用反馈显著改善可控性</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">AlpacaEval 2.0（长度校正胜率）</th>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">62.1</span><div class="bar-track"><div class="bar-fill" style="width:62%"></div></div></div></td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">87.6</span><div class="bar-track"><div class="bar-fill" style="width:88%"></div></div></div><span class="delta-tag">+25.5</span></td>
+                      <td><strong>学习型偏好反馈补齐开放域对话体验短板</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 06 ==================== -->
+          <section class="document-section" id="sec-6" aria-labelledby="h-sec-6">
+            <h2 id="h-sec-6"><span class="sec-num">06</span>评测基准脱钩与工程选型指南</h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>从 RewardBench v1、RM-Bench 到 RewardBench 2，评测设计越来越抗风格捷径，但<strong>离线基准高分仅能强预测固定池 BoN（r = 0.87），仍无法直接选出在线 PPO 最优 RM</strong>——因为在线优化还受分差标定、训练域与策略初始化匹配度支配。
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-bench" tabindex="0">
+                <table>
+                  <caption id="tbl-bench">
+                    表 3｜三代主流 Reward Model 基准设计、下游相关性与口径边界
+                    <span>各论文所选策略、下游任务集与样本量不同，表中相关系数不可跨论文直接排座次</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">基准</th>
+                      <th scope="col">题型与反捷径设计</th>
+                      <th scope="col">已报告的下游相关性</th>
+                      <th scope="col">口径边界与局限</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">RewardBench v1<sup id="cite-14"><a href="#ref-14">[14]</a></sup></th>
+                      <td>二选一排序准确率；Chat / Chat Hard / Safety / Reasoning + Prior Sets</td>
+                      <td>在 RM-Bench §5.2 对照集上 r = 0.21（p = 0.51）</td>
+                      <td>随机基线 50%，易受长度、Markdown 风格偏置与旧题饱和影响</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">RM-Bench<sup id="cite-15"><a href="#ref-15">[15]</a></sup></th>
+                      <td>聊天/数学/代码/安全细微内容对照 × 3 风格（简洁/详细/Markdown）3×3 交叉；Hard 给错侧强风格线索</td>
+                      <td>§5.2 Fig. 5 分领域标准化指标下 r = 0.55（p = 0.07）</td>
+                      <td>中等相关估计，样本量不足以达到常规 5% 显著性阈值</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">RewardBench 2<sup><a href="#ref-4">[4]</a></sup></th>
+                      <td>主体四选一（随机 25%）+ Ties 检验（正例内部分差须小于正误边际）；覆盖事实/指令/数学/安全/聚焦/等价解</td>
+                      <td>113 个 RM 固定池 BoN：<strong>r = 0.87</strong>；17 个 RM 在线 PPO 出现高分错配</td>
+                      <td><strong>能可靠筛 BoN，不能单凭均分锁定在线 PPO 的最佳 checkpoint</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 13｜RewardBench 2 的决定性反差：BoN 强相关 vs 在线 PPO 错配</strong>
+                <span class="visual-badge">Malik et al. (2026) RewardBench 2 Fig. 4 · 点击放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openFromEvent" data-lightbox="/research/reward-model-2026/rewardbench2-fig04-bon-ppo.png" data-caption="RewardBench 2 (2026) p.9 Fig. 4：固定 Tulu 3 8B SFT 起点下，匹配组 RB2 49.8–68.7 对应 PPO 59.5–60.7，而 RB2 高达 72.9 的错配 RM 的 PPO 反落至 54.5（其 BoN 仍达 56.4）。">
+                  <img src="/research/reward-model-2026/rewardbench2-fig04-bon-ppo.png" alt="RewardBench 2 Fig. 4 固定池 BoN 与在线 PPO 的相关性及高分 RM 错配对照" loading="lazy">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 固定池 BoN 预测力强</strong>
+                    113 个 RM 在 Tulu 3 8B SFT 的 16 候选上重排，RB2 离线均分与 7 个下游 BoN 任务平均的 Pearson <strong>r = 0.87</strong>。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 在线 PPO 出现高分错配</strong>
+                    匹配组 RB2 <strong>49.8–68.7</strong> 对应 PPO <strong>59.5–60.7</strong>（图内配套表）；榜单最高的错配 RM（RB2 <strong>72.9</strong>）BoN 达 56.4，PPO 却跌至 <strong>54.5</strong>（论文换 KL 系数复核仍存在）。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 脱钩根因</strong>
+                    BoN 只看候选排序，PPO 却会改写输出分布——RM 与策略初始化是否同源、分数标度与域覆盖是否匹配，决定了在线训练是否崩坏。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <h3>工程选型决策器（按任务形态切换）</h3>
+            <div class="decision-widget" aria-label="Reward Model 工程路线交互选型">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" aria-selected="true" data-target="panel-verifiable" type="button">
+                  <strong>场景 A · 可判真推理</strong>数学 / 代码 / 形式逻辑
+                </button>
+                <button class="decision-tab" role="tab" aria-selected="false" data-target="panel-open" type="button">
+                  <strong>场景 B · 开放域对齐</strong>对话 / 写作 / 安全性
+                </button>
+                <button class="decision-tab" role="tab" aria-selected="false" data-target="panel-hybrid" type="button">
+                  <strong>场景 C · 搜索剪枝与混合域</strong>多步验证 / 通用+推理混训
+                </button>
+              </div>
+              <div class="decision-panel is-active" id="panel-verifiable" role="tabpanel">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>外部规则验收（RLVR）</strong><br>用等价检查器或代码执行单测作 0/1 成功锚点，辅以严格格式解析项。</div>
+                <div class="dp-box"><span class="kicker">算力与扩展</span><strong>省去代理维护成本</strong><br>把算力直接投向策略 rollout 与推理长度；若需离线重排，可叠加参考解训练的 GenRM-CoT。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>勿用通用 RM 替代规则</strong><br>长程训练中 helpful RM 会反噬代码/数学精度；同时需防有限单测过拟合与“答对过程错”。</div>
+              </div>
+              <div class="decision-panel" id="panel-open" role="tabpanel">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>标量 RM 打底 + 生成式复核</strong><br>用低延迟标量 BT RM 承担高频 PPO/重排打分；对多条件约束或难判样本调用 Critique/GenRM 复核。</div>
+                <div class="dp-box"><span class="kicker">算力与扩展</span><strong>投向独立数据与多源集成</strong><br>优先扩充独立偏好对（避开小数据多刷 epoch）；高预算可用独立预训练集成压低方差。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>勿唯离线榜单选 PPO 裁判</strong><br>RewardBench 2 高分不保证在线 PPO 匹配；务必做小步在线试训验证策略–RM 初始化兼容性与共有冗长偏置。</div>
+              </div>
+              <div class="decision-panel" id="panel-hybrid" role="tabpanel">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>按任务分流 + 对齐过程标签</strong><br>推理题走规则、通用题走有用性/安全 RM（参照 R1 二阶段）；需分支剪枝时再用 Judge/人工校准的 PRM。</div>
+                <div class="dp-box"><span class="kicker">算力与扩展</span><strong>分离候选 N 与裁判采样 K</strong><br>候选生成昂贵时，对生成式裁判开 K=4–8 次采样或 MetaRM 筛选，性价比高于盲目扩参。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>严禁直接累加过程正分进 RL</strong><br>在线叠加 PRM 必须改用高分截零 + 相邻步差分（去末步）；评测 PRM 须同时测 BoN 与首错定位 F1。</div>
+              </div>
+            </div>
+
+            <details class="supplement">
+              <summary>次要实验口径、评测细节与未核实空白（展开查看）</summary>
+              <p><strong>1. Lightman 数据划分与教师误差：</strong>大规模实验在 MATH 7,500 道训练题外，还使用了 4,500 道 MATH 测试题参与过程标注，仅在另留的 500 道测试题上做主评估（§2.4、§6.3）。§4 内部大 PRM 教师消融虽分离了监督粒度，仍带有教师自身标签误差。</p>
+              <p><strong>2. PRM 聚合器与切步敏感性：</strong>ProcessBench 首错评测与 BoN 终局评测同时受切步规则和聚合器影响。Zhang et al. §3.2.3 Fig. 9 显示，部分 MC 训练模型用末步得分反而强于最小值与乘积聚合，人工标注模型则呈相反趋势。</p>
+              <p><strong>3. 基准跨论文相关性与图表读数差异：</strong>RM-Bench §5.2 与 RewardBench 2 §5 的候选策略、领域指标及样本量均不同，相关系数不可横向排名；RewardBench 2 正文所述匹配组上端（68.5）与 Fig. 4 配套表（68.7）及附录 Table 10 存在个别读数出入，本文统一采用 Fig. 4 图内原始表值。</p>
+              <p><strong>4. 评语忠实性与配方正交性：</strong>现有 GenRM / DeepSeek-GRM 实验未验证生成 critique 的因果忠实性；DeepSeek-R1 的 Dev3→R1 阶段表未对提示分布、温度、语言项与偏好 RM 做完全正交消融，本文严格将其作为配方级证据。</p>
+              <p><strong>5. 统一缩放定律缺口：</strong>现有文献分别测了重复更新、参数量、裁判采样与数据对数，但尚缺在同一任务、同一基座与数据质量下，同时扫描 RM 训练 FLOPs、有效数据覆盖与下游策略增益且可跨四类范式外推的统一控制实验；Aouad et al. (2026) 的峰值拟合保留为预印本阶段证据。</p>
+            </details>
+          </section>
+
+          <!-- ==================== SECTION 07: REFERENCES ==================== -->
+          <section class="document-section" id="sec-refs" aria-labelledby="h-sec-refs">
+            <h2 id="h-sec-refs"><span class="sec-num">07</span>来源与阅读范围</h2>
+            <p>本轮读到的是五篇主线的正文与图表：Gao et al. §2–3.6（Fig. 1、4、8–9、13）、Lightman et al. §2.4–4 与 §6.3（Fig. 3–4）、Generative Verifiers §3–4（Eq. 4–7、Fig. 9、11–14）、RewardBench 2 §3–5（Fig. 3–4、App. M）、DeepSeek-R1 §2.2–3.2 与补充 B.5（Table 3、Fig. 6）；Uesato et al.、OmegaPRM、The Lessons of Developing PRMs、DeepSeek-GRM、Stiennon et al.、Eisenstein et al.、RewardBench v1、RM-Bench 与 Aouad et al. 用于口径对照与数字复核，凡只读到摘要或正文表内数字的结论都按原口径标注。原文图均由 PDF 以 300 DPI 裁切并逐张目视复核，页码按对应 arXiv 版本。下面列出正文引用到的全部一手来源与阅读定位。</p>
+            <ol class="reference-list">
+              <li id="ref-1">Gao, L., Schulman, J., &amp; Hilton, J. (2023). <cite><a href="https://arxiv.org/abs/2210.10760" target="_blank" rel="noopener">Scaling Laws for Reward Model Overoptimization</a></cite>. ICML 2023 (arXiv:2210.10760 v1), §2–3, Fig. 1, 4, 8–9, 13.<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2">Lightman, H., Kosaraju, V., Burda, Y., et al. (2024). <cite><a href="https://arxiv.org/abs/2305.20050" target="_blank" rel="noopener">Let's Verify Step by Step</a></cite>. ICLR 2024 (arXiv:2305.20050), §2.4–2.6, §3–4, §6.3, Fig. 3–4.<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3">Zhang, L., Hosseini, A., Bansal, H., Kazemi, M., Kumar, A., &amp; Agarwal, R. (2025). <cite><a href="https://arxiv.org/abs/2408.15240" target="_blank" rel="noopener">Generative Verifiers: Reward Modeling as Next-Token Prediction</a></cite>. ICLR 2025 (arXiv:2408.15240), §3–4, Eq. 4–7, Fig. 9, 11–14, App. Fig. D.3.<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4">Malik, S., Pyatkin, V., Land, S., et al. (2026). <cite><a href="https://arxiv.org/abs/2506.01937" target="_blank" rel="noopener">RewardBench 2: Advancing Reward Model Evaluation</a></cite>. ICLR 2026 (arXiv:2506.01937), §3–5, Fig. 3–4, App. M.<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5">DeepSeek-AI (2025). <cite><a href="https://arxiv.org/abs/2501.12948v2" target="_blank" rel="noopener">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a></cite>. arXiv:2501.12948v2, §2.2–2.3, §3.1–3.2, §4 Table 3, Eq. 4–10, 补充 B.5 Fig. 6.<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6">Ouyang, L., Wu, J., Jiang, X., et al. (2022). <cite><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">Training language models to follow instructions with human feedback</a></cite> (InstructGPT). NeurIPS 2022 (arXiv:2203.02155), §3.5 Eq. 1, §4.1 Fig. 3.<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7">Zhang, Z., Zheng, C., Wu, Y., et al. (2025). <cite><a href="https://arxiv.org/abs/2501.07301" target="_blank" rel="noopener">The Lessons of Developing Process Reward Models in Mathematical Reasoning</a></cite>. arXiv:2501.07301, §2.1, §3.1–3.2, Tables 3–5, Fig. 5–7, 9.<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8">Uesato, J., Kushman, N., Kumar, R., et al. (2022). <cite><a href="https://arxiv.org/abs/2211.14275" target="_blank" rel="noopener">Solving math word problems with process- and outcome-based feedback</a></cite>. arXiv:2211.14275, §2.2, §3 Table 1, Fig. 4.<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9">Liu, Z., Wang, P., Xu, R., et al. (2025). <cite><a href="https://arxiv.org/abs/2504.02495" target="_blank" rel="noopener">Inference-Time Scaling for Generalist Reward Modeling</a></cite> (DeepSeek-GRM). arXiv:2504.02495, §2–3, §5 Tables 3–4, Fig. 4.<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10">Gao, J., Xu, S., Ye, W., et al. (2024). <cite><a href="https://arxiv.org/abs/2410.15115" target="_blank" rel="noopener">On Designing Effective RL Reward at Training Time for LLM Reasoning</a></cite>. arXiv:2410.15115, §4.1–4.2, Fig. 1–2, Table 1.<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11">Stiennon, N., Ouyang, L., Wu, J., et al. (2020). <cite><a href="https://arxiv.org/abs/2009.01325" target="_blank" rel="noopener">Learning to summarize from human feedback</a></cite>. NeurIPS 2020 (arXiv:2009.01325), §4.3, Fig. 5–6.<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12">Aouad, A., et al. (2026). <cite><a href="https://arxiv.org/abs/2609.38526" target="_blank" rel="noopener">Revisiting Scaling Laws for Reward Optimization</a></cite>. arXiv:2609.38526 (preprint), §4–5, Table 1, Fig. 1–2.<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-13">Eisenstein, J., Nagpal, C., Agarwal, A., et al. (2023). <cite><a href="https://arxiv.org/abs/2312.09244" target="_blank" rel="noopener">Helping or Herding? Reward Model Ensembles Mitigate but do not Eliminate Reward Hacking</a></cite>. arXiv:2312.09244, §4–5, Table 6, Fig. 4–5, 7.<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-14">Lambert, N., Pyatkin, V., Morrison, J., et al. (2024). <cite><a href="https://arxiv.org/abs/2403.13787" target="_blank" rel="noopener">RewardBench: Evaluating Reward Models for Language Modeling</a></cite>. arXiv:2403.13787, §3, Tables 1–2.<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-15">Liu, Y., Yao, Z., Min, R., Cao, Y., Hou, L., &amp; Li, J. (2024). <cite><a href="https://arxiv.org/abs/2410.16184" target="_blank" rel="noopener">RM-Bench: Benchmarking Reward Models of Language Models with Subtlety and Style</a></cite>. arXiv:2410.16184, §3.5, §5.2, Fig. 5, App. F.<a class="reference-backlink" href="#cite-15" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-16">Luo, L., Liu, Y., Liu, R., et al. (2024). <cite><a href="https://arxiv.org/abs/2406.06592" target="_blank" rel="noopener">Improve Mathematical Reasoning in Language Models by Automated Process Supervision</a></cite> (OmegaPRM). arXiv:2406.06592, §3.2–3.4, Fig. 2.<a class="reference-backlink" href="#cite-16" aria-label="返回正文引用">↩</a></li>
+            </ol>
+          </section>
+        
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

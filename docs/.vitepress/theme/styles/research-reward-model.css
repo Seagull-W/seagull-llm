@@ -1,0 +1,257 @@
+/* 2026-11-29 奖励模型调研：把独立 HTML 稿的版式限定在 .research-page 内，与 research-article.css 的共用组件叠加，只作用于本页 */
+/* 原生 HTML 调研独立底稿：所有选择器限定在 .research-page 内，支持看板、原图灯箱、信息图 SVG、比例条表格与交互选型。 */
+    .research-page {
+      --paper: #faf8f4;
+      --surface: #ffffff;
+      --wash: #f3efe6;
+      --wash-deep: #ebe5d8;
+      --ink: #182635;
+      --ink-soft: #3d4f60;
+      --muted: #667686;
+      --line: #dfd9ce;
+      --line-strong: #c5bdb0;
+
+      --brand: #1b6b66;
+      --brand-ink: #124e4a;
+      --brand-soft: #e7f3f1;
+      --brand-border: #8fc4bf;
+
+      --amber: #b56517;
+      --amber-soft: #fdf3e4;
+      --amber-border: #e7b877;
+
+      --danger: #b23b35;
+      --danger-soft: #fceceb;
+      --danger-border: #e5a5a1;
+
+      --indigo: #2e4f8a;
+      --indigo-soft: #eaf0fa;
+      --indigo-border: #9cb4de;
+
+      --font-sans: "Inter", "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --font-serif: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 16.5px/1.82 var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-wrap: break-word;
+      color-scheme: light;
+    }
+
+    .research-page, .research-page * { box-sizing: border-box; }
+    .research-page ::selection { background: #f2d29b; color: var(--ink); }
+
+    .research-page a {
+      color: var(--brand);
+      text-decoration: underline;
+      text-decoration-color: var(--brand-border);
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1px;
+    }
+    .research-page a:hover { color: var(--ink); text-decoration-thickness: 2px; }
+    .research-page .hero { padding-bottom: 30px; border-bottom: 1px solid var(--line); }
+    .research-page .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 12px;
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      color: var(--brand);
+      text-transform: uppercase;
+    }
+    .research-page h1 {
+      margin: 0;
+      font: 700 clamp(28px, 3.2vw, 40px)/1.28 var(--font-serif);
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+    .research-page .meta-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; font-size: 13.5px; color: var(--muted); }
+    .research-page .lead { margin: 22px 0 0; max-width: 72ch; font-size: 18.5px; line-height: 1.75; color: var(--ink); font-weight: 450; }
+    .research-page .lead strong { color: var(--brand-ink); font-weight: 700; }
+
+    /* Bento 论断看板 */
+    .research-page .thesis-bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 26px; }
+    .research-page .thesis-card {
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 16px 18px; background: var(--surface); border: 1px solid var(--line);
+      border-top: 3px solid var(--brand); border-radius: 8px;
+    }
+    .research-page .thesis-card[data-accent="amber"] { border-top-color: var(--amber); }
+    .research-page .thesis-card[data-accent="indigo"] { border-top-color: var(--indigo); }
+    .research-page .thesis-card[data-accent="danger"] { border-top-color: var(--danger); }
+    .research-page .thesis-q { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+    .research-page .thesis-q span:last-child { font-family: var(--font-mono); padding: 1px 7px; border-radius: 4px; background: var(--wash); color: var(--ink); }
+    .research-page .thesis-verdict { margin: 0 0 8px; font-size: 15.5px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+    .research-page .thesis-evidence { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-soft); }
+
+    /* 选材折叠面板 */
+    .research-page .source-deck { margin-top: 18px; background: var(--wash); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+    .research-page .source-deck summary { cursor: pointer; font-size: 14px; font-weight: 650; color: var(--ink); display: flex; align-items: center; justify-content: space-between; list-style: none; }
+    .research-page .source-deck summary::-webkit-details-marker { display: none; }
+    .research-page .source-deck summary::after { content: "展开选材理由 ▾"; font-size: 12.5px; font-weight: 500; color: var(--brand); }
+    .research-page .source-deck[open] summary::after { content: "收起 ▴"; }
+    .research-page .paper-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.55; }
+    .research-page .paper-pill { background: var(--surface); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line); }
+    .research-page .paper-pill strong { display: block; color: var(--ink); font-size: 13.5px; margin-bottom: 3px; }
+    .research-page .paper-pill .tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--brand-soft); color: var(--brand-ink); margin-bottom: 4px; }
+
+    /* 章节与论断条 */
+    .research-page .article-section { margin-top: 52px; padding-top: 36px; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
+    .research-page h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px; font: 700 24px/1.38 var(--font-serif); color: var(--ink); }
+    .research-page h2 .sec-num { font: 600 14px/1 var(--font-mono); color: var(--brand); background: var(--brand-soft); border: 1px solid var(--brand-border); padding: 4px 8px; border-radius: 5px; }
+    .research-page h3 { margin: 28px 0 10px; font-size: 18px; font-weight: 700; color: var(--ink); }
+    .research-page .thesis-banner {
+      margin: 0 0 22px; padding: 14px 18px;
+      background: linear-gradient(90deg, var(--brand-soft) 0%, rgba(231, 243, 241, 0.35) 100%);
+      border-left: 4px solid var(--brand); border-radius: 0 8px 8px 0; font-size: 15.5px; line-height: 1.68;
+    }
+    .research-page .thesis-banner[data-tone="caution"] {
+      background: linear-gradient(90deg, var(--amber-soft) 0%, rgba(253, 243, 228, 0.35) 100%);
+      border-left-color: var(--amber);
+    }
+    .research-page .prose { max-width: 70ch; }
+    .research-page .prose p { margin: 0; }
+    .research-page .prose p + p { margin-top: 14px; }
+    .research-page sup a { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; text-decoration: none; padding-inline: 1px; color: var(--brand); }
+
+    /* 图表与原图精读卡片 */
+    .research-page .visual-card { margin-block: 26px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(24, 38, 53, 0.035); }
+    .research-page .visual-card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 20px; background: var(--wash); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+    .research-page .visual-card-header strong { color: var(--ink); font-size: 14.5px; }
+    .research-page .visual-badge { font-family: var(--font-mono); font-size: 11.5px; padding: 2px 8px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line-strong); color: var(--ink-soft); }
+    .research-page .visual-body { padding: 20px; }
+    .research-page .visual-body svg { display: block; width: 100%; height: auto; }
+    .research-page .visual-caption { padding: 12px 20px; background: #fcfbf8; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+    .research-page .visual-caption strong { color: var(--ink); }
+
+    .research-page .paper-studio { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr); gap: 22px; align-items: center; padding: 20px; }
+    .research-page .paper-studio.wide-top { grid-template-columns: 1fr; gap: 16px; }
+    .research-page .paper-shot-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+    .research-page .paper-shot { display: flex; flex-direction: column; justify-content: space-between; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 10px 8px; cursor: zoom-in; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+    .research-page .paper-shot:hover { border-color: var(--brand); box-shadow: 0 4px 14px rgba(27, 107, 102, 0.1); }
+    .research-page .paper-shot img { display: block; width: 100%; height: auto; border-radius: 4px; }
+    .research-page .zoom-hint { align-self: flex-end; margin-top: 6px; padding: 2px 8px; border-radius: 4px; background: var(--wash); border: 1px solid var(--line); color: var(--ink-soft); font-size: 11px; white-space: nowrap; pointer-events: none; }
+    .research-page .studio-notes-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .research-page .note-point { padding: 11px 13px; background: var(--wash); border-radius: 7px; border-left: 3px solid var(--brand); font-size: 13.5px; line-height: 1.65; }
+    .research-page .note-point[data-kind="warn"] { border-left-color: var(--danger); background: var(--danger-soft); }
+    .research-page .note-point[data-kind="amber"] { border-left-color: var(--amber); background: var(--amber-soft); }
+    .research-page .note-point > strong:first-child { display: block; font-size: 13.5px; color: var(--ink); margin-bottom: 4px; }
+
+    /* 双栏对照卡 */
+    .research-page .ab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 22px; }
+    .research-page .ab-card { padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+    .research-page .ab-card h4 { margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .research-page .ab-card p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--ink-soft); }
+    .research-page .pill-good, .research-page .pill-bad { font-size: 11.5px; padding: 2px 9px; border-radius: 99px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+    .research-page .pill-good { background: var(--brand-soft); color: var(--brand-ink); }
+    .research-page .pill-bad { background: var(--danger-soft); color: var(--danger); }
+
+    /* 比例数据条表格 */
+    .research-page .table-card { margin-block: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .research-page .table-scroll { width: 100%; overflow-x: auto; }
+    .research-page table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+    .research-page caption { padding: 14px 18px 12px; text-align: left; background: var(--wash); border-bottom: 1px solid var(--line); font-weight: 700; font-size: 14.5px; color: var(--ink); }
+    .research-page caption span { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+    .research-page th, .research-page td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .research-page thead th { background: #f8f6f0; font-weight: 650; font-size: 12.5px; color: var(--ink-soft); border-bottom: 1.5px solid var(--line-strong); }
+    .research-page tbody tr:last-child th, .research-page tbody tr:last-child td { border-bottom: none; }
+    .research-page tr.row-highlight { background: #f1f8f7; }
+    .research-page tr.row-highlight th, .research-page tr.row-highlight td { font-weight: 600; }
+    .research-page tr.row-warn { background: #fdf5f4; }
+    .research-page .bar-cell { min-width: 135px; }
+    .research-page .bar-wrap { display: flex; align-items: center; gap: 8px; }
+    .research-page .bar-val { min-width: 44px; font-family: var(--font-mono); font-size: 13px; }
+    .research-page .bar-track { flex: 1; height: 8px; background: var(--wash-deep); border-radius: 99px; overflow: hidden; }
+    .research-page .bar-fill { height: 100%; background: var(--brand); border-radius: 99px; }
+    .research-page .bar-fill.amber { background: var(--amber); }
+    .research-page .bar-fill.indigo { background: var(--indigo); }
+    .research-page .bar-fill.danger { background: var(--danger); }
+    .research-page .delta-tag { display: inline-block; font-family: var(--font-mono); font-size: 11.5px; padding: 1px 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+    .research-page .delta-tag.neg { background: var(--danger-soft); color: var(--danger); }
+
+    /* 公式、代码与提示块 */
+    .research-page .equation { margin-block: 20px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--indigo); border-radius: 8px; overflow-x: auto; }
+    .research-page .equation math { font-size: 18px; display: block; width: max-content; margin-inline: auto; }
+    .research-page .eq-pair { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 28px; }
+    .research-page .equation .eq-pair math { margin-inline: 0; }
+    .research-page .equation-note { margin: 10px 0 0; font-size: 13.5px; color: var(--ink-soft); text-align: center; }
+    .research-page .code-block { max-width: 100%; overflow-x: auto; margin-block: 18px; padding: 16px 20px; background: var(--wash); border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: 6px; font: 400 14px/1.7 var(--font-mono); }
+    .research-page .callout { margin-block: 20px; padding: 12px 16px; background: var(--wash); border-left: 3px solid var(--brand); border-radius: 0 6px 6px 0; }
+    .research-page .callout[data-tone="caution"] { border-left-color: var(--amber); background: var(--amber-soft); }
+
+    /* 交互场景选型器 */
+    .research-page .decision-widget { margin-block: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .research-page .decision-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--wash); border-bottom: 1px solid var(--line); }
+    .research-page .decision-tab { appearance: none; border: none; border-right: 1px solid var(--line); background: transparent; padding: 12px 14px; text-align: left; cursor: pointer; font: inherit; font-size: 13.5px; color: var(--ink-soft); }
+    .research-page .decision-tab:last-child { border-right: none; }
+    .research-page .decision-tab strong { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }
+    .research-page .decision-tab[aria-selected="true"] { background: var(--surface); box-shadow: inset 0 3px 0 var(--brand); color: var(--ink); }
+    .research-page .decision-panel { display: none; padding: 18px 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; font-size: 14px; }
+    .research-page .decision-panel.is-active { display: grid; }
+    .research-page .dp-box { padding: 12px 14px; border-radius: 7px; background: var(--paper); border: 1px solid var(--line); }
+    .research-page .dp-box .kicker { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
+    .research-page .dp-box strong { color: var(--brand-ink); }
+
+    /* 折叠补充与参考文献 */
+    .research-page .supplement { margin-top: 32px; padding: 14px 18px; background: var(--wash); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+    .research-page .supplement summary { cursor: pointer; font-weight: 650; color: var(--ink); }
+    .research-page .supplement p { margin: 10px 0 0; color: var(--ink-soft); line-height: 1.7; }
+    .research-page .reference-list { margin: 16px 0 0; padding-left: 22px; font-size: 14px; line-height: 1.75; color: var(--ink-soft); }
+    .research-page .reference-list li + li { margin-top: 10px; }
+    .research-page .reference-list cite { font-style: normal; font-weight: 600; color: var(--ink); }
+    .research-page .reference-backlink { margin-left: 6px; text-decoration: none; font-family: var(--font-mono); }
+
+    /* 原图灯箱 */
+    .research-page dialog.lightbox { max-width: min(94vw, 1280px); max-height: 92vh; padding: 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.32); }
+    .research-page dialog.lightbox::backdrop { background: rgba(18, 28, 38, 0.72); backdrop-filter: blur(2px); }
+    .research-page .lightbox-inner img { display: block; max-width: 100%; max-height: 78vh; width: auto; height: auto; margin-inline: auto; }
+    .research-page .lightbox-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-soft); }
+    .research-page .lightbox-close { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--wash); cursor: pointer; font-weight: 600; }
+
+    /* 本篇补充：竖图/方图右侧垂直要点栏、多面板单列堆叠、双版 SVG 切换与 2×2 核心公式栅格 */
+    .research-page .studio-notes-col { display: flex; flex-direction: column; gap: 12px; }
+    .research-page .paper-shot-stack { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    .research-page .visual-body svg.svg-narrow { display: none; }
+    .research-page .eq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-block: 20px; }
+    .research-page .eq-grid .equation { margin-block: 0; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; }
+    .research-page .eq-grid .equation math { font-size: 15px; }
+    .research-page .eq-grid .eq-pair { gap: 8px 18px; }
+    .research-page .eq-label { font-size: 12px; font-weight: 700; color: var(--indigo); letter-spacing: 0.03em; margin-bottom: 8px; }
+
+    @media (max-width: 1120px) {
+      .research-page .page-shell { width: calc(100% - 32px); }
+      .research-page .layout { display: block; padding-top: 24px; }
+      .research-page .article-content { margin-inline: auto; }
+      .research-page .toc { display: none; }
+      .research-page .toc-mobile { display: block; margin-top: 20px; padding: 12px 16px; background: var(--wash); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+      .research-page .toc-mobile summary { font-weight: 650; cursor: pointer; }
+      .research-page .toc-mobile ol { margin: 10px 0 0; padding-left: 20px; }
+    }
+    @media (max-width: 720px) {
+      .research-page { font-size: 15.8px; }
+      .research-page .paper-studio, .research-page .studio-notes-row,
+      .research-page .thesis-bento, .research-page .ab-grid, .research-page .paper-shot-pair,
+      .research-page .decision-tabs, .research-page .decision-panel.is-active { grid-template-columns: 1fr; }
+      .research-page .decision-tab { border-right: none; border-bottom: 1px solid var(--line); }
+      .research-page h2 { font-size: 21px; }
+      .research-page .lead { font-size: 17px; }
+      .research-page .visual-body, .research-page .paper-studio { padding: 14px; }
+      .research-page .equation { padding: 14px 16px; }
+      .research-page .equation math { font-size: 16px; }
+      .research-page .eq-grid { grid-template-columns: 1fr; }
+      .research-page .eq-grid .equation math { font-size: 15.5px; }
+      .research-page .visual-body svg.svg-wide { display: none; }
+      .research-page .visual-body svg.svg-narrow { display: block; }
+    }
+    @media print {
+      .research-page .toc, .research-page .toc-mobile, .research-page .zoom-hint { display: none; }
+      .research-page .layout { display: block; }
+      .research-page .visual-card, .research-page .table-card { break-inside: avoid; box-shadow: none; }
+    }
