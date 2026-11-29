@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import SearchR1Architecture from '../.vitepress/components/SearchR1Architecture.vue'
+</script>
+
 <article class="native-document format-lab" data-format="lab" data-design="linux-notebook" aria-label="Task 06 · Search-R1 多轮搜索强化学习">
 <header class="document-intro note-hero">
 <p class="note-kicker">DataWhale Agentic RL</p>
@@ -12,10 +16,8 @@
 </details></nav>
 <section class="document-section note-panel" aria-labelledby="architecture">
 <h2 id="architecture" tabindex="-1">多轮搜索如何进入策略更新 <a class="header-anchor" href="#architecture" aria-label="章节链接">&#8203;</a></h2>
-<blockquote>
-<p>交互式架构流程图：<a href="/datawhale-agentic-rl/task-06/search-r1-architecture.html" target="_blank" rel="noopener">打开交互式架构图</a>（含端到端 7 阶段训练闭环、多轮分叉与 Token 拼接、Observation Mask 右移对齐演示与模块文件地图）。</p>
-</blockquote>
 <p>传统 RAG 把检索固定在回答之前，面对多跳问题（例如“《小王子》的作者出生在哪个国家？”）很难一次性凑齐证据。<strong>Search-R1</strong> 将搜索变成模型在推理过程中可反复调用的动作，通过强化学习直接把「何时搜索、如何构造多跳 query、何时停止并作答」学进 LoRA 参数里；搜索引擎本身作为固定环境保留。</p>
+<SearchR1Architecture />
 <h3 id="search-environment" tabindex="-1">1.1 三层解耦与在线搜索替代 <a class="header-anchor" href="#search-environment" aria-label="章节链接">&#8203;</a></h3>
 
 <p><a href="https://arxiv.org/abs/2503.09516">Search-R1 原论文</a>基于 veRL 与本地约 160 GB 的 Wikipedia + E5 检索服务。本次复现的 <a href="https://github.com/Seagull-W/agentic-rl-lab/tree/0ed5b8790cafd1b6ebc56ec4bec0d50e17c9d248/experiments/search-r1/">experiments/search-r1/</a> 将系统拆为三层，把注意力集中在核心算法闭环上：</p>
