@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Offline unit tests for scripts/research-fetch.py."""
+from contextlib import redirect_stdout
 import gzip
 import importlib.util
 import io
+import json
+import os
 from pathlib import Path
 import tarfile
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('research_fetch', ROOT / 'scripts/research-fetch.py')
@@ -144,6 +149,106 @@ class ResearchFetchTests(unittest.TestCase):
         tex = r'\begin{document}\section{Only}Body text.\end{document}'.encode('utf-8')
         parsed = MOD.parse_latex_source(gzip.compress(tex))
         self.assertEqual([s['title'] for s in parsed['sections']], ['Only'])
+
+    def test_get_secret_env_precedence_and_dotenv_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / '.env'
+            env_file.write_text(
+                '# comment\n'
+                'export DEEPSEEK_API_KEY="sk-from-dotenv"\n'
+                "OTHER_KEY='other-val'\n",
+                encoding='utf-8',
+            )
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('DEEPSEEK_API_KEY', None)
+                self.assertEqual(MOD.get_secret('DEEPSEEK_API_KEY', env_path=env_file), 'sk-from-dotenv')
+                self.assertEqual(MOD.get_secret('OTHER_KEY', env_path=env_file), 'other-val')
+                self.assertEqual(MOD.get_secret('MISSING_KEY', env_path=env_file), '')
+            with mock.patch.dict(os.environ, {'DEEPSEEK_API_KEY': 'sk-from-env'}, clear=False):
+                self.assertEqual(MOD.get_secret('DEEPSEEK_API_KEY', env_path=env_file), 'sk-from-env')
+
+    def test_deepseek_web_search_validation_and_caching(self):
+        with self.assertRaises(ValueError):
+            MOD.search_deepseek_web('   ')
+        with self.assertRaises(ValueError):
+            MOD.search_deepseek_web('a' * 129)
+
+        fake_resp = {
+            'results': [
+                {
+                    'rerank_score': 2.15,
+                    'title': 'DeepSeek R1 Technical Report',
+                    'url': 'https://example.com/r1',
+                    'snippet': 'Short snippet',
+                    'summary': 'Longer LLM-oriented summary of R1.',
+                    'content': '# Full Markdown\n\nBody text.',
+                },
+                {
+                    'rerank_score': 0.8,
+                    'title': 'Low score page',
+                    'url': 'https://example.com/low',
+                    'snippet': 'Low relevance',
+                    'summary': '',
+                    'content': '',
+                },
+            ]
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(MOD, 'CACHE_DIR', Path(tmp)),
+                mock.patch.object(MOD, 'get_secret', side_effect=lambda k, **kw: 'sk-test' if k == 'DEEPSEEK_API_KEY' else ''),
+                mock.patch.object(MOD, 'http_post_json', return_value=fake_resp) as m_post,
+            ):
+                first = MOD.search_deepseek_web('DeepSeek R1', count=5, ori_question='How does R1 work?', need_content=True)
+                self.assertFalse(first['cached'])
+                self.assertEqual(len(first['results']), 2)
+                self.assertEqual(m_post.call_count, 1)
+                endpoint, payload = m_post.call_args[0]
+                self.assertEqual(endpoint, 'https://api.deepseek.com/v1/tools/search')
+                self.assertEqual(payload['query'], 'DeepSeek R1')
+                self.assertEqual(payload['count'], 5)
+                self.assertEqual(payload['ori_question'], 'How does R1 work?')
+                self.assertTrue(payload['need_content'])
+
+                # Second call hits cache without calling HTTP again
+                second = MOD.search_deepseek_web('DeepSeek R1', count=5, ori_question='How does R1 work?', need_content=True)
+                self.assertTrue(second['cached'])
+                self.assertEqual(m_post.call_count, 1)
+
+                # CLI output filtering by --min-score in JSON mode
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = MOD.main(['web-search', 'DeepSeek R1', '--count', '5', '--ori-question', 'How does R1 work?', '--need-content', '--min-score', '1.5', '--format', 'json'])
+                self.assertEqual(rc, 0)
+                parsed = json.loads(buf.getvalue())
+                self.assertEqual(parsed['count'], 1)
+                self.assertEqual(parsed['results'][0]['url'], 'https://example.com/r1')
+
+    def test_deepseek_fetch_and_read_web_fallback(self):
+        with self.assertRaises(ValueError):
+            MOD.fetch_via_deepseek('https://user:pass@example.com/private')
+
+        fake_fetch = {
+            'title': 'Rendered SPA Doc',
+            'content': '# Rendered SPA Doc\n\n' + ('Detailed technical explanation. ' * 5),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(MOD, 'CACHE_DIR', Path(tmp)),
+                mock.patch.object(MOD, 'get_secret', side_effect=lambda k, **kw: 'sk-test' if k == 'DEEPSEEK_API_KEY' else ''),
+                mock.patch.object(MOD, 'http_get', return_value=(b'<html><body><div id="app"></div></body></html>', {'content-type': 'text/html'})),
+                mock.patch.object(MOD, 'http_post_json', return_value=fake_fetch) as m_post,
+            ):
+                doc = MOD.read_web_page('https://example.com/spa-blog', via='auto', refresh=True)
+                self.assertEqual(doc['source_used'], 'deepseek-fetch')
+                self.assertEqual(doc['title'], 'Rendered SPA Doc')
+                self.assertIn('Detailed technical explanation.', doc['sections'][0]['text'])
+                self.assertTrue(any('direct:failed' in a for a in doc['attempts']))
+                self.assertTrue(any('deepseek:ok' in a for a in doc['attempts']))
+                self.assertEqual(m_post.call_count, 1)
+                endpoint, payload = m_post.call_args[0]
+                self.assertEqual(endpoint, 'https://api.deepseek.com/v1/tools/fetch')
+                self.assertEqual(payload, {'url': 'https://example.com/spa-blog'})
 
 
 if __name__ == '__main__':

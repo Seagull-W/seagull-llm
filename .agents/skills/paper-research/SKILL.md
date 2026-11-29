@@ -18,7 +18,8 @@ description: 对指定论文、主题方向或其他可检索的一手材料做�
   - 顺藤摸瓜：`citations <arxiv_id_or_doi>`（追锚点论文的参考文献与施引工作）；
   - 读论文原文：`read-paper <arxiv_id>` 先看章节目录与表清单，再用 `--section` / `--tables` 定向读；若 arXiv HTML 缺表格、公式或附录，切 `--source latex` 或 `--source pdf`；
   - **提取原论文关键配图**：`extract-figures <arxiv_id_or_pdf> --list` 索引所有图注与页码 → `--pages <页码> --dpi 180` 渲染整页供目视确认坐标 → `--crop "PAGE:x0,y0,x1,y1:filename.png" --dpi 300` 高精裁切关键实验曲线、相图或消融原图，并目视复核无裁切残缺；
-  - 读博客/文档：`read-web <url>`；需要中文社区一手讨论时可按需用 `python3 scripts/zhihu-cli.py`。
+  - 搜博客/官方文档/动态：`web-search "<query>"`（配了 `DEEPSEEK_API_KEY` 时直连 DeepSeek Search API，支持 `site:`、`--need-content`、`--min-score`）；
+  - 读博客/文档：`read-web <url>`（裸抓失败时若配了 `DEEPSEEK_API_KEY` 自动回退 DeepSeek Fetch API，亦可显式 `--via deepseek`）；需要中文社区一手讨论时可按需用 `python3 scripts/zhihu-cli.py`。
 - 每篇入选材料都要有明确用途，材料足以回答问题就停手。用户明确要求先看清单时，本轮只交付候选列表、出处与入选理由。
 
 ## 2. 核对底线与正文减法（内部核对 ≠ 全塞进正文）

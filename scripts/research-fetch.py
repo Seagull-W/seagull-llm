@@ -4,13 +4,14 @@
 Subcommands:
   search      Parallel discovery across zero-key (HF, arXiv, Crossref, DBLP)
               and optional keyed (OpenAlex, Semantic Scholar) providers.
+  web-search  General web search via DeepSeek Search API (requires DEEPSEEK_API_KEY).
   citations   Fetch references & citations for an anchor paper (S2 -> OpenAlex -> Crossref).
   read-paper  Tiered full-text reader: arXiv HTML -> LaTeX source -> PDF -> Jina.
-  read-web    Clean article/blog/docs reader: direct HTML -> optional Jina Reader fallback.
+  read-web    Clean article/blog/docs reader: direct HTML -> optional DeepSeek Fetch / Jina fallback.
   extract-figures  Index, render, and 300-DPI crop original figures from arXiv/local PDFs (requires PyMuPDF).
 
-Optional environment variables (never printed):
-  OPENALEX_API_KEY, OPENALEX_EMAIL, S2_API_KEY, JINA_API_KEY
+Optional environment variables (or repo-root .env; never printed):
+  OPENALEX_API_KEY, OPENALEX_EMAIL, S2_API_KEY, JINA_API_KEY, DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL
 """
 from __future__ import annotations
 
@@ -39,6 +40,39 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = ROOT / '.research' / 'cache' / 'fetch'
 USER_AGENT = 'SeagullResearchFetch/0.2 (mailto:research@localhost)'
 ATOM_NS = {'a': 'http://www.w3.org/2005/Atom'}
+DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
+
+
+def get_secret(name: str, *, env_path: Path | None = None) -> str:
+    """Read a credential from environment first, falling back to repo-root .env."""
+    val = os.environ.get(name, '').strip()
+    if val:
+        return val
+    path = env_path if env_path is not None else (ROOT / '.env')
+    if not path.is_file():
+        return ''
+    try:
+        lines = path.read_text(encoding='utf-8-sig').splitlines()
+    except OSError:
+        return ''
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('export '):
+            line = line[7:].lstrip()
+        key, sep, value = line.partition('=')
+        if not sep or key.strip() != name:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        return value.strip()
+    return ''
+
+
+def deepseek_base_url() -> str:
+    return (get_secret('DEEPSEEK_BASE_URL') or DEFAULT_DEEPSEEK_BASE_URL).rstrip('/')
 
 
 def configure_stdio() -> None:
@@ -115,6 +149,55 @@ def http_get(
                     raise ValueError(f'Response exceeded {max_bytes} bytes limit')
                 resp_headers = {k.lower(): v for k, v in resp.headers.items()}
                 return data, resp_headers
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code in (429, 500, 502, 503, 504) and attempt < retries:
+                delay = 2 * (attempt + 1)
+                retry_after = e.headers.get('Retry-After') if e.headers else None
+                if retry_after and retry_after.isdigit():
+                    delay = min(int(retry_after), 6)
+                time.sleep(delay)
+                continue
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = e
+            if attempt < retries:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            raise
+    assert last_err is not None
+    raise last_err
+
+
+def http_post_json(
+    url: str,
+    payload: dict,
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: int = 30,
+    retries: int = 1,
+    max_bytes: int = 15_000_000,
+) -> dict:
+    req_headers = {
+        'User-Agent': USER_AGENT,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+    }
+    if headers:
+        req_headers.update(headers)
+    body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    last_err: Exception | None = None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, data=body, headers=req_headers, method='POST')
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = resp.read(max_bytes + 1)
+                if len(data) > max_bytes:
+                    raise ValueError(f'Response exceeded {max_bytes} bytes limit')
+                parsed = json.loads(data.decode('utf-8', errors='replace'))
+                if not isinstance(parsed, dict):
+                    raise ValueError('Expected JSON object response')
+                return parsed
         except urllib.error.HTTPError as e:
             last_err = e
             if e.code in (429, 500, 502, 503, 504) and attempt < retries:
@@ -1005,6 +1088,130 @@ def fetch_via_jina(url: str, *, refresh: bool = False) -> str:
     return text
 
 
+def search_deepseek_web(
+    query: str,
+    *,
+    count: int = 10,
+    ori_question: str | None = None,
+    localization: str | None = None,
+    need_content: bool = False,
+    refresh: bool = False,
+) -> dict:
+    q = (query or '').strip()
+    if not q:
+        raise ValueError('DeepSeek Search API query cannot be empty')
+    if len(q) > 128:
+        raise ValueError(f'DeepSeek Search API query exceeds 128 chars ({len(q)} chars)')
+    n = max(1, min(int(count), 50))
+    payload: dict = {
+        'query': q,
+        'count': n,
+        'need_content': bool(need_content),
+    }
+    if ori_question and ori_question.strip():
+        oq = ori_question.strip()
+        if len(oq) > 128:
+            oq = oq[:128]
+        payload['ori_question'] = oq
+    if localization and localization.strip():
+        payload['localization'] = localization.strip()
+
+    cache_key = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    cp = cache_path('deepseek-search', cache_key, '.json')
+    if cp.is_file() and not refresh:
+        cached = json.loads(cp.read_text(encoding='utf-8'))
+        return {**cached, 'cached': True}
+
+    api_key = get_secret('DEEPSEEK_API_KEY')
+    if not api_key:
+        raise RuntimeError('DEEPSEEK_API_KEY not set (configure in environment or repo-root .env)')
+
+    endpoint = f'{deepseek_base_url()}/v1/tools/search'
+    try:
+        resp = http_post_json(
+            endpoint,
+            payload,
+            headers={'Authorization': f'Bearer {api_key}'},
+            timeout=35,
+            retries=1,
+        )
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise RuntimeError(f'DeepSeek Search API auth failed (HTTP {e.code}); check DEEPSEEK_API_KEY') from e
+        raise
+
+    raw_results = resp.get('results')
+    if not isinstance(raw_results, list):
+        raise ValueError('DeepSeek Search API returned unexpected payload (missing results list)')
+
+    normalized: list[dict] = []
+    for item in raw_results:
+        if not isinstance(item, dict):
+            continue
+        score = item.get('rerank_score')
+        try:
+            score_val = float(score) if score is not None else 0.0
+        except (TypeError, ValueError):
+            score_val = 0.0
+        normalized.append({
+            'title': clean_ws(item.get('title')),
+            'url': str(item.get('url') or '').strip(),
+            'rerank_score': score_val,
+            'snippet': clean_ws(item.get('snippet')),
+            'summary': clean_ws(item.get('summary')),
+            'content': str(item.get('content') or '').strip(),
+        })
+
+    out = {
+        'query': q,
+        'count': n,
+        'need_content': bool(need_content),
+        'results': normalized,
+    }
+    cp.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding='utf-8')
+    return {**out, 'cached': False}
+
+
+def fetch_via_deepseek(url: str, *, refresh: bool = False) -> dict:
+    url = safe_https_url(url)
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.username or parsed.password:
+        raise ValueError('DeepSeek Fetch API does not allow URLs with embedded credentials')
+    if len(url) > 8192:
+        raise ValueError('DeepSeek Fetch API URL exceeds 8192 chars')
+
+    cp = cache_path('deepseek-fetch', url, '.json')
+    if cp.is_file() and not refresh:
+        return json.loads(cp.read_text(encoding='utf-8'))
+
+    api_key = get_secret('DEEPSEEK_API_KEY')
+    if not api_key:
+        raise RuntimeError('DEEPSEEK_API_KEY not set (configure in environment or repo-root .env)')
+
+    endpoint = f'{deepseek_base_url()}/v1/tools/fetch'
+    try:
+        resp = http_post_json(
+            endpoint,
+            {'url': url},
+            headers={'Authorization': f'Bearer {api_key}'},
+            timeout=35,
+            retries=1,
+        )
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise RuntimeError(f'DeepSeek Fetch API auth failed (HTTP {e.code}); check DEEPSEEK_API_KEY') from e
+        raise
+
+    title = clean_ws(resp.get('title'))
+    content = str(resp.get('content') or '').strip()
+    if len(content) < 50:
+        raise ValueError('DeepSeek Fetch API returned too little text')
+
+    data = {'title': title, 'content': content}
+    cp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+    return data
+
+
 def read_arxiv_paper(target: str, source_pref: str, refresh: bool) -> dict:
     base_id, vid = parse_arxiv_id(target)
     if not base_id:
@@ -1168,7 +1375,26 @@ def read_web_page(url: str, via: str, refresh: bool) -> dict:
             if via == 'direct':
                 raise
 
-    if via == 'jina' or (via == 'auto' and os.environ.get('JINA_API_KEY', '').strip()):
+    if via == 'deepseek' or (via == 'auto' and get_secret('DEEPSEEK_API_KEY')):
+        try:
+            ds = fetch_via_deepseek(url, refresh=refresh)
+            md = ds['content']
+            return {
+                'url': url,
+                'source_used': 'deepseek-fetch',
+                'attempts': attempts + ['deepseek:ok'],
+                'title': ds.get('title') or url,
+                'sections': [{'index': 0, 'id': 'body', 'level': 1, 'title': 'Extracted Markdown', 'chars': len(md), 'text': md}],
+                'tables': [],
+            }
+        except Exception as e:
+            attempts.append(f'deepseek:failed ({e})')
+            if via == 'deepseek':
+                raise
+    elif via == 'auto':
+        attempts.append('deepseek:skipped (DEEPSEEK_API_KEY not set)')
+
+    if via == 'jina' or (via == 'auto' and get_secret('JINA_API_KEY')):
         try:
             md = fetch_via_jina(url, refresh=refresh)
             return {
@@ -1440,6 +1666,55 @@ def cmd_read_paper(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_web_search(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
+    data = search_deepseek_web(
+        args.query,
+        count=args.count,
+        ori_question=args.ori_question,
+        localization=args.localization,
+        need_content=args.need_content,
+        refresh=args.refresh,
+    )
+    elapsed = time.monotonic() - t0
+    results = data['results']
+    if args.min_score > 0:
+        results = [r for r in results if r.get('rerank_score', 0.0) >= args.min_score]
+
+    if args.format == 'json':
+        print(json.dumps({
+            'query': data['query'],
+            'cached': data.get('cached', False),
+            'elapsed_s': round(elapsed, 2),
+            'count': len(results),
+            'results': results,
+        }, ensure_ascii=False, indent=2))
+        return 0
+
+    cache_tag = 'cached' if data.get('cached') else 'live'
+    print(f"# Web Search: {data['query']}")
+    print(f"- Provider: `deepseek-search` ({cache_tag}) | Returned: {len(results)} | Elapsed: {elapsed:.2f}s")
+    if not results:
+        print('\nNo results matched.')
+        return 0
+
+    for idx, r in enumerate(results, 1):
+        title = r.get('title') or r.get('url') or '(untitled)'
+        score = r.get('rerank_score', 0.0)
+        print(f"\n## {idx}. {title} (`score: {score:.2f}`)")
+        if r.get('url'):
+            print(f"- URL: {r['url']}")
+        summary = r.get('summary') or r.get('snippet')
+        if summary:
+            print(f"- Summary: {summary}")
+        content = r.get('content') or ''
+        if args.need_content and content:
+            clipped = content[:args.max_content_chars]
+            suffix = ' ... [truncated]' if len(content) > args.max_content_chars else ''
+            print(f"- Content:\n\n{clipped}{suffix}")
+    return 0
+
+
 def cmd_read_web(args: argparse.Namespace) -> int:
     doc = read_web_page(args.url, via=args.via, refresh=args.refresh)
     print(f"# {doc.get('title') or args.url}")
@@ -1559,6 +1834,18 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument('--format', choices=('md', 'json'), default='md')
     sp.set_defaults(func=cmd_search)
 
+    wsp = sub.add_parser('web-search', help='General web search via DeepSeek Search API (requires DEEPSEEK_API_KEY)')
+    wsp.add_argument('query', help='Search query (1..128 chars; supports site:, -site:, quoted phrases)')
+    wsp.add_argument('--count', type=int, default=10, help='Number of results (1..50, default 10)')
+    wsp.add_argument('--ori-question', help='Optional original question context (1..128 chars)')
+    wsp.add_argument('--localization', help='Optional IP string for localized search results')
+    wsp.add_argument('--need-content', action='store_true', help='Also return page text in content field')
+    wsp.add_argument('--min-score', type=float, default=0.0, help='Filter results with rerank_score >= threshold (e.g. 1.5)')
+    wsp.add_argument('--max-content-chars', type=int, default=2000, help='Max content chars printed per result in md mode')
+    wsp.add_argument('--refresh', action='store_true')
+    wsp.add_argument('--format', choices=('md', 'json'), default='md')
+    wsp.set_defaults(func=cmd_web_search)
+
     cp = sub.add_parser('citations', help='Traverse references & citations of an anchor paper')
     cp.add_argument('paper', help='arXiv ID/URL or DOI')
     cp.add_argument('--direction', choices=('refs', 'cites', 'both'), default='both')
@@ -1578,9 +1865,9 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument('--format', choices=('md', 'json'), default='md')
     rp.set_defaults(func=cmd_read_paper)
 
-    wp = sub.add_parser('read-web', help='Clean web/blog/docs reader with optional Jina fallback')
+    wp = sub.add_parser('read-web', help='Clean web/blog/docs reader with optional DeepSeek Fetch / Jina fallback')
     wp.add_argument('url')
-    wp.add_argument('--via', choices=('auto', 'direct', 'jina'), default='auto')
+    wp.add_argument('--via', choices=('auto', 'direct', 'deepseek', 'jina'), default='auto')
     wp.add_argument('--query', help='Extract windows matching substring')
     wp.add_argument('--max-chars', type=int, default=12000)
     wp.add_argument('--refresh', action='store_true')
