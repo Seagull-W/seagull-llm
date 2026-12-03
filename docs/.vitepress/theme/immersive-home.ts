@@ -69,6 +69,9 @@ export interface ImmersiveScene {
   pixelated?: boolean
   lightOrigin?: [number, number]
   lightOriginDark?: [number, number]
+  /** Normalized [x, y] (0..1 from top-left) visual focal center for portrait framing. */
+  focalPoint?: [number, number]
+  focalPointDark?: [number, number]
 }
 
 export const homeModeStorageKey = 'seagull-home-mode'
@@ -98,6 +101,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'gold',
       image: '/images/grace-archive/immersive/scadutree-2k.webp',
       lightOrigin: [0.54, 0.34],
+      focalPoint: [0.53, 0.34],
     },
     {
       id: 'grace-melina',
@@ -113,6 +117,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'ember',
       image: '/images/grace-archive/immersive/melina-forge-2k.webp',
       lightOrigin: [0.76, 0.72],
+      focalPoint: [0.66, 0.44],
     },
     {
       id: 'grace-ranni-stars',
@@ -128,6 +133,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'astral',
       image: '/images/grace-archive/immersive/ranni-stars-hd.webp',
       lightOrigin: [0.52, 0.24],
+      focalPoint: [0.50, 0.42],
     },
     {
       id: 'grace-ranni-live',
@@ -145,6 +151,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       videoWebm: '/videos/immersive/ranni-live.webm',
       videoMp4: '/videos/immersive/ranni-live.mp4',
       lightOrigin: [0.46, 0.42],
+      focalPoint: [0.48, 0.40],
     },
     {
       id: 'grace-sculpture',
@@ -182,26 +189,6 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'teal',
     },
     {
-      id: 'paper-mist-gull',
-      styleId: 'paper-coast',
-      title: '雾海白鸥 · 等高海浪',
-      titleDark: '夜海白鸥 · 知识曲线',
-      eyebrow: 'PAPER COAST · 雾海展翅',
-      eyebrowDark: 'PAPER COAST · 夜潮星轨',
-      subtitle: '高清纸艺原画 · 雾海浮岚与立体折纸微风',
-      subtitleDark: '深靛夜海上的白鸥与微光知识潮线',
-      badge: '高清原画',
-      kind: 'hybrid',
-      shaderWorld: 'paper-mist-gull',
-      particlePreset: 'paper-petals',
-      tone: 'auto',
-      accent: 'teal',
-      image: '/images/home/immersive/mist-gull-day.webp',
-      imageDark: '/images/home/immersive/mist-gull-night.webp',
-      lightOrigin: [0.78, 0.30],
-      lightOriginDark: [0.80, 0.36],
-    },
-    {
       id: 'paper-gull',
       styleId: 'paper-coast',
       title: '纸页双翼 · 极简留白',
@@ -220,6 +207,8 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       imageDark: '/images/home/immersive/paper-classic-night.webp',
       lightOrigin: [0.80, 0.36],
       lightOriginDark: [0.80, 0.36],
+      focalPoint: [0.74, 0.36],
+      focalPointDark: [0.74, 0.36],
     },
     {
       id: 'paper-generative',
@@ -254,6 +243,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'crimson',
       image: '/images/monster-hunter/immersive/fatalis-schrade.webp',
       lightOrigin: [0.82, 0.28],
+      focalPoint: [0.40, 0.32],
     },
     {
       id: 'mh-zinogre',
@@ -269,6 +259,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'cobalt',
       image: '/images/monster-hunter/immersive/zinogre-thunder-2k.webp',
       lightOrigin: [0.58, 0.26],
+      focalPoint: [0.64, 0.34],
     },
     {
       id: 'mh-rajang',
@@ -284,6 +275,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'gold',
       image: '/images/monster-hunter/immersive/rajang-fury.webp',
       lightOrigin: [0.74, 0.62],
+      focalPoint: [0.58, 0.42],
     },
     {
       id: 'mh-longsword',
@@ -299,6 +291,7 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'crimson',
       image: '/images/monster-hunter/immersive/longsword-kamura-2k.webp',
       lightOrigin: [0.56, 0.64],
+      focalPoint: [0.56, 0.40],
     },
     {
       id: 'mh-rise-heroines',
@@ -319,6 +312,8 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       imageDark: '/images/monster-hunter/immersive/primordial-malzeno-2k.webp',
       lightOrigin: [0.22, 0.24],
       lightOriginDark: [0.52, 0.22],
+      focalPoint: [0.52, 0.38],
+      focalPointDark: [0.50, 0.36],
     },
     {
       id: 'mh-elders',
@@ -339,6 +334,8 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       imageDark: '/images/monster-hunter/immersive/alatreon-2k.webp',
       lightOrigin: [0.50, 0.44],
       lightOriginDark: [0.52, 0.28],
+      focalPoint: [0.50, 0.40],
+      focalPointDark: [0.50, 0.36],
     },
     {
       id: 'mh-sculpture',
@@ -378,6 +375,8 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       imageDark: '/images/along-way/night-window.webp',
       lightOrigin: [0.18, 0.42],
       lightOriginDark: [0.56, 0.24],
+      focalPoint: [0.43, 0.56],
+      focalPointDark: [0.52, 0.40],
     },
     {
       id: 'cinema-journey',
@@ -398,6 +397,8 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       imageDark: '/images/along-way/fjord.webp',
       lightOrigin: [0.62, 0.26],
       lightOriginDark: [0.54, 0.32],
+      focalPoint: [0.52, 0.42],
+      focalPointDark: [0.50, 0.42],
     },
     {
       id: 'cinema-generative',
@@ -419,6 +420,8 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
 }
 
 export const immersiveSculptureCutouts = [
+  '/images/home/immersive/mist-gull-day.webp',
+  '/images/home/immersive/mist-gull-night.webp',
   '/images/monster-hunter/immersive/fatalis-cutout.webp',
   '/images/monster-hunter/immersive/zinogre-cutout.webp',
 ] as const
@@ -444,6 +447,11 @@ export function resolvedSceneVideo(scene: ImmersiveScene, dark: boolean): { webm
     webm: dark ? (scene.videoWebmDark || scene.videoWebm) : scene.videoWebm,
     mp4: dark ? (scene.videoMp4Dark || scene.videoMp4) : scene.videoMp4,
   }
+}
+
+export function resolvedSceneFocal(scene: ImmersiveScene, dark: boolean): [number, number] {
+  if (dark && scene.focalPointDark) return scene.focalPointDark
+  return scene.focalPoint || [0.5, 0.44]
 }
 
 export function sceneForId(styleId: VisualStyleId, sceneId?: string | null): ImmersiveScene {

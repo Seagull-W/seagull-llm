@@ -4,6 +4,7 @@ import { useData, withBase } from 'vitepress'
 import sections from '../sections.json'
 import {
   immersiveScenes,
+  resolvedSceneFocal,
   resolvedSceneImage,
   resolvedSceneVideo,
   useHomeModeControls,
@@ -148,6 +149,16 @@ function nextScene() {
   homeMode?.cycleScene(styleId.value)
 }
 
+function stepScene(delta: number) {
+  const list = scenes.value
+  if (list.length <= 1) return
+  const idx = list.findIndex(item => item.id === activeScene.value.id)
+  const next = list[(idx + delta + list.length) % list.length]
+  if (next) chooseScene(next.id)
+}
+
+let touchSwipeStart: { x: number; y: number } | null = null
+
 function openSearch(event: MouseEvent) {
   closePopovers()
   window.dispatchEvent(new CustomEvent('seagull-search', { detail: event.currentTarget }))
@@ -174,9 +185,29 @@ function onStagePointerMove(event: PointerEvent) {
 
 function onStagePointerDown(event: PointerEvent) {
   const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, .im-compass, .im-gallery')) return
+  if (target?.closest('button, a, .im-compass, .im-gallery, .im-caption')) {
+    touchSwipeStart = null
+    return
+  }
   closePopovers()
-  engine?.triggerPulse(event.clientX, event.clientY)
+  if (event.pointerType === 'touch') {
+    touchSwipeStart = { x: event.clientX, y: event.clientY }
+  } else {
+    touchSwipeStart = null
+    engine?.triggerPulse(event.clientX, event.clientY)
+  }
+}
+
+function onStagePointerUp(event: PointerEvent) {
+  if (!touchSwipeStart || event.pointerType !== 'touch') return
+  const dx = event.clientX - touchSwipeStart.x
+  const dy = event.clientY - touchSwipeStart.y
+  touchSwipeStart = null
+  if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+    stepScene(dx < 0 ? 1 : -1)
+  } else if (Math.hypot(dx, dy) < 14) {
+    engine?.triggerPulse(event.clientX, event.clientY)
+  }
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -206,7 +237,17 @@ function sectionPreviewSrc(sectionId: string): string | undefined {
   return undefined
 }
 
+function warmSiblingScenes() {
+  if (!engine) return
+  const urls = scenes.value
+    .map(item => resolvedSceneImage(item, isDark.value))
+    .filter((u): u is string => Boolean(u))
+    .map(u => withBase(u))
+  engine.preloadImages(urls)
+}
+
 watch([activeScene, activeImageUrl, isDark], syncEngine)
+watch([styleId, isDark], warmSiblingScenes)
 
 onMounted(() => {
   if (glCanvas.value && fxCanvas.value) {
@@ -219,6 +260,7 @@ onMounted(() => {
       paperNightUrl: withBase(themeImagePath('/images/home/immersive/mist-gull-night.webp')),
     })
     syncEngine()
+    warmSiblingScenes()
   }
   window.addEventListener('keydown', onKeydown)
 })
@@ -240,13 +282,17 @@ onUnmounted(() => {
     :aria-label="`${style.name} 全画幅动态首页`"
     @pointermove="onStagePointerMove"
     @pointerdown="onStagePointerDown"
+    @pointerup="onStagePointerUp"
   >
     <!-- Instant HD CSS backdrop so first frame never flashes black -->
     <div
       v-if="activeImageUrl"
       class="im-poster"
       :class="{ 'is-pixel': activeScene.pixelated }"
-      :style="{ backgroundImage: `url(${JSON.stringify(activeImageUrl)})` }"
+      :style="{
+        backgroundImage: `url(${JSON.stringify(activeImageUrl)})`,
+        backgroundPosition: `${resolvedSceneFocal(activeScene, isDark)[0] * 100}% ${resolvedSceneFocal(activeScene, isDark)[1] * 100}%`,
+      }"
       aria-hidden="true"
     />
 
@@ -287,9 +333,8 @@ onUnmounted(() => {
           :aria-hidden="!styleMenuOpen"
           :aria-label="`切换到${orb.name}风格：${orb.description}`"
           :aria-current="orb.id === styleId ? 'true' : undefined"
-          @mouseenter="hoveredOrb = orb.id"
-          @pointerenter="hoveredOrb = orb.id"
-          @mouseleave="hoveredOrb = null"
+          @pointerenter="(e) => { if (e.pointerType === 'mouse') hoveredOrb = orb.id }"
+          @pointerleave="hoveredOrb = null"
           @focus="hoveredOrb = orb.id"
           @blur="hoveredOrb = null"
           @click="chooseStyle(orb.id)"
@@ -407,7 +452,7 @@ onUnmounted(() => {
             title="打开全屏知识星图"
             aria-label="打开全屏知识星图"
             aria-haspopup="dialog"
-            @pointerenter="engine?.setMenuHover(true)"
+            @pointerenter="engine?.setMenuHover(true, 'atlas')"
             @pointerleave="engine?.setMenuHover(false)"
             @click="openGraph"
           >
@@ -421,7 +466,7 @@ onUnmounted(() => {
             title="站内检索 (快捷键 /)"
             aria-label="站内检索"
             aria-haspopup="dialog"
-            @pointerenter="engine?.setMenuHover(true)"
+            @pointerenter="engine?.setMenuHover(true, 'search')"
             @pointerleave="engine?.setMenuHover(false)"
             @click="openSearch"
           >
@@ -449,8 +494,7 @@ onUnmounted(() => {
           :aria-label="`切换到剧目：${isDark && item.titleDark ? item.titleDark : item.title}`"
           :aria-selected="item.id === activeScene.id"
           role="tab"
-          @mouseenter="hoveredScene = item"
-          @pointerenter="hoveredScene = item"
+          @pointerenter="(e) => { if (e.pointerType === 'mouse') hoveredScene = item }"
           @focus="hoveredScene = item"
           @blur="hoveredScene = null"
           @click="chooseScene(item.id)"
@@ -612,7 +656,7 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
 }
 .im-poster { z-index: 0; background-position: center; background-size: cover; background-repeat: no-repeat; }
 .im-poster.is-pixel { image-rendering: pixelated; }
-.im-gl { z-index: 1; }
+.im-gl { z-index: 1; transition: opacity 0.24s ease; }
 .im-fx { z-index: 2; pointer-events: none; }
 .im-scrim {
   z-index: 3;
@@ -1053,7 +1097,7 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   position: fixed;
   right: clamp(18px, 3vw, 32px);
   bottom: clamp(14px, 2.4vh, 22px);
-  z-index: 14;
+  z-index: 22;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1233,10 +1277,32 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
 @media (max-width: 720px) {
   .im-compass { --orbit-r: 108px; }
   .im-style-orb { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
-  .im-foreground { align-items: flex-end; padding: 20px 20px 84px; }
+  .im-scrim {
+    background:
+      linear-gradient(0deg, rgba(10, 12, 10, 0.80) 0%, rgba(10, 12, 10, 0.42) 34%, transparent 60%, rgba(10, 12, 10, 0.18) 100%);
+  }
+  .immersive-stage[data-tone='light'] .im-scrim {
+    background:
+      linear-gradient(0deg, rgba(248, 245, 236, 0.86) 0%, rgba(248, 245, 236, 0.44) 34%, transparent 58%, rgba(248, 245, 236, 0.12) 100%);
+  }
+  .immersive-stage[data-style='pixel-voyage'] .im-scrim {
+    background:
+      linear-gradient(0deg, rgba(12, 10, 14, 0.82) 0%, rgba(12, 10, 14, 0.44) 34%, transparent 60%, rgba(10, 10, 14, 0.20) 100%);
+  }
+  .im-foreground { align-items: flex-end; padding: 16px 20px 68px; }
+  .im-entry-cluster { max-width: 100%; }
+  .im-title { font-size: clamp(38px, 11vw, 52px); }
+  .im-tagline { margin-top: 8px; font-size: 13px; }
+  .im-rule { margin: 12px 0 10px; }
+  .im-action { padding: 8px 6px 8px 0; }
   .im-brand span { display: none; }
-  .im-caption { right: 50%; transform: translateX(50%); bottom: 16px; align-items: center; }
-  .im-caption-text { text-align: center; }
+  .im-caption { right: 50%; transform: translateX(50%); bottom: 8px; align-items: center; gap: 2px; max-width: calc(100vw - 24px); }
+  .im-scene-dots { gap: 8px; padding: 4px 6px; }
+  .im-dot { width: 34px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .im-dot.is-active { width: 46px; }
+  .im-caption-text { text-align: center; display: none; }
+  .im-caption-text strong { font-size: 11.5px; letter-spacing: 0.1em; white-space: nowrap; }
+  .im-caption-text span { display: none; }
   .im-gallery-grid { grid-template-columns: 1fr; gap: 8px; }
 }
 

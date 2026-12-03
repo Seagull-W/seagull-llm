@@ -1,4 +1,4 @@
-import type { ImmersiveScene, ParticlePreset, ShaderWorld } from '../../theme/immersive-home'
+import { resolvedSceneFocal, type ImmersiveScene, type ParticlePreset, type ShaderWorld } from '../../theme/immersive-home'
 import { ParticleSculptureRenderer, type SculptureAssets, type SculpturePreset } from './particle-sculptures'
 
 const VERT_SRC = `
@@ -31,6 +31,7 @@ const FRAG_SRC = `
   uniform vec2 uVel;
   uniform float uHover;
   uniform vec2 uLightOrigin;
+  uniform vec2 uFocal;
   uniform vec2 uPulsePos;
   uniform float uPulseAge;
   uniform float uReduced;
@@ -64,13 +65,19 @@ const FRAG_SRC = `
     return v;
   }
 
-  vec2 coverUv(vec2 uv, vec2 texRes, float zoom) {
+  vec2 coverUv(vec2 uv, vec2 texRes, float zoom, vec2 focal) {
     float screenAspect = uRes.x / max(uRes.y, 1.0);
     float imgAspect = texRes.x / max(texRes.y, 1.0);
+    float portrait = smoothstep(1.05, 0.72, screenAspect);
+    float effZoom = mix(zoom, 1.0, portrait);
     vec2 scale = vec2(1.0);
     if (screenAspect > imgAspect) scale.y = imgAspect / screenAspect;
     else scale.x = screenAspect / imgAspect;
-    vec2 c = (uv - 0.5) * scale / zoom + 0.5;
+    vec2 span = scale / effZoom;
+    vec2 halfSpan = span * 0.5;
+    float cx = mix(0.5, clamp(focal.x, halfSpan.x, 1.0 - halfSpan.x), portrait);
+    float cy = mix(0.5, clamp(1.0 - focal.y, halfSpan.y, 1.0 - halfSpan.y), portrait);
+    vec2 c = (uv - 0.5) * span + vec2(cx, cy);
     return vec2(c.x, 1.0 - c.y);
   }
 
@@ -229,8 +236,8 @@ const FRAG_SRC = `
       : (1.050 + 0.009 * sin(t * 0.22));
     if (uReduced > 0.5) zoom = 1.01;
 
-    vec2 uvA = coverUv(vUv, uTexResA, zoom);
-    vec2 uvB = coverUv(vUv, uTexResB, zoom);
+    vec2 uvA = coverUv(vUv, uTexResA, zoom, uFocal);
+    vec2 uvB = coverUv(vUv, uTexResB, zoom, uFocal);
     float depth = sceneDepth(uvA, uWorld);
 
     float paraScale = (uWorld == 3 || uWorld == 13 || uWorld == 14) ? 0.012 : (uWorld == 4 || uWorld == 5 ? 0.018 : 0.025);
@@ -417,6 +424,7 @@ export class ImmersiveStageEngine {
   private texResA: [number, number] = [2560, 1440]
   private texResB: [number, number] = [2560, 1440]
   private texMix = 0
+  private texReady = false
   private currentImageUrl = ''
   private imageCache = new Map<string, HTMLImageElement>()
   private videoEl: HTMLVideoElement | null = null
@@ -436,6 +444,7 @@ export class ImmersiveStageEngine {
   private particlePreset: ParticlePreset = 'grace-leaves'
   private pixelated = false
   private lightOrigin: [number, number] = [0.54, 0.34]
+  private focal: [number, number] = [0.5, 0.44]
   private targetNight = 0
   private nightMix = 0
   private mouseX = 0.5
@@ -446,6 +455,7 @@ export class ImmersiveStageEngine {
   private velY = 0
   private menuHover = 0
   private targetMenuHover = 0
+  private menuFocus: 'none' | 'default' | 'atlas' | 'search' = 'none'
   private pulseX = 0.5
   private pulseY = 0.5
   private pulseTime = -10
@@ -542,7 +552,7 @@ export class ImmersiveStageEngine {
     for (const name of [
       'uTexA', 'uTexB', 'uTexMix', 'uRes', 'uTexResA', 'uTexResB',
       'uTime', 'uNight', 'uWorld', 'uMouse', 'uVel', 'uHover',
-      'uLightOrigin', 'uPulsePos', 'uPulseAge', 'uReduced',
+      'uLightOrigin', 'uFocal', 'uPulsePos', 'uPulseAge', 'uReduced',
     ]) {
       this.locs[name] = gl.getUniformLocation(prog, name)
     }
@@ -569,6 +579,7 @@ export class ImmersiveStageEngine {
     this.pixelated = Boolean(scene.pixelated)
     this.targetNight = dark ? 1 : 0
     this.lightOrigin = (dark && scene.lightOriginDark) ? scene.lightOriginDark : (scene.lightOrigin || [0.54, 0.34])
+    this.focal = resolvedSceneFocal(scene, dark)
 
     this.teardownVideo()
 
@@ -576,6 +587,9 @@ export class ImmersiveStageEngine {
       const preset = scene.shaderWorld as SculpturePreset
       this.activeSculpture = preset
       this.currentImageUrl = ''
+      this.texMix = 0
+      this.texReady = true
+      this.glCanvas.style.opacity = '1'
       void this.sculptureRenderer?.configure(preset, dark)
       return
     }
@@ -586,7 +600,7 @@ export class ImmersiveStageEngine {
       this.currentImageUrl = imageUrl
       const commitImage = (img: HTMLImageElement) => {
         if (this.destroyed || this.currentImageUrl !== imageUrl) return
-        if (prevUrl && this.imageCache.has(prevUrl)) {
+        if (prevUrl && this.texReady && this.imageCache.has(prevUrl)) {
           const prev = this.imageCache.get(prevUrl)!
           this.uploadTexture(this.texA, prev, this.pixelated)
           this.texResA = [prev.naturalWidth || 2560, prev.naturalHeight || 1440]
@@ -598,11 +612,17 @@ export class ImmersiveStageEngine {
           this.texResA = [img.naturalWidth || 2560, img.naturalHeight || 1440]
           this.texMix = 0
         }
+        this.texReady = true
+        this.glCanvas.style.opacity = '1'
       }
       const cached = this.imageCache.get(imageUrl)
       if (cached && cached.complete && cached.naturalWidth) {
         commitImage(cached)
       } else {
+        // Immediately hide stale WebGL texture so .im-poster shows the new scene without delay
+        this.texReady = false
+        this.texMix = 0
+        this.glCanvas.style.opacity = '0'
         const img = new Image()
         img.decoding = 'async'
         img.onload = () => {
@@ -613,6 +633,11 @@ export class ImmersiveStageEngine {
       }
     } else if (!imageUrl) {
       this.currentImageUrl = ''
+      this.texMix = 0
+      this.texReady = true
+      this.glCanvas.style.opacity = '1'
+    } else {
+      this.glCanvas.style.opacity = this.texReady ? '1' : '0'
     }
 
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
@@ -664,8 +689,9 @@ export class ImmersiveStageEngine {
     }
   }
 
-  public setMenuHover(active: boolean) {
+  public setMenuHover(active: boolean, focus: 'default' | 'atlas' | 'search' = 'default') {
     this.targetMenuHover = active ? 1 : 0
+    this.menuFocus = active ? focus : 'none'
   }
 
   public triggerPulse(clientX: number, clientY: number) {
@@ -691,10 +717,23 @@ export class ImmersiveStageEngine {
     }
   }
 
+  public preloadImages(urls: string[]) {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (conn?.saveData) return
+    for (const url of urls) {
+      if (!url || this.imageCache.has(url)) continue
+      const img = new Image()
+      img.decoding = 'async'
+      img.onload = () => { this.imageCache.set(url, img) }
+      img.src = url
+    }
+  }
+
   private resize() {
     this.width = window.innerWidth
     this.height = window.innerHeight
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const maxDpr = this.width <= 720 ? 1.5 : 2
+    this.dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
 
     this.glCanvas.width = Math.round(this.width * this.dpr)
     this.glCanvas.height = Math.round(this.height * this.dpr)
@@ -1051,7 +1090,7 @@ export class ImmersiveStageEngine {
     this.menuHover += (this.targetMenuHover - this.menuHover) * Math.min(1, dt * 6.0)
 
     if (this.activeSculpture && this.sculptureRenderer) {
-      this.sculptureRenderer.render(dt, this.time, this.width, this.height, this.dpr, this.smoothX, this.smoothY, this.reducedMotion)
+      this.sculptureRenderer.render(dt, this.time, this.width, this.height, this.dpr, this.smoothX, this.smoothY, this.reducedMotion, this.menuFocus)
       this.renderParticles(dt)
       this.rafId = requestAnimationFrame(nextTs => this.tick(nextTs))
       return
@@ -1101,6 +1140,7 @@ export class ImmersiveStageEngine {
       gl.uniform2f(this.locs.uVel, this.velX, this.velY)
       gl.uniform1f(this.locs.uHover, this.menuHover)
       gl.uniform2f(this.locs.uLightOrigin, this.lightOrigin[0], this.lightOrigin[1])
+      gl.uniform2f(this.locs.uFocal, this.focal[0], this.focal[1])
       gl.uniform2f(this.locs.uPulsePos, this.pulseX, 1.0 - this.pulseY)
       gl.uniform1f(this.locs.uPulseAge, this.time - this.pulseTime)
       gl.uniform1f(this.locs.uReduced, this.reducedMotion ? 1.0 : 0.0)

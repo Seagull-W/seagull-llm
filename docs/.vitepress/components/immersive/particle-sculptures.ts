@@ -24,48 +24,122 @@ const SCULPT_VERT = `
   uniform float uTime;
   uniform vec2 uCamRot;
   uniform float uLightBg;
+  uniform vec3 uPortraitFrame;
+  uniform float uIsPaper;
+  uniform float uMenuZoom;
+  uniform float uReduced;
 
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vBlur;
 
   void main() {
     float cy = cos(uCamRot.x), sy = sin(uCamRot.x);
     float cx = cos(uCamRot.y), sx = sin(uCamRot.y);
+    float t = uReduced > 0.5 ? 0.0 : uTime;
 
     vec3 p = aPos;
-    if (aMotion > 0.5 && aMotion < 1.5) {
-      // Rolling 3D ocean wave undulation
-      float wave = sin(p.x * 3.1 - uTime * 1.15 + p.z * 2.2) * 0.020
-                 + cos(p.x * 5.8 - uTime * 0.75 + aPhase * 0.4) * 0.009;
-      p.y += wave;
-      p.z += cos(p.x * 2.8 - uTime * 1.15) * 0.014;
-    } else if (aMotion > 1.5 && aMotion < 2.5) {
-      // Gentle soaring gull wing-breeze lift
-      float span = abs(p.x - 0.85);
-      p.y += sin(uTime * 1.55 + span * 2.4) * (0.007 + span * 0.015);
+    float wakeAlpha = 1.0;
+    float wakeSize = 1.0;
+    float glint = 0.0;
+
+    if (uIsPaper > 0.5) {
+      if (aMotion > 0.5 && aMotion < 1.5) {
+        // Layered Gerstner Waves: sharp rolling crests + broad calm troughs
+        float ph1 = p.x * 2.85 - t * 1.08 + p.z * 2.1;
+        float ph2 = p.x * 5.40 - t * 0.72 - p.z * 1.6 + aPhase * 0.35;
+        float wy = sin(ph1) * 0.022 + sin(ph2) * 0.008;
+        p.x -= cos(ph1) * 0.014 + cos(ph2) * 0.005;
+        p.y += wy;
+        p.z += cos(ph1) * 0.016;
+
+        // Sea-glass crest spray when wave peaks
+        float crest = smoothstep(0.014, 0.028, wy);
+        float isSpray = step(0.76, fract(aPhase * 13.37));
+        if (isSpray > 0.5 && crest > 0.01) {
+          float sprayArc = 0.45 + 0.55 * sin(t * 2.8 + aPhase * 4.0);
+          p.y += crest * 0.036 * sprayArc;
+          p.x -= crest * 0.016 * sprayArc;
+          wakeSize += crest * 0.16;
+        }
+        // Subtle sunlit sea-surface glints on wave crests
+        float spec = pow(max(0.0, sin(p.x * 4.6 + p.z * 3.2 - t * 1.15 + aPhase * 1.7)), 18.0);
+        glint = spec * (0.25 + 0.75 * crest);
+      } else if (aMotion > 1.5 && aMotion < 2.5) {
+        // Asymmetric flight rhythm: 2-3 powerful wingbeats -> wind-riding glide + feather micro-flutter
+        float span = clamp(abs(p.x - 0.85), 0.0, 0.95);
+        float cycle = fract(t / 7.4);
+        float flapWindow = 1.0 - smoothstep(0.42, 0.48, cycle);
+        float flapEnv = sin(clamp(cycle / 0.45, 0.0, 1.0) * 3.1415926) * flapWindow;
+        float beat = sin((cycle / 0.45) * 2.5 * 6.2831853);
+        float wingArc = beat * flapEnv * (0.005 + span * span * 0.034);
+        float bodyLift = -beat * flapEnv * 0.007 * (1.0 - span);
+        float glideBank = (1.0 - flapEnv) * sin(t * 0.48) * 0.022 * (p.x - 0.85);
+        float featherFlutter = sin(t * 6.4 + aPhase * 3.1) * 0.0026 * span;
+        p.y += wingArc + bodyLift + glideBank + featherFlutter;
+        p.z += beat * flapEnv * 0.012 * span;
+
+        // Warm backlit sun glint along sunlit gull underwing & belly
+        float sunFace = smoothstep(0.46, 0.02, p.y);
+        glint = pow(max(0.0, sin(p.x * 5.2 - t * 0.95 + aPhase * 2.3)), 16.0) * sunFace * 0.75;
+      } else if (aMotion > 2.5) {
+        // Wingtip & tail-feather Curl-Noise vortex wake (detaches, spirals, dissipates, resets)
+        float life = fract(t * 0.38 + aPhase * 0.1591549);
+        float curlX = -life * 0.36 + sin(life * 7.2 + aPhase) * 0.024 * life;
+        float curlY = -life * 0.055 + cos(life * 8.4 + aPhase * 1.3) * 0.022 * life;
+        float curlZ = sin(life * 5.4 + aPhase) * 0.028 * life;
+        p.x += curlX;
+        p.y += curlY;
+        p.z += curlZ;
+        wakeAlpha = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.44, 1.0, life)) * 0.82;
+        wakeSize = mix(1.02, 0.42, life);
+      } else {
+        // Subtle coastal air film-grain breath
+        p.x += cos(t * 0.65 + aPhase * 1.7) * 0.0022;
+        p.y += sin(t * 0.90 + aPhase) * 0.0045;
+      }
     } else {
-      p.y += sin(uTime * 0.95 + aPhase) * 0.004;
+      if (aMotion > 0.5 && aMotion < 1.5) {
+        float wave = sin(p.x * 3.1 - t * 1.15 + p.z * 2.2) * 0.020
+                   + cos(p.x * 5.8 - t * 0.75 + aPhase * 0.4) * 0.009;
+        p.y += wave;
+        p.z += cos(p.x * 2.8 - t * 1.15) * 0.014;
+      } else if (aMotion > 1.5 && aMotion < 2.5) {
+        float span = abs(p.x - 0.85);
+        p.y += sin(t * 1.55 + span * 2.4) * (0.007 + span * 0.015);
+      } else {
+        p.y += sin(t * 0.95 + aPhase) * 0.004;
+      }
     }
 
     vec3 r1 = vec3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
     vec3 r2 = vec3(r1.x, r1.y * cx - r1.z * sx, r1.y * sx + r1.z * cx);
 
-    float fov = 2.32;
+    float fov = 2.32 * uPortraitFrame.z * uMenuZoom;
     float camZ = 2.65;
     float depth = max(0.42, camZ - r2.z);
     float aspect = uRes.x / max(uRes.y, 1.0);
 
-    vec2 proj = vec2((r2.x * fov) / (depth * aspect), (r2.y * fov) / depth);
+    vec2 proj = vec2(((r2.x - uPortraitFrame.x) * fov) / (depth * aspect), ((r2.y + uPortraitFrame.y) * fov) / depth);
     gl_Position = vec4(proj, clamp(r2.z * 0.25, -0.98, 0.98), 1.0);
+
+    // Optical Depth-of-Field (focal plane locked on the soaring gull around depth 2.40)
+    float coc = uIsPaper > 0.5 ? clamp(abs(depth - 2.40) * 1.15, 0.0, 1.0) : 0.0;
+    vBlur = coc;
 
     float perspScale = clamp(2.45 / depth, 0.58, 2.2);
     float shimmer = uLightBg > 0.5
-      ? (0.93 + 0.07 * sin(uTime * 1.5 + aPhase * 2.2))
-      : (0.84 + 0.16 * sin(uTime * 2.2 + aPhase * 3.0));
-    gl_PointSize = clamp(aSize * perspScale * uDpr, 1.2, 11.0);
+      ? (0.93 + 0.07 * sin(t * 1.5 + aPhase * 2.2))
+      : (0.84 + 0.16 * sin(t * 2.2 + aPhase * 3.0));
+    float sizeScale = mix(0.80, 1.0, clamp((uPortraitFrame.z - 0.52) / 0.48, 0.0, 1.0));
+    float dofScale = 1.0 + coc * 0.34;
+    float glintScale = 1.0 + glint * 0.30;
+    gl_PointSize = clamp(aSize * sizeScale * perspScale * dofScale * glintScale * wakeSize * uDpr, 1.1, 11.5);
 
-    vColor = aColor;
-    vAlpha = clamp(aAlpha * shimmer * smoothstep(4.4, 1.35, depth), 0.04, 1.0);
+    vec3 glintCol = uLightBg > 0.5 ? vec3(0.95, 0.78, 0.48) : vec3(1.0, 0.94, 0.78);
+    vColor = mix(aColor, glintCol, clamp(glint * 0.42, 0.0, 0.42));
+    float dofAlpha = 1.0 - coc * 0.22;
+    vAlpha = clamp(aAlpha * shimmer * dofAlpha * wakeAlpha * smoothstep(4.4, 1.35, depth) + glint * 0.14, 0.0, 1.0);
   }
 `
 
@@ -73,6 +147,7 @@ const SCULPT_FRAG = `
   precision highp float;
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vBlur;
   uniform float uLightBg;
 
   void main() {
@@ -81,18 +156,21 @@ const SCULPT_FRAG = `
     if (d > 0.5) discard;
 
     if (uLightBg > 0.5) {
-      // Crisp mineral-pigment watercolor dot on warm ivory cotton paper
-      float core = smoothstep(0.50, 0.08, d);
-      float a = clamp(core * vAlpha, 0.0, 0.98);
+      // Focused particles stay crisp mineral-pigment dots; out-of-focus mist softens into bokeh
+      float innerEdge = mix(0.12, 0.02, vBlur);
+      float core = smoothstep(0.50, innerEdge, d);
+      float bokeh = mix(core, core * core * 1.15, vBlur * 0.55);
+      float a = clamp(bokeh * vAlpha, 0.0, 0.98);
       gl_FragColor = vec4(vColor, a);
       return;
     }
 
-    // Crisp luminous optical pinpoint + sculpted halo (order-independent additive blend on dark worlds)
-    float core = exp(-d * d * 20.0);
-    float halo = smoothstep(0.50, 0.05, d) * 0.68;
+    // Crisp luminous optical pinpoint + sculpted bokeh halo on dark worlds
+    float sharpness = mix(20.0, 7.5, vBlur);
+    float core = exp(-d * d * sharpness);
+    float halo = smoothstep(0.50, mix(0.06, 0.02, vBlur), d) * mix(0.68, 0.82, vBlur);
     float a = clamp((core + halo) * vAlpha, 0.0, 1.0);
-    vec3 col = min(vec3(1.0), vColor * 1.12 + vec3(0.26) * core * vAlpha);
+    vec3 col = min(vec3(1.0), vColor * 1.12 + vec3(0.26) * core * vAlpha * (1.0 - vBlur * 0.45));
     gl_FragColor = vec4(col, a);
   }
 `
@@ -458,12 +536,17 @@ export class ParticleSculptureRenderer {
   private buildRevision = 0
   private camYaw = 0
   private camPitch = 0
+  private menuZoom = 1.0
   private lastPtrX = 0
   private lastPtrY = 0
+  private breezeVx = 0
+  private breezeVy = 0
   private ptrActivity = 0
   private pulseX = 0
   private pulseY = 0
   private pulsePower = 0
+  private dirtyFrames = 140
+  private buffersUploaded = false
   private assets: SculptureAssets
 
   constructor(gl: WebGLRenderingContext | WebGL2RenderingContext, assets: SculptureAssets) {
@@ -502,7 +585,8 @@ export class ParticleSculptureRenderer {
     this.program = prog
     for (const name of [
       'aPos', 'aColor', 'aSize', 'aAlpha', 'aPhase', 'aMotion',
-      'uRes', 'uDpr', 'uTime', 'uCamRot', 'uLightBg',
+      'uRes', 'uDpr', 'uTime', 'uCamRot', 'uLightBg', 'uPortraitFrame',
+      'uIsPaper', 'uMenuZoom', 'uReduced',
     ]) {
       this.locs[name] = name.startsWith('a')
         ? (this.gl.getAttribLocation(prog, name) as unknown as WebGLUniformLocation)
@@ -592,6 +676,7 @@ export class ParticleSculptureRenderer {
     }
     if (rev === this.buildRevision) {
       this.uploadMotionBuffer()
+      this.dirtyFrames = 140
     }
   }
 
@@ -630,6 +715,9 @@ export class ParticleSculptureRenderer {
         z = -0.16 + pt.luma * 0.16 + (Math.random() - 0.5) * 0.02
       }
 
+      const isWake = pt.region === 2 && (Math.abs(pt.x - 0.24) > 0.11 || pt.tier === 0) && (k % 15 === 0)
+      const motionKind = isWake ? 3 : pt.region
+
       if (dark) {
         // Additive luminous Night Sea: crisp white gull + glowing cyan-emerald mesh waves + golden pearls!
         const isPearl = pt.region === 0 && pt.luma > 0.50
@@ -645,7 +733,7 @@ export class ParticleSculptureRenderer {
         const alpha = (isPearl ? 0.96
           : isGull ? (pt.tier === 0 ? 0.82 : 0.44 + pt.luma * 0.34)
           : (pt.tier === 0 ? 0.68 : (pt.tier === 1 ? 0.34 + pt.luma * 0.28 : 0.16 + pt.luma * 0.18))) * (0.25 + 0.75 * edgeFade)
-        this.setParticle(i, x, y, z, r, g, b, sz, alpha, 0, pt.region)
+        this.setParticle(i, x, y, z, r, g, b, sz, alpha, 0, motionKind)
       } else {
         // Day Mode: Deepened mineral-pigment sea-glass & graphite-slate gull shading on warm ivory mist!
         // Amplify color departure from pale sky [0.931, 0.957, 0.965] so discrete dots stay richly legible!
@@ -672,7 +760,7 @@ export class ParticleSculptureRenderer {
         const alpha = (isGull
           ? (pt.tier === 0 ? 0.96 : 0.84)
           : (pt.tier === 0 ? 0.92 : (pt.tier === 1 ? 0.76 : 0.56))) * (0.18 + 0.82 * edgeFade)
-        this.setParticle(i, x, y, z, r, g, b, sz, alpha, 0, pt.region)
+        this.setParticle(i, x, y, z, r, g, b, sz, alpha, 0, motionKind)
       }
     }
 
@@ -1028,6 +1116,7 @@ export class ParticleSculptureRenderer {
     smoothX: number,
     smoothY: number,
     reducedMotion: boolean,
+    menuFocus: 'none' | 'default' | 'atlas' | 'search' = 'none',
   ) {
     const gl = this.gl
     if (!this.program) return
@@ -1049,86 +1138,116 @@ export class ParticleSculptureRenderer {
     }
     gl.clear(gl.COLOR_BUFFER_BIT)
 
-    const orbitScale = this.activePreset === 'paper-mist-sculpture' ? 0.24 : 0.40
-    const targetYaw = reducedMotion ? 0 : (smoothX - 0.5) * orbitScale
-    const targetPitch = reducedMotion ? 0 : (smoothY - 0.5) * (orbitScale * 0.52)
-    this.camYaw += (targetYaw - this.camYaw) * Math.min(1, dt * 5.0)
-    this.camPitch += (targetPitch - this.camPitch) * Math.min(1, dt * 5.0)
+    const isPaper = this.activePreset === 'paper-mist-sculpture'
+    const orbitScale = isPaper ? 0.24 : 0.40
+    const swayYaw = (!reducedMotion && isPaper) ? Math.sin(time * 0.34) * 0.012 : 0
+    const swayPitch = (!reducedMotion && isPaper) ? Math.cos(time * 0.27) * 0.009 : 0
+    const focusPitch = menuFocus === 'atlas' ? 0.045 : (menuFocus === 'search' ? -0.015 : 0)
+    const targetYaw = (reducedMotion ? 0 : (smoothX - 0.5) * orbitScale) + swayYaw
+    const targetPitch = (reducedMotion ? 0 : (smoothY - 0.5) * (orbitScale * 0.52)) + swayPitch + focusPitch
+    this.camYaw += (targetYaw - this.camYaw) * Math.min(1, dt * 4.2)
+    this.camPitch += (targetPitch - this.camPitch) * Math.min(1, dt * 4.2)
+
+    const targetMenuZoom = reducedMotion ? 1.0
+      : menuFocus === 'atlas' ? 0.91
+      : menuFocus === 'search' ? 1.05
+      : menuFocus === 'default' ? 0.97
+      : 1.0
+    this.menuZoom += (targetMenuZoom - this.menuZoom) * Math.min(1, dt * 3.8)
 
     const aspect = width / Math.max(height, 1)
     const ptrX = (smoothX - 0.5) * 2.0 * aspect
     const ptrY = (0.5 - smoothY) * 2.0
-    const ptrMove = Math.hypot(ptrX - this.lastPtrX, ptrY - this.lastPtrY)
+    const rawVx = ptrX - this.lastPtrX
+    const rawVy = ptrY - this.lastPtrY
+    const ptrMove = Math.hypot(rawVx, rawVy)
     this.lastPtrX = ptrX
     this.lastPtrY = ptrY
-    this.ptrActivity = Math.min(1.0, Math.max(this.ptrActivity * Math.pow(0.88, dt * 60), Math.min(1.0, ptrMove * 28.0)))
+    // Fast rise, slow calm decay ("快起慢收") for directional sea-breeze flow
+    const windEase = Math.min(1, dt * 10.0)
+    this.breezeVx += (rawVx * 4.8 - this.breezeVx) * windEase
+    this.breezeVy += (rawVy * 4.8 - this.breezeVy) * windEase
+    this.breezeVx *= Math.pow(0.92, dt * 60)
+    this.breezeVy *= Math.pow(0.92, dt * 60)
+    this.ptrActivity = Math.min(1.0, Math.max(this.ptrActivity * Math.pow(0.90, dt * 60), Math.min(1.0, ptrMove * 26.0)))
 
     // Snappy damped spring so 42,000 particles lock into crisp detail within ~1.4 seconds
     const spring = reducedMotion ? 1.0 : Math.min(0.65, dt * 7.8)
     const colorEase = Math.min(1, dt * 6.5)
     const damp = Math.pow(0.76, dt * 60)
-    const activeWind = this.ptrActivity > 0.03
+    const activeWind = this.ptrActivity > 0.025
     const activePulse = this.pulsePower > 0.01
+    if (activeWind || activePulse) {
+      this.dirtyFrames = Math.max(this.dirtyFrames, 75)
+    }
 
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const o = i * 3
-      let tx = this.target[o]
-      let ty = this.target[o + 1]
-      const tz = this.target[o + 2]
+    const needsCpuUpdate = !this.buffersUploaded || this.dirtyFrames > 0
+    if (needsCpuUpdate) {
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const o = i * 3
+        const tx = this.target[o]
+        const ty = this.target[o + 1]
+        const tz = this.target[o + 2]
 
-      if (!reducedMotion && this.role[i] === 1) {
-        const ph = this.phase[i]
-        tx += Math.sin(time * 0.45 + ph) * 0.14
-        ty += ((time * 0.08 + ph) % 2.2) - 1.1
-        if (ty > 1.05) ty -= 2.1
-      }
+        if (reducedMotion) {
+          this.pos[o] = tx
+          this.pos[o + 1] = ty
+          this.pos[o + 2] = tz
+        } else {
+          this.vel[o] += (tx - this.pos[o]) * spring * 0.84
+          this.vel[o + 1] += (ty - this.pos[o + 1]) * spring * 0.84
+          this.vel[o + 2] += (tz - this.pos[o + 2]) * spring * 0.84
 
-      if (reducedMotion) {
-        this.pos[o] = tx
-        this.pos[o + 1] = ty
-        this.pos[o + 2] = tz
-      } else {
-        this.vel[o] += (tx - this.pos[o]) * spring * 0.84
-        this.vel[o + 1] += (ty - this.pos[o + 1]) * spring * 0.84
-        this.vel[o + 2] += (tz - this.pos[o + 2]) * spring * 0.84
-
-        if (activeWind) {
-          const dx = this.pos[o] - ptrX
-          const dy = this.pos[o + 1] - ptrY
-          const d2 = dx * dx + dy * dy
-          if (d2 < 0.115 && d2 > 0.0001) {
-            const d = Math.sqrt(d2)
-            const f = (1 - d / 0.34) * 0.030 * this.ptrActivity
-            this.vel[o] += (dx / d) * f - (dy / d) * f * 0.45
-            this.vel[o + 1] += (dy / d) * f + (dx / d) * f * 0.45
-            this.vel[o + 2] += f * 0.75
+          if (activeWind) {
+            const dx = this.pos[o] - ptrX
+            const dy = this.pos[o + 1] - ptrY
+            const d2 = dx * dx + dy * dy
+            const radius2 = isPaper ? 0.16 : 0.115
+            if (d2 < radius2 && d2 > 0.0001) {
+              const d = Math.sqrt(d2)
+              const radius = isPaper ? 0.40 : 0.34
+              const falloff = (1 - d / radius)
+              if (isPaper) {
+                // Soft directional sea-breeze along pointer velocity + delicate curl eddy
+                const breeze = falloff * falloff * 0.036
+                this.vel[o] += this.breezeVx * breeze + (-dy / d) * falloff * 0.009 * this.ptrActivity
+                this.vel[o + 1] += this.breezeVy * breeze + (dx / d) * falloff * 0.009 * this.ptrActivity + falloff * 0.004 * this.ptrActivity
+                this.vel[o + 2] += falloff * 0.016 * this.ptrActivity
+              } else {
+                const f = falloff * 0.030 * this.ptrActivity
+                this.vel[o] += (dx / d) * f - (dy / d) * f * 0.45
+                this.vel[o + 1] += (dy / d) * f + (dx / d) * f * 0.45
+                this.vel[o + 2] += f * 0.75
+              }
+            }
           }
+
+          if (activePulse) {
+            const pdx = this.pos[o] - this.pulseX
+            const pdy = this.pos[o + 1] - this.pulseY
+            const pd = Math.sqrt(pdx * pdx + pdy * pdy) + 0.001
+            const ring = Math.exp(-Math.pow((pd - (1.0 - this.pulsePower) * 1.9) * 6.0, 2))
+            const push = ring * this.pulsePower * 0.072
+            this.vel[o] += (pdx / pd) * push
+            this.vel[o + 1] += (pdy / pd) * push
+            this.vel[o + 2] += push * 0.9
+          }
+
+          this.vel[o] *= damp
+          this.vel[o + 1] *= damp
+          this.vel[o + 2] *= damp
+          this.pos[o] += this.vel[o]
+          this.pos[o + 1] += this.vel[o + 1]
+          this.pos[o + 2] += this.vel[o + 2]
         }
 
-        if (activePulse) {
-          const pdx = this.pos[o] - this.pulseX
-          const pdy = this.pos[o + 1] - this.pulseY
-          const pd = Math.sqrt(pdx * pdx + pdy * pdy) + 0.001
-          const ring = Math.exp(-Math.pow((pd - (1.0 - this.pulsePower) * 1.9) * 6.0, 2))
-          const push = ring * this.pulsePower * 0.072
-          this.vel[o] += (pdx / pd) * push
-          this.vel[o + 1] += (pdy / pd) * push
-          this.vel[o + 2] += push * 0.9
-        }
-
-        this.vel[o] *= damp
-        this.vel[o + 1] *= damp
-        this.vel[o + 2] *= damp
-        this.pos[o] += this.vel[o]
-        this.pos[o + 1] += this.vel[o + 1]
-        this.pos[o + 2] += this.vel[o + 2]
+        this.colCur[o] += (this.colTgt[o] - this.colCur[o]) * colorEase
+        this.colCur[o + 1] += (this.colTgt[o + 1] - this.colCur[o + 1]) * colorEase
+        this.colCur[o + 2] += (this.colTgt[o + 2] - this.colCur[o + 2]) * colorEase
+        this.sizeCur[i] += (this.sizeTgt[i] - this.sizeCur[i]) * colorEase
+        this.alphaCur[i] += (this.alphaTgt[i] - this.alphaCur[i]) * colorEase
       }
-
-      this.colCur[o] += (this.colTgt[o] - this.colCur[o]) * colorEase
-      this.colCur[o + 1] += (this.colTgt[o + 1] - this.colCur[o + 1]) * colorEase
-      this.colCur[o + 2] += (this.colTgt[o + 2] - this.colCur[o + 2]) * colorEase
-      this.sizeCur[i] += (this.sizeTgt[i] - this.sizeCur[i]) * colorEase
-      this.alphaCur[i] += (this.alphaTgt[i] - this.alphaCur[i]) * colorEase
+      if (this.dirtyFrames > 0) this.dirtyFrames--
     }
     this.pulsePower = Math.max(0, this.pulsePower - dt * 1.25)
 
@@ -1142,27 +1261,28 @@ export class ParticleSculptureRenderer {
 
     const aPos = this.locs.aPos as unknown as number
     gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf)
-    gl.bufferData(gl.ARRAY_BUFFER, this.pos, gl.DYNAMIC_DRAW)
+    if (needsCpuUpdate) gl.bufferData(gl.ARRAY_BUFFER, this.pos, gl.DYNAMIC_DRAW)
     gl.enableVertexAttribArray(aPos)
     gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0)
 
     const aCol = this.locs.aColor as unknown as number
     gl.bindBuffer(gl.ARRAY_BUFFER, this.colBuf)
-    gl.bufferData(gl.ARRAY_BUFFER, this.colCur, gl.DYNAMIC_DRAW)
+    if (needsCpuUpdate) gl.bufferData(gl.ARRAY_BUFFER, this.colCur, gl.DYNAMIC_DRAW)
     gl.enableVertexAttribArray(aCol)
     gl.vertexAttribPointer(aCol, 3, gl.FLOAT, false, 0, 0)
 
     const aSize = this.locs.aSize as unknown as number
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sizeBuf)
-    gl.bufferData(gl.ARRAY_BUFFER, this.sizeCur, gl.DYNAMIC_DRAW)
+    if (needsCpuUpdate) gl.bufferData(gl.ARRAY_BUFFER, this.sizeCur, gl.DYNAMIC_DRAW)
     gl.enableVertexAttribArray(aSize)
     gl.vertexAttribPointer(aSize, 1, gl.FLOAT, false, 0, 0)
 
     const aAlpha = this.locs.aAlpha as unknown as number
     gl.bindBuffer(gl.ARRAY_BUFFER, this.alphaBuf)
-    gl.bufferData(gl.ARRAY_BUFFER, this.alphaCur, gl.DYNAMIC_DRAW)
+    if (needsCpuUpdate) gl.bufferData(gl.ARRAY_BUFFER, this.alphaCur, gl.DYNAMIC_DRAW)
     gl.enableVertexAttribArray(aAlpha)
     gl.vertexAttribPointer(aAlpha, 1, gl.FLOAT, false, 0, 0)
+    this.buffersUploaded = true
 
     const aPhase = this.locs.aPhase as unknown as number
     gl.bindBuffer(gl.ARRAY_BUFFER, this.phaseBuf)
@@ -1179,6 +1299,22 @@ export class ParticleSculptureRenderer {
     gl.uniform1f(this.locs.uTime, time)
     gl.uniform2f(this.locs.uCamRot, this.camYaw, this.camPitch)
     gl.uniform1f(this.locs.uLightBg, this.lightBg ? 1.0 : 0.0)
+
+    const portrait = 1.0 - smoothstep(0.62, 1.05, aspect)
+    const anchorX = this.activePreset === 'paper-mist-sculpture'
+      ? 0.72
+      : (this.activePreset === 'mh-sculpture' ? 0.35 : 0.36)
+    const liftY = this.activePreset === 'paper-mist-sculpture' ? 0.08 : 0.34
+    const targetZoom = Math.max(0.50, Math.min(1.0, aspect * 1.16))
+    gl.uniform3f(
+      this.locs.uPortraitFrame,
+      anchorX * portrait,
+      liftY * portrait,
+      1.0 + (targetZoom - 1.0) * portrait,
+    )
+    gl.uniform1f(this.locs.uIsPaper, isPaper ? 1.0 : 0.0)
+    gl.uniform1f(this.locs.uMenuZoom, this.menuZoom)
+    gl.uniform1f(this.locs.uReduced, reducedMotion ? 1.0 : 0.0)
 
     gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT)
     gl.disable(gl.BLEND)
