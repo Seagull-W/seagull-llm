@@ -7,7 +7,7 @@ import { newestFirst, sections, type ContentEntry } from '../content-catalog'
 import { useSearchShortcut } from '../composables/useSearchShortcut'
 import { useVisualStyle } from '../theme/visual-styles'
 import InterfaceIcon from './InterfaceIcon.vue'
-import KnowledgeGraphEmbedded from './KnowledgeGraphEmbedded.vue'
+import HomeStarAtlas from './HomeStarAtlas.vue'
 
 interface ResearchIssue {
   date: string
@@ -84,31 +84,26 @@ function goSection(id: string) {
 
 <template>
   <div class="home-dashboard" :data-index="style.iconSet">
-    <!-- 1. 知识星图：全站核心脉络一目了然 -->
-    <section id="home-atlas" class="home-stage home-atlas-section" aria-labelledby="home-atlas-title">
-      <header class="stage-head">
-        <div class="stage-title-group">
-          <h2 id="home-atlas-title">知识星图</h2>
-          <p>{{ pages.length }} 篇笔记、论文精读与专题脉络 · 悬停查看关联，点击节点直达</p>
-        </div>
+    <!-- 1. 知识星图：直接浮于背景图之上的星体脉络 -->
+    <section id="home-atlas" class="home-atlas-open" aria-labelledby="home-atlas-title">
+      <header class="atlas-open-head">
+        <h2 id="home-atlas-title">知识星图</h2>
         <div class="stage-actions">
-          <button type="button" class="stage-pill" aria-haspopup="dialog" @click="openSearch">
+          <button type="button" class="stage-pill is-glass" aria-haspopup="dialog" @click="openSearch">
             <InterfaceIcon name="search" /><span>搜索</span><kbd class="ui-keycap">{{ shortcutLabel }}</kbd>
           </button>
-          <a class="stage-pill" :href="withBase('/tags')">全部内容 <span aria-hidden="true">→</span></a>
-          <button type="button" class="stage-pill is-accent" aria-haspopup="dialog" @click="openGraph">
+          <a class="stage-pill is-glass" :href="withBase('/tags')">全部内容 <span aria-hidden="true">→</span></a>
+          <button type="button" class="stage-pill is-glass is-accent" aria-haspopup="dialog" @click="openGraph">
             <InterfaceIcon name="graph" /><span>全屏星图</span><span aria-hidden="true">↗</span>
           </button>
         </div>
       </header>
 
-      <div class="atlas-frame">
-        <ClientOnly>
-          <KnowledgeGraphEmbedded :pages="pages" show-fullscreen-button @expand="openGraph" @tag="goTag" @section="goSection" />
-        </ClientOnly>
-      </div>
+      <ClientOnly>
+        <HomeStarAtlas :pages="pages" @expand="openGraph" @tag="goTag" @section="goSection" />
+      </ClientOnly>
 
-      <nav v-if="studyColumns.length" class="column-strip" aria-label="学习笔记栏目直达">
+      <nav v-if="studyColumns.length" class="column-strip is-floating" aria-label="学习笔记栏目直达">
         <span class="strip-label">学习笔记</span>
         <a v-for="col in studyColumns" :key="col.id" class="column-chip" :href="withBase('/' + col.id + '/')">
           <span>{{ col.title }}</span>
@@ -304,31 +299,72 @@ function goSection(id: string) {
 }
 .stage-more:hover { text-decoration: underline; text-underline-offset: .2em; }
 
-/* 1. Embedded Atlas frame */
-.atlas-frame {
-  min-height: 410px;
+/* 1. Frameless open Star Atlas floating directly over backdrop */
+.home-atlas-open {
+  position: relative;
+  padding: 4px 0 8px;
 }
-.atlas-frame :deep(.knowledge-graph) {
-  margin-block: 0;
-  border-radius: 10px;
+.atlas-open-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 4px;
 }
-.atlas-frame :deep(.graph-canvas) {
-  height: clamp(320px, 44vh, 430px);
+.atlas-open-head h2 {
+  font-size: clamp(19px, 1.9vw, 23px);
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--vp-c-text-1);
+  text-shadow: 0 1px 12px color-mix(in srgb, var(--vp-c-bg) 88%, transparent);
 }
+.home-dashboard[data-index='paper'] .atlas-open-head h2,
+.home-dashboard[data-index='cinema'] .atlas-open-head h2 {
+  font-family: 'Seagull Academic Serif', 'Noto Serif SC', SimSun, serif;
+}
+.home-dashboard[data-index='pixel'] .atlas-open-head h2 {
+  font-family: var(--mh-serif);
+  color: #f4ead6;
+  text-shadow: 0 2px 14px rgba(10, 8, 10, 0.88);
+}
+.home-dashboard[data-index='grace'] .atlas-open-head h2 {
+  font-family: var(--grace-serif);
+  letter-spacing: .04em;
+  color: #f4ebd6;
+  text-shadow: 0 2px 14px rgba(10, 10, 12, 0.88);
+}
+.home-dashboard[data-index='grace'] .strip-label,
+.home-dashboard[data-index='pixel'] .strip-label {
+  color: rgba(244, 236, 218, 0.90);
+  text-shadow: 0 1px 10px rgba(8, 8, 10, 0.90);
+}
+
+.stage-pill.is-glass {
+  background: color-mix(in srgb, var(--vp-c-bg) 62%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.stage-pill.is-glass.is-accent {
+  background: color-mix(in srgb, var(--vp-c-brand-1) 16%, color-mix(in srgb, var(--vp-c-bg) 64%, transparent));
+}
+
 .column-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid color-mix(in srgb, var(--vp-c-divider) 65%, transparent);
+  margin-top: 12px;
+}
+.column-strip.is-floating {
+  padding-top: 4px;
 }
 .strip-label {
   font-size: 12px;
-  color: var(--vp-c-text-3);
+  color: var(--vp-c-text-2);
   margin-inline-end: 4px;
   white-space: nowrap;
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--vp-c-bg) 88%, transparent);
 }
 .column-chip {
   display: inline-flex;
@@ -336,9 +372,11 @@ function goSection(id: string) {
   gap: 5px;
   padding: 4px 11px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 78%, transparent);
-  background: color-mix(in srgb, var(--vp-c-bg) 65%, transparent);
-  color: var(--vp-c-text-2);
+  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 72%, transparent);
+  background: color-mix(in srgb, var(--vp-c-bg) 64%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--vp-c-text-1);
   font-size: 12.5px;
   transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
