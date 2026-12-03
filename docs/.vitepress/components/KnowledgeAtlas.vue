@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .knowledge-atlas { --atlas-ink: #d9e4e6; --atlas-muted: #a6b9bf; --atlas-panel: rgb(9 17 24 / .78); --atlas-glint: #b5d4ce; position: relative; isolation: isolate; width: 100%; height: 100%; overflow: hidden; background: #050a10; color: var(--atlas-ink); font-family: var(--vp-font-family-base); }
-.knowledge-atlas[data-style='pixel-voyage'] { --atlas-glint: #bdcedf; --atlas-panel: rgb(10 15 25 / .8); }
+.knowledge-atlas[data-style='pixel-voyage'] { --atlas-glint: #efb074; --atlas-panel: rgb(22 17 20 / .84); }
 .knowledge-atlas[data-style='along-the-way'] { --atlas-glint: #d7c6ae; --atlas-panel: rgb(19 19 17 / .8); }
 .knowledge-atlas[data-style='grace-archive'] { --atlas-glint: #d5c8a5; --atlas-panel: rgb(18 18 17 / .8); }
 .knowledge-atlas.theme-surface { --atlas-ink: var(--vp-c-text-1); --atlas-muted: var(--vp-c-text-2); --atlas-glint: var(--vp-c-brand-1); --atlas-panel: color-mix(in srgb, var(--vp-c-bg) 88%, transparent); background: var(--vp-c-bg); }

@@ -1,0 +1,122 @@
+/* Monster Hunter inner-world backdrop: full-bleed 2K hunting vista behind reading parchment/obsidian. */
+.Layout.Layout[data-visual-style='pixel-voyage'] {
+  isolation: isolate;
+  background: transparent;
+}
+.mh-world {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #171418;
+}
+.mh-world img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: 56% 36%;
+  transition: filter 360ms ease;
+}
+.mh-world::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 13, 18, 0.56), rgba(16, 14, 20, 0.22) 22%, rgba(16, 14, 20, 0.16) 72%, rgba(14, 11, 16, 0.52));
+}
+.dark .mh-world::after {
+  background: linear-gradient(180deg, rgba(14, 10, 12, 0.48), rgba(14, 10, 12, 0.18) 26%, rgba(14, 10, 12, 0.16) 74%, rgba(12, 9, 11, 0.56));
+}
+
+/* Forged obsidian navbar + dialogs stay dark & cohesive over the hunting vista from Frame 0 (pre-hydration too). */
+html[data-visual-style='pixel-voyage'] :is(.VPNavBar, .VPNavScreen, .VPMenu, .search-dialog, .reader-drawer, .style-book),
+.Layout[data-visual-style='pixel-voyage'] :is(.VPNavBar, .VPNavScreen, .VPMenu, .search-dialog, .reader-drawer, .style-book) {
+  --vp-c-bg: var(--mh-panel);
+  --vp-c-bg-alt: var(--mh-deep);
+  --vp-c-bg-soft: #2e252a;
+  --vp-c-text-1: var(--mh-panel-ink);
+  --vp-c-text-2: var(--mh-panel-muted);
+  --vp-c-text-3: #aba099;
+  --vp-c-brand-1: var(--mh-panel-gold);
+  --vp-c-brand-2: #ffca99;
+  --vp-c-divider: var(--mh-panel-line);
+  --ui-surface-glass: rgba(24, 19, 22, 0.98);
+  --ui-control-bg: rgba(242, 234, 224, 0.08);
+  --ui-control-hover: rgba(239, 176, 116, 0.16);
+  --ui-control-active: rgba(239, 176, 116, 0.24);
+  --ui-edge: rgba(224, 158, 104, 0.30);
+  --ui-sheen: inset 0 1px 0 rgba(255, 226, 188, 0.12);
+  color: var(--vp-c-text-1);
+}
+html[data-visual-style='pixel-voyage'] .VPNavBar,
+.Layout[data-visual-style='pixel-voyage'] .VPNavBar {
+  --vp-nav-bg-color: var(--mh-deep);
+  background: linear-gradient(180deg, rgba(24, 19, 22, 0.90), rgba(24, 19, 22, 0.78));
+  border-bottom: 1px solid rgba(224, 158, 104, 0.26);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+html[data-visual-style='pixel-voyage'] .VPNavBar:not(.has-sidebar):not(.home.top),
+.Layout[data-visual-style='pixel-voyage'] .VPNavBar:not(.has-sidebar):not(.home.top),
+.Layout.academic-reading[data-visual-style='pixel-voyage'] .VPNav .VPNavBar:not(.top) {
+  background: rgba(24, 19, 22, 0.94);
+}
+html[data-visual-style='pixel-voyage'] .VPNavBar .content-body,
+.Layout[data-visual-style='pixel-voyage'] .VPNavBar .content-body {
+  --vp-nav-bg-color: transparent;
+  background: transparent;
+}
+html[data-visual-style='pixel-voyage'] :is(.VPNavBarMenuLink, .VPNavBarMenuGroup .button, .style-trigger-label),
+.Layout[data-visual-style='pixel-voyage'] :is(.VPNavBarMenuLink, .VPNavBarMenuGroup .button, .style-trigger-label) {
+  font-family: var(--mh-serif);
+  letter-spacing: 0.04em;
+}
+.Layout[data-visual-style='pixel-voyage'] :is(.VPMenu, .search-dialog, .reader-drawer, .style-book) {
+  background: var(--mh-panel);
+  border-color: var(--mh-panel-line);
+  box-shadow: inset 0 1px 0 rgba(235, 178, 120, 0.16), 0 14px 40px rgba(8, 6, 8, 0.52);
+}
+
+/* Reading parchment/obsidian sheet floating cleanly over the full-bleed backdrop */
+.Layout[data-visual-style='pixel-voyage'] .VPDoc .content-container {
+  background: var(--mh-reading-surface);
+  padding: clamp(18px, 2.6vw, 40px);
+  border-radius: 3px;
+  box-shadow: 0 18px 48px rgba(10, 8, 12, 0.24);
+}
+.Layout[data-visual-style='pixel-voyage'] .VPDoc .reader-toc,
+.Layout[data-visual-style='pixel-voyage'] .VPDoc .reader-tools {
+  background: var(--mh-reading-edge);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.Layout[data-visual-style='pixel-voyage'] .reader-navigation:not(.toc-collapsed) > .reader-toc {
+  padding: 6px 10px 10px;
+}
+.Layout[data-visual-style='pixel-voyage'] .VPFooter {
+  color: var(--mh-panel-muted);
+  background: rgba(22, 18, 21, 0.88);
+  border-top: 1px solid rgba(224, 158, 104, 0.28);
+  box-shadow: none;
+}
+.Layout[data-visual-style='pixel-voyage'] .NotFound {
+  background: var(--mh-reading-surface);
+}
+@media screen and (min-width: 768px) {
+  .Layout.academic-reading[data-visual-style='pixel-voyage'] .VPDoc .content-container {
+    padding-inline: clamp(32px, 4vw, 56px);
+  }
+}
+@media screen and (max-width: 767px) {
+  .Layout.academic-reading[data-visual-style='pixel-voyage'] .VPDoc .content-container {
+    margin-inline: -12px;
+    padding: 16px 12px;
+    border-radius: 0;
+  }
+}
+@media (max-width: 639px) {
+  .mh-world img { object-position: 54% 38%; }
+  .Layout[data-visual-style='pixel-voyage'] .VPDoc .content-container { padding: 14px 12px; }
+}

@@ -6,7 +6,7 @@
     animation: seagull-arrive-paper 550ms cubic-bezier(.17,.65,.21,1);
   }
   [data-route-arrival='pixel-voyage'] {
-    animation: seagull-arrive-pixel 400ms steps(1,end);
+    animation: seagull-arrive-pixel 460ms cubic-bezier(.16,1,.3,1);
   }
   [data-route-arrival='along-the-way'] {
     animation: seagull-arrive-film 580ms cubic-bezier(.18,.6,.29,1);
@@ -35,12 +35,8 @@
   to { transform: none; opacity: 1; }
 }
 @keyframes seagull-arrive-pixel {
-  0% { translate: -20px 6px; }
-  20% { translate: -12px 6px; }
-  40% { translate: -12px 2px; }
-  60% { translate: -4px 2px; }
-  80% { translate: -4px 0; }
-  100% { translate: 0 0; }
+  from { translate: -14px 6px; opacity: .82; }
+  to { translate: 0 0; opacity: 1; }
 }
 @keyframes seagull-arrive-film {
   from { translate: 0 13px; opacity: .78; }

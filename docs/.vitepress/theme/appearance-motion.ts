@@ -3,7 +3,7 @@ import { withBase } from 'vitepress'
 import { closingImageFor, heroImageFor, heroMediaFor, heroMobileMedia, resolveVisualStyle, type VisualStyle } from './visual-styles'
 import { showPageArrival } from './page-arrival'
 
-const homePicture = '.grace-world img, .pixel-mountain-world img, .VPHome :is(.hero-art, .film-frame picture) img'
+const homePicture = '.grace-world img, .mh-world img, .paper-world img, .VPHome :is(.hero-art, .film-frame picture) img'
 const warmed = new Map<string, HTMLImageElement>()
 let hoverTimer: number | undefined
 
@@ -32,7 +32,7 @@ export function warmAppearancePicture(style: VisualStyle, dark: boolean, priorit
   const hero = inView<HTMLImageElement>(homePicture)
   const footer = !hero && inView('.home-colophon')
   if (!hero && !footer) return
-  if (hero?.closest('.grace-world') && !document.querySelector('.VPHome') && style.iconSet !== 'grace') return
+  if (hero?.closest('.grace-world, .mh-world, .paper-world') && !document.querySelector('.VPHome') && style.iconSet === 'cinema') return
   const mobile = matchMedia(hero ? heroMediaFor(style) : heroMobileMedia).matches
   const path = hero ? heroImageFor(style, dark, mobile) : closingImageFor(style, dark, mobile)
   const url = new URL(withBase(path), document.baseURI).href

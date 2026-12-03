@@ -4,7 +4,9 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import type { Plugin } from 'vite'
 import { graceCharacters, graceReadingPortraits, portraitPath } from './components/grace-characters.ts'
+import { monsterReadingPortraits } from './components/monster-characters.ts'
 import { huntSheetPath, sheets } from './components/pixel-hunt/choreography.ts'
+import { immersiveSceneImages } from './theme/immersive-home.ts'
 import { styleImageGroups, visualStyles } from './theme/visual-styles.ts'
 
 function registeredImages() {
@@ -14,8 +16,10 @@ function registeredImages() {
       for (const path of Object.values(group)) if (path) paths.add(path)
     }
   }
+  for (const path of immersiveSceneImages()) paths.add(path)
   for (const character of graceCharacters) paths.add(portraitPath(character))
   for (const path of Object.values(graceReadingPortraits).flat()) paths.add(path)
+  for (const path of Object.values(monsterReadingPortraits).flat()) paths.add(path)
   for (const sheet of Object.values(sheets)) paths.add(huntSheetPath(sheet))
   return paths
 }

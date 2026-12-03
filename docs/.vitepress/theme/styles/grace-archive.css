@@ -1,5 +1,5 @@
 /* The saved palette is restored before Vue swaps the default theme's artwork. */
-html[data-visual-style='grace-archive'] .Layout:not([data-visual-style='grace-archive']) :is(.hero-art,.section-illustration,.home-closing-art,.section-icon,.section-artwork,.visual-logo) {
+html[data-visual-style='grace-archive'] .Layout:not([data-visual-style='grace-archive']) :is(.hero-art,.section-illustration,.home-closing-art,.section-icon,.section-artwork,.visual-logo,.miniature-front img) {
   visibility: hidden;
 }
 
@@ -74,13 +74,15 @@ html.dark[data-visual-style='grace-archive'],
   --grace-reading-edge: var(--grace-reading-surface);
 }
 
-/* Foreground palettes for text over the landscape. */
-.Layout[data-visual-style='grace-archive'] :is(.VPHome, .video-gallery .gallery-header, .home-colophon .closing-line) {
+/* Foreground palettes for text placed directly over the landscape. */
+.Layout[data-visual-style='grace-archive'] :is(.grace-hero, .video-gallery .gallery-header, .home-colophon .closing-line) {
   --vp-c-text-1: #fff7df;
   --vp-c-text-2: #e9e1c9;
   --vp-c-brand-1: #f0d79d;
 }
 .Layout[data-visual-style='grace-archive'] .VPHome { --vp-c-divider: #d9cba96b; }
+.Layout[data-visual-style='grace-archive'] .home-dashboard { --vp-c-divider: #c4bdab; }
+.dark .Layout[data-visual-style='grace-archive'] .home-dashboard { --vp-c-divider: #4e4b3e; }
 .Layout[data-visual-style='grace-archive'] .video-card {
   --vp-c-text-1: #f4efda;
   --vp-c-text-2: #d0cbb9;
@@ -92,11 +94,15 @@ html.dark[data-visual-style='grace-archive'],
 }
 
 /* These surfaces use the inventory's dark ground even when the reading page is light. */
-.Layout[data-visual-style='grace-archive'] :is(.VPNavBar, .home-atlas-bar, .search-dialog) {
-  --ui-edge: var(--grace-panel-line); --ui-control-bg: var(--grace-panel);
-  --ui-control-hover: #414135; --ui-control-active: #4c4836;
+html[data-visual-style='grace-archive'] :is(.VPNavBar, .home-atlas-bar, .search-dialog, .VPMenu, .reader-drawer, .style-book),
+.Layout[data-visual-style='grace-archive'] :is(.VPNavBar, .home-atlas-bar, .search-dialog, .VPMenu, .reader-drawer, .style-book) {
+  --ui-surface-glass: rgba(34, 36, 31, 0.98);
+  --ui-edge: var(--grace-panel-line); --ui-control-bg: rgba(238, 232, 215, 0.08);
+  --ui-control-hover: rgba(224, 202, 142, 0.16); --ui-control-active: rgba(224, 202, 142, 0.24);
+  --ui-sheen: inset 0 1px 0 rgba(238, 220, 168, 0.12);
   --ui-shadow: inset 0 1px 0 #dbca973b, 0 12px 36px #14140e4d;
 }
+html[data-visual-style='grace-archive'] :is(.VPNavBar, .VPNavScreen, .VPMenu, .search-dialog, .reader-drawer, .style-book),
 .Layout[data-visual-style='grace-archive'] :is(.VPNavBar, .VPNavScreen, .VPMenu, .search-dialog, .reader-drawer, .style-book, .home-sections, .reading-recommendations) {
   --vp-c-bg: var(--grace-panel);
   --vp-c-bg-alt: var(--grace-deep);
@@ -111,16 +117,19 @@ html.dark[data-visual-style='grace-archive'],
   color: var(--vp-c-text-1);
 }
 
+html[data-visual-style='grace-archive'] .VPNavBar,
 .Layout[data-visual-style='grace-archive'] .VPNavBar {
   --vp-nav-bg-color: var(--grace-deep);
   background: var(--grace-patina), var(--grace-sheen), var(--grace-deep);
   border-bottom: 1px solid var(--grace-panel-line);
   box-shadow: inset 0 -2px 0 #181913;
 }
+html[data-visual-style='grace-archive'] .VPNavBar .content-body,
 .Layout[data-visual-style='grace-archive'] .VPNavBar .content-body {
   --vp-nav-bg-color: transparent;
   background: transparent;
 }
+html[data-visual-style='grace-archive'] :is(.VPNavBarMenuLink, .VPNavBarMenuGroup .button, .style-trigger-label),
 .Layout[data-visual-style='grace-archive'] :is(.VPNavBarMenuLink, .VPNavBarMenuGroup .button, .style-trigger-label) {
   font-family: var(--grace-serif);
   letter-spacing: .045em;

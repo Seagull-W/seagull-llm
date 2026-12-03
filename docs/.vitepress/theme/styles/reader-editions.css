@@ -18,9 +18,14 @@
     border-radius: 2px;
     background: var(--vp-c-brand-1);
   }
+  .academic-reading[data-visual-style='pixel-voyage'] .vp-doc h2[id] {
+    font-family: var(--mh-serif);
+    color: var(--vp-c-brand-1);
+  }
   .academic-reading[data-visual-style='pixel-voyage'] .vp-doc h2[id]::after {
     width: 6px;
     height: 6px;
+    transform: translateY(-50%) rotate(45deg);
     background: var(--pixel-signal);
   }
   /* The permalink uses the same gutter when the reader points to a heading or tabs to it. */

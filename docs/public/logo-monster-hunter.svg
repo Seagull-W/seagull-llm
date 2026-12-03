@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="mhBlade" x1="12" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8c4228"/>
+      <stop offset=".38" stop-color="#d89258"/>
+      <stop offset=".75" stop-color="#f7dfb2"/>
+      <stop offset="1" stop-color="#c97d42"/>
+    </linearGradient>
+    <linearGradient id="mhCrest" x1="10" y1="12" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e8c382"/>
+      <stop offset=".55" stop-color="#b97744"/>
+      <stop offset="1" stop-color="#7c3822"/>
+    </linearGradient>
+  </defs>
+  <!-- Forged Wyvern Wing & Diamond Hunter Crest -->
+  <path d="M32 6 54 22 47 52 32 58 17 52 10 22 32 6Z" stroke="url(#mhCrest)" stroke-width="2.2" fill="#1e1718" fill-opacity=".45"/>
+  <path d="M16 25c6-4 11-5 16-3-5 2-9 5-12 10-2-2-3-4-4-7Zm32 0c-6-4-11-5-16-3 5 2 9 5 12 10 2-2 3-4 4-7Z" fill="url(#mhCrest)" opacity=".88"/>
+  <!-- Sweeping Curved Long Sword Katana -->
+  <path d="M16 50c9-6 21-18 35-38-5 13-16 28-31 41l-4-3Z" fill="url(#mhBlade)"/>
+  <!-- Crimson Spirit-Gauge Tsuba & Slash Glint -->
+  <path d="M21 41 27 47l-2.2 2.2L18.8 43.2 21 41Z" fill="#d94f38"/>
+  <path d="M14 52l6-5 2.5 2.5-6.5 5-2-2.5Z" fill="#9a452d"/>
+  <path d="M32 14l2.4 4.2L32 22.4l-2.4-4.2L32 14Z" fill="#f5d49a"/>
+</svg>

@@ -76,7 +76,7 @@ html[data-appearance-motion='cinema']::view-transition-new(seagull-film-frame) {
     animation: seagull-paper-edge 540ms cubic-bezier(.37, .09, .22, 1) both;
   }
   html[data-appearance-motion='pixel']::view-transition-new(root) {
-    animation: seagull-pixel-edge 420ms steps(8, end) both;
+    animation: seagull-paper-edge 440ms cubic-bezier(.22, 1, .36, 1) both;
   }
   html[data-appearance-motion='cinema']::view-transition-new(seagull-film-frame) {
     animation: seagull-frame-dissolve 600ms ease-in-out both;

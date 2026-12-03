@@ -11,23 +11,29 @@ import ArticleContext from '../components/ArticleContext.vue'
 import RelatedReading from '../components/RelatedReading.vue'
 import ReadingMedia from '../components/ReadingMedia.vue'
 import GraceReadingPortrait from '../components/GraceReadingPortrait.vue'
+import MonsterReadingPortrait from '../components/MonsterReadingPortrait.vue'
 import PixelThemeFilter from '../components/PixelThemeFilter.vue'
 import ReaderIcon from '../components/ReaderIcon.vue'
 import { supportsHtmlNotebook, usesAcademicReading, usesPaperNotebook } from './reading-design'
 import { sectionFor } from '../content-catalog'
 import { createVisualStyleControls, gracePortraitMedia, heroImageFor, heroMobileMedia, visualStyles, visualStyleKey, visualStyleControlsKey } from './visual-styles'
+import { createHomeModeControls, homeModeControlsKey } from './immersive-home'
 import './styles/route-arrival.css'
 import { showPageArrival } from './page-arrival'
 const HtmlNotebook = defineAsyncComponent(() => import('../components/HtmlNotebook.vue'))
 const MathTexCopy = defineAsyncComponent(() => import('../components/MathTexCopy.vue'))
 const KnowledgeGraphModal = defineAsyncComponent(() => import('../components/KnowledgeGraphModal.vue'))
+const ImmersiveHomeStage = defineAsyncComponent(() => import('../components/ImmersiveHomeStage.vue'))
 const styleControls = createVisualStyleControls()
+const homeModeControls = createHomeModeControls()
 const visualStyle = computed(() => visualStyles[styleControls.selected.value])
 provide(visualStyleKey, visualStyle)
 provide(visualStyleControlsKey, styleControls)
+provide(homeModeControlsKey, homeModeControls)
 const { Layout } = DefaultTheme
 const { frontmatter, page, isDark } = useData()
-const pixelHome = computed(() => frontmatter.value.layout === 'home' && visualStyle.value.iconSet === 'pixel')
+const immersiveHome = computed(() => frontmatter.value.layout === 'home' && homeModeControls.mode.value === 'immersive')
+const pixelHome = computed(() => frontmatter.value.layout === 'home' && !immersiveHome.value && visualStyle.value.iconSet === 'pixel')
 let stopHomeOpening: (() => void) | undefined
 onMounted(() => {
   // A direct visit to the home page gives this tab one opening shot. Wait for
@@ -48,8 +54,14 @@ onMounted(() => {
     const stop = showPageArrival(styleControls.selected.value)
     if (stop) onCleanup(stop)
   }, { flush: 'post' })
+  watch(immersiveHome, active => {
+    document.documentElement.classList.toggle('immersive-home-lock', active)
+  }, { immediate: true })
 })
-onUnmounted(() => stopHomeOpening?.())
+onUnmounted(() => {
+  stopHomeOpening?.()
+  if (typeof document !== 'undefined') document.documentElement.classList.remove('immersive-home-lock')
+})
 const academicReading = computed(() => usesAcademicReading('/' + page.value.relativePath, frontmatter.value))
 const paperNotebook = computed(() => usesPaperNotebook('/' + page.value.relativePath, frontmatter.value))
 const paperAuthor=ref(false)
@@ -64,17 +76,24 @@ const sectionClass = computed(() => {
 })
 </script>
 <template>
-  <Layout :data-visual-style="visualStyle.id" :class="[sectionClass, { 'academic-reading': academicReading, 'pixel-mountain-home': pixelHome, 'paper-notebook-layout': paperNotebook, 'has-notebook-tools': paperNotebook && paperAuthor }]">
+  <Layout :data-visual-style="visualStyle.id" :class="[sectionClass, { 'academic-reading': academicReading, 'pixel-mountain-home': pixelHome, 'immersive-home-active': immersiveHome, 'paper-notebook-layout': paperNotebook, 'has-notebook-tools': paperNotebook && paperAuthor }]">
     <template #layout-top>
-      <picture v-if="pixelHome" class="pixel-mountain-world" aria-hidden="true">
+      <ClientOnly><ImmersiveHomeStage v-if="immersiveHome" /></ClientOnly>
+      <picture v-if="!immersiveHome && visualStyle.iconSet === 'pixel'" class="mh-world" aria-hidden="true">
         <source :media="heroMobileMedia" :srcset="withBase(heroImageFor(visualStyle, isDark, true))" />
         <img :src="withBase(heroImageFor(visualStyle, isDark, false))" alt="" fetchpriority="high" />
       </picture>
-      <picture v-else-if="visualStyle.iconSet === 'grace'" class="grace-world" aria-hidden="true">
+      <picture v-else-if="!immersiveHome && visualStyle.iconSet === 'grace'" class="grace-world" aria-hidden="true">
         <source :media="gracePortraitMedia" :srcset="withBase(heroImageFor(visualStyle, isDark, true))" />
         <img :src="withBase(heroImageFor(visualStyle, isDark, false))" alt="" fetchpriority="high" />
       </picture>
-      <GraceReadingPortrait v-if="visualStyle.iconSet === 'grace' && academicReading" :key="page.relativePath" />
+      <ClientOnly>
+        <picture v-if="!immersiveHome && frontmatter.layout !== 'home' && visualStyle.iconSet === 'paper'" class="paper-world" aria-hidden="true">
+          <img :src="withBase(heroImageFor(visualStyle, isDark, false))" alt="" decoding="async" fetchpriority="low" />
+        </picture>
+      </ClientOnly>
+      <GraceReadingPortrait v-if="visualStyle.iconSet === 'grace' && academicReading" :key="'grace:' + page.relativePath" />
+      <MonsterReadingPortrait v-if="visualStyle.iconSet === 'pixel' && academicReading" :key="'mh:' + page.relativePath" />
       <PixelThemeFilter /><ClientOnly><ReadingProgress v-if="academicReading" /></ClientOnly>
     </template>
     <template #nav-bar-content-before><SearchDialog /></template>

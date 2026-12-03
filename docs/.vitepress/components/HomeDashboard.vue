@@ -1,175 +1,581 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import { withBase } from 'vitepress'
+import { computed, ref } from 'vue'
+import { useRouter, withBase } from 'vitepress'
 import { data as pages } from '../data/tagged-pages.data'
-import { contextFor } from '../content-catalog'
-import CollectionIndex from './CollectionIndex.vue'
-import PaperDiscovery from './PaperDiscovery.vue'
-import HomeResearchJournal from './HomeResearchJournal.vue'
-import PixelCliffDiscovery from './PixelCliffDiscovery.vue'
-import InterfaceIcon from './InterfaceIcon.vue'
-import GraceHomeDiscovery from './GraceHomeDiscovery.vue'
+import researchCatalog from '../../research/catalog.json'
+import { newestFirst, sections, type ContentEntry } from '../content-catalog'
 import { useSearchShortcut } from '../composables/useSearchShortcut'
-import { hasHomeSearch, useVisualStyle } from '../theme/visual-styles'
-const shortcutLabel = useSearchShortcut()
-const active = ref('')
+import { useVisualStyle } from '../theme/visual-styles'
+import InterfaceIcon from './InterfaceIcon.vue'
+import KnowledgeGraphEmbedded from './KnowledgeGraphEmbedded.vue'
+
+interface ResearchIssue {
+  date: string
+  slug: string
+  title: string
+  description: string
+  route: string
+  source_urls?: string[]
+  featured?: boolean
+  children?: { text: string; link: string }[]
+}
+
+const router = useRouter()
 const style = useVisualStyle()
-const results = ref<HTMLElement>()
-const featured = shallowRef(pages.slice(0, 4))
-onMounted(() => {
-  const pool = [...pages]
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[pool[i], pool[j]] = [pool[j], pool[i]]
-  }
-  featured.value = pool.slice(0, 4)
+const shortcutLabel = useSearchShortcut()
+const paperTab = ref<'papers' | 'projects'>('papers')
+const showAllPapers = ref(false)
+
+const studyColumns = computed(() => {
+  const counts = new Map<string, number>()
+  for (const page of pages) counts.set(page.section, (counts.get(page.section) || 0) + 1)
+  return sections
+    .filter(s => !['papers', 'research', 'videos'].includes(s.id) && (counts.get(s.id) || 0) > 0)
+    .map(s => ({ ...s, count: counts.get(s.id) || 0 }))
 })
-const updates = computed(() => active.value ? pages.filter(p => active.value === 'notes' ? !['research','videos'].includes(p.section) : p.section === active.value).slice(0, 4) : featured.value)
-// Only an explicit filter change should animate, never the first set of recommendations.
-watch(active, () => {
-  const grid = results.value
-  if (!grid?.animate || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  grid.getAnimations().forEach(animation => animation.cancel())
-  if (style.value.iconSet === 'cinema') {
-    grid.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })
-  } else {
-    grid.animate([{ backgroundSize: '0 1px' }, { backgroundSize: '100px 1px', offset: .6 }, { backgroundSize: '0 1px' }], { duration: 320, easing: 'ease-out' })
-  }
-}, { flush: 'post' })
-function search(event: MouseEvent) {
+
+const allPaperEntries = computed(() =>
+  pages
+    .filter(p => p.section === 'papers')
+    .sort(newestFirst),
+)
+
+function isPrimaryPaper(page: ContentEntry): boolean {
+  const url = page.url
+  if (url.startsWith('/papers/projects/')) return false
+  if (url.startsWith('/papers/engineering/') || url.startsWith('/papers/evidence/')) return false
+  if (url.includes('/agentic-rl-survey/web/') && url !== '/papers/agentic-rl-survey/web/') return false
+  if (url === '/papers/deepseek-r1/web') return false
+  return true
+}
+
+function isPrimaryProject(page: ContentEntry): boolean {
+  const url = page.url
+  if (url === '/papers/post-training-guide') return true
+  if (url.startsWith('/papers/projects/') && url.endsWith('/')) return true
+  return false
+}
+
+const allCuratedPapers = computed(() => allPaperEntries.value.filter(isPrimaryPaper))
+const allCuratedProjects = computed(() => allPaperEntries.value.filter(isPrimaryProject))
+const activePaperPool = computed(() => paperTab.value === 'papers' ? allCuratedPapers.value : allCuratedProjects.value)
+const displayedPapers = computed(() => activePaperPool.value.slice(0, showAllPapers.value ? 8 : 4))
+const hasMorePapers = computed(() => activePaperPool.value.length > 4)
+
+const researchIssues = computed(() =>
+  ([...(researchCatalog as ResearchIssue[])]).sort((a, b) => b.date.localeCompare(a.date)),
+)
+const leadIssue = computed(() => researchIssues.value[0])
+const moreIssues = computed(() => researchIssues.value.slice(1, 5))
+
+function openSearch(event: MouseEvent) {
   window.dispatchEvent(new CustomEvent('seagull-search', { detail: event.currentTarget }))
 }
-function openGraph() { window.dispatchEvent(new Event('seagull-graph')) }
+function openGraph() {
+  window.dispatchEvent(new Event('seagull-graph'))
+}
+function goTag(tag: string) {
+  void router.go(withBase('/tags#' + encodeURIComponent(tag)))
+}
+function goSection(id: string) {
+  void router.go(withBase('/' + id + '/'))
+}
 </script>
+
 <template>
   <div class="home-dashboard" :data-index="style.iconSet">
-    <div v-if="hasHomeSearch(style)" class="home-discover">
-      <button type="button" class="home-search" aria-haspopup="dialog" aria-label="搜索笔记、论文和主题" @click="search">
-        <InterfaceIcon name="search" />
-        <span class="home-search-prompt">搜索笔记、论文、主题…</span><span class="home-search-short">搜索内容</span>
-        <kbd class="ui-keycap search-key">{{ shortcutLabel }}</kbd>
-      </button>
-      <button type="button" class="home-graph-trigger" aria-haspopup="dialog" aria-label="打开全屏知识星图" @click="openGraph"><InterfaceIcon name="graph" /><span>知识星图</span></button>
-      <a :href="withBase('/tags')">全部内容 <span aria-hidden="true">→</span></a>
-    </div>
-    <div v-else class="home-atlas-bar">
-      <button type="button" class="home-graph-trigger is-banner" aria-haspopup="dialog" @click="openGraph">
-        <InterfaceIcon name="graph" />
-        <span class="atlas-copy"><strong>全屏知识星图</strong><small>漫游 {{ pages.length }} 篇笔记、论文与主题星轨</small></span>
-        <span class="atlas-cta" aria-hidden="true">↗</span>
-      </button>
-    </div>
-    <template v-if="style.iconSet === 'paper' || style.iconSet === 'pixel'">
-      <PaperDiscovery v-if="style.iconSet === 'paper'" :pages="pages" />
-      <PixelCliffDiscovery v-else :pages="pages" />
-      <HomeResearchJournal :edition="style.iconSet" />
-    </template>
-    <GraceHomeDiscovery v-else-if="style.iconSet === 'grace'" :pages="pages" />
-    <template v-else>
-      <section class="home-sections" aria-labelledby="home-sections-title">
-        <header class="home-heading"><h2 id="home-sections-title">{{ style.collectionTitle }}</h2></header>
-        <CollectionIndex />
-      </section>
-      <section class="home-updates" aria-labelledby="home-updates-title">
-        <header class="home-heading"><h2 id="home-updates-title">{{ active ? '最近更新' : '内容推荐' }}</h2><a :href="withBase('/tags')">{{ active ? '全部更新 →' : '全部内容 →' }}</a></header>
-        <div class="update-filters" aria-label="内容类型"><button v-for="filter in [{id:'',title:'全部'},{id:'notes',title:'笔记与论文'},{id:'research',title:'调研'},{id:'videos',title:'视频'}]" :key="filter.id" :aria-pressed="active === filter.id" @click="active = filter.id">{{ filter.title }}</button></div>
-        <div ref="results" class="update-grid"><a v-for="(page,i) in updates" :key="page.url" :href="withBase(page.url)"><span class="update-no" aria-hidden="true">{{ String(i + 1).padStart(2,'0') }}</span><div class="update-meta"><span>{{ contextFor(page) }}</span><time v-if="page.section === 'research'" :datetime="page.updated">{{ page.updated }}</time></div><h3>{{ page.title }}</h3><p>{{ page.description }}</p></a></div>
-      </section>
-    </template>
+    <!-- 1. 知识星图：全站核心脉络一目了然 -->
+    <section id="home-atlas" class="home-stage home-atlas-section" aria-labelledby="home-atlas-title">
+      <header class="stage-head">
+        <div class="stage-title-group">
+          <h2 id="home-atlas-title">知识星图</h2>
+          <p>{{ pages.length }} 篇笔记、论文精读与专题脉络 · 悬停查看关联，点击节点直达</p>
+        </div>
+        <div class="stage-actions">
+          <button type="button" class="stage-pill" aria-haspopup="dialog" @click="openSearch">
+            <InterfaceIcon name="search" /><span>搜索</span><kbd class="ui-keycap">{{ shortcutLabel }}</kbd>
+          </button>
+          <a class="stage-pill" :href="withBase('/tags')">全部内容 <span aria-hidden="true">→</span></a>
+          <button type="button" class="stage-pill is-accent" aria-haspopup="dialog" @click="openGraph">
+            <InterfaceIcon name="graph" /><span>全屏星图</span><span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="atlas-frame">
+        <ClientOnly>
+          <KnowledgeGraphEmbedded :pages="pages" show-fullscreen-button @expand="openGraph" @tag="goTag" @section="goSection" />
+        </ClientOnly>
+      </div>
+
+      <nav v-if="studyColumns.length" class="column-strip" aria-label="学习笔记栏目直达">
+        <span class="strip-label">学习笔记</span>
+        <a v-for="col in studyColumns" :key="col.id" class="column-chip" :href="withBase('/' + col.id + '/')">
+          <span>{{ col.title }}</span>
+          <small>{{ col.count }}</small>
+        </a>
+      </nav>
+    </section>
+
+    <!-- 2. 论文精读 & 每日调研：并列呈现核心阅读与最新调研 -->
+    <section id="home-readings" class="home-readings-grid" aria-label="论文精读与每日调研">
+      <div id="home-papers" class="home-stage readings-panel">
+        <header class="stage-head">
+          <div class="stage-title-group">
+            <h2>论文精读</h2>
+            <div class="inline-tabs" role="tablist" aria-label="论文与项目切换">
+              <button type="button" role="tab" :aria-selected="paperTab === 'papers'" @click="paperTab = 'papers'; showAllPapers = false">核心论文</button>
+              <button type="button" role="tab" :aria-selected="paperTab === 'projects'" @click="paperTab = 'projects'; showAllPapers = false">开源项目</button>
+            </div>
+          </div>
+          <a class="stage-more" :href="withBase('/papers/')">全部精读 <span aria-hidden="true">→</span></a>
+        </header>
+
+        <ol class="reading-ledger">
+          <li v-for="(item, idx) in displayedPapers" :key="item.url">
+            <a :href="withBase(item.url)">
+              <span class="ledger-no" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <span class="ledger-body">
+                <span class="ledger-title">
+                  <strong>{{ item.title }}</strong>
+                  <span class="ledger-arrow" aria-hidden="true">→</span>
+                </span>
+                <p v-if="item.description">{{ item.description }}</p>
+                <span v-if="item.tags.length" class="ledger-tags">
+                  <span v-for="tag in item.tags.slice(0, 3)" :key="tag">{{ tag }}</span>
+                </span>
+              </span>
+            </a>
+          </li>
+        </ol>
+        <button v-if="hasMorePapers" type="button" class="ledger-expand" @click="showAllPapers = !showAllPapers">
+          {{ showAllPapers ? '收起条目' : `展开更多 (${Math.min(activePaperPool.length, 8) - 4} 篇)` }}
+        </button>
+      </div>
+
+      <div id="home-research" class="home-stage research-panel">
+        <header class="stage-head">
+          <div class="stage-title-group">
+            <h2>每日调研</h2>
+            <span class="issue-badge">共 {{ researchIssues.length }} 期</span>
+          </div>
+          <a class="stage-more" :href="withBase('/research/')">调研归档 <span aria-hidden="true">→</span></a>
+        </header>
+
+        <article v-if="leadIssue" class="research-lead">
+          <a :href="withBase(leadIssue.route)">
+            <div class="research-meta">
+              <span class="lead-pill">最新一期</span>
+              <time :datetime="leadIssue.date">{{ leadIssue.date.replaceAll('-', '.') }}</time>
+              <span v-if="leadIssue.source_urls?.length">{{ leadIssue.source_urls.length }} 篇一手来源</span>
+            </div>
+            <h3>{{ leadIssue.title }}</h3>
+            <p>{{ leadIssue.description }}</p>
+            <span class="lead-cta">阅读本期调研 <span aria-hidden="true">→</span></span>
+          </a>
+        </article>
+
+        <ul v-if="moreIssues.length" class="research-list">
+          <li v-for="issue in moreIssues" :key="issue.route">
+            <a :href="withBase(issue.route)">
+              <div class="research-meta">
+                <time :datetime="issue.date">{{ issue.date.replaceAll('-', '.') }}</time>
+                <span v-if="issue.source_urls?.length">{{ issue.source_urls.length }} 篇来源</span>
+                <span v-if="issue.children?.length">全 {{ issue.children.length }} 章</span>
+              </div>
+              <h4>{{ issue.title }}</h4>
+              <p v-if="issue.description">{{ issue.description }}</p>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
   </div>
 </template>
+
 <style scoped>
-.home-dashboard { max-width:1120px; margin:auto; }
-.home-dashboard a { text-decoration:none; font-weight:400; }
-.home-dashboard h2,.home-dashboard h3 { margin:0; padding:0; border:0; }
-.home-dashboard p { margin-bottom:0; }
-.home-discover { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:clamp(8px,1.6vw,20px); margin:0 0 30px; }
-.home-search,.home-graph-trigger {
-  position:relative; overflow:hidden;
-  display:flex; align-items:center; gap:10px; min-width:0; min-height:48px; padding:8px 16px;
-  border:1px solid var(--ui-edge); border-radius:var(--ui-radius);
-  background-color:var(--ui-control-bg); color:var(--vp-c-text-1); font-size:14px; white-space:nowrap;
-  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+.home-dashboard {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 4vw, 44px);
 }
-.home-search { text-align:start; }
-.home-search .interface-icon,.home-graph-trigger .interface-icon { color:var(--vp-c-brand-1); flex:none; }
-.home-search-prompt { overflow:hidden; text-overflow:ellipsis; color:var(--vp-c-text-2); }
-.home-search:hover .home-search-prompt { color:var(--vp-c-text-1); }
-.home-search-short { display:none; }
-.home-search .search-key { margin-inline-start:auto; }
-.home-graph-trigger {
-  justify-content:center;
-  border-color:color-mix(in srgb, var(--vp-c-brand-1) 34%, var(--ui-edge));
-  background-image:linear-gradient(135deg, color-mix(in srgb, var(--vp-c-brand-1) 10%, transparent), transparent 62%);
+.home-dashboard a { text-decoration: none; font-weight: 400; }
+.home-dashboard h2, .home-dashboard h3, .home-dashboard h4 { margin: 0; padding: 0; border: 0; }
+.home-dashboard p { margin: 0; }
+
+.home-stage {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 80%, transparent);
+  background: color-mix(in srgb, var(--vp-c-bg-alt) 90%, transparent);
+  padding: clamp(18px, 2.4vw, 28px);
 }
-.home-graph-trigger::after {
-  content:''; position:absolute; inset:0; pointer-events:none;
-  background:linear-gradient(112deg, transparent 22%, color-mix(in srgb, var(--vp-c-brand-1) 18%, rgb(255 255 255 / .45)) 50%, transparent 78%);
-  transform:translateX(-130%); opacity:0;
+.home-dashboard[data-index='grace'] .home-stage {
+  border-radius: 4px;
+  border-color: color-mix(in srgb, var(--grace-etch) 55%, var(--vp-c-divider));
+  background: var(--grace-reading-surface);
+  color: var(--vp-c-text-1);
 }
-.home-atlas-bar { margin:0 0 24px; }
-.home-graph-trigger.is-banner { width:100%; min-height:56px; justify-content:flex-start; gap:12px; white-space:normal; text-align:start; }
-.atlas-copy { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; }
-.atlas-copy strong { font-size:15px; color:var(--vp-c-text-1); }
-.atlas-copy small { font-size:12px; line-height:1.5; color:var(--vp-c-text-2); }
-.atlas-cta { flex:none; margin-inline-start:auto; color:var(--vp-c-brand-1); }
-.home-dashboard[data-index='paper'] .home-search {
-  background-image:linear-gradient(108deg, color-mix(in srgb, var(--illustration-paper) 34%, transparent), transparent 58%);
+.home-dashboard[data-index='pixel'] .home-stage {
+  border-radius: 8px;
+  border-color: color-mix(in srgb, var(--pixel-edge) 45%, var(--vp-c-divider));
+  background: var(--mh-reading-surface);
 }
-.home-dashboard[data-index='cinema'] .home-search { border-inline-start:3px solid var(--journey-warm); }
-.home-dashboard[data-index='grace'] .is-banner { background-image:var(--grace-sheen); }
-:is(.home-discover,.home-atlas-bar) button:is(:hover,:focus-visible) { background-color:var(--ui-control-hover); border-color:var(--vp-c-brand-1); }
-:is(.home-discover,.home-atlas-bar) button:active { background-color:var(--ui-control-active); }
-:is(.home-discover,.home-atlas-bar) :is(button,a):focus-visible { outline:2px solid var(--vp-c-brand-1); outline-offset:2px; }
-.home-discover > a,.home-heading > a { font-size:13px; color:var(--vp-c-brand-1); white-space:nowrap; }
-.home-discover > a { display:inline-flex; align-items:center; gap:5px; min-height:40px; padding-inline:4px; }
-@media(prefers-reduced-motion:no-preference) {
-  :is(.home-discover,.home-atlas-bar) button {
-    transition:background-color .18s var(--ui-ease-out), border-color .18s var(--ui-ease-out), transform .2s var(--ui-ease-out), box-shadow .22s var(--ui-ease-out);
-  }
-  :is(.home-discover,.home-atlas-bar) button:hover { transform:translateY(-1.5px); }
-  :is(.home-discover,.home-atlas-bar) button:active { transform:scale(.98); }
-  .home-search .interface-icon, .home-graph-trigger .interface-icon, .home-discover > a span, .atlas-cta {
-    transition:transform .26s var(--ui-ease-spring);
-  }
-  .home-search:hover .interface-icon { transform:scale(1.1) rotate(-6deg); }
-  .home-graph-trigger:hover .interface-icon { transform:scale(1.1) rotate(14deg); }
-  .home-graph-trigger:hover::after {
-    opacity:1; transform:translateX(130%);
-    transition:transform .68s var(--ui-ease-out), opacity .18s ease-out;
-  }
-  .home-discover > a:hover span { transform:translateX(3px); }
-  .home-graph-trigger.is-banner:hover .atlas-cta { transform:translate(2px, -2px); }
+.home-dashboard[data-index='cinema'] .home-stage {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vp-c-bg-alt) 94%, transparent);
 }
-.home-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
-.home-heading h2 { font-size:22px; font-weight:600; line-height:1.5; }
-.home-updates { margin-top:42px; }
-.update-filters { display:flex; gap:20px; border-bottom:1px solid var(--vp-c-divider); }
-.update-filters button { padding:0 0 12px; font-size:13px; color:var(--vp-c-text-2); border-bottom:2px solid transparent; }
-.update-filters button[aria-pressed='true'] { color:var(--vp-c-brand-1); border-color:currentColor; }
-.update-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 36px; }
-.update-no { display:none; }
-.update-grid > a { padding:22px 0; border-bottom:1px solid var(--vp-c-divider); }
-.update-meta { display:flex; flex-wrap:wrap; gap:4px 12px; color:var(--vp-c-text-2); font-size:11px; }
-.update-grid h3 { font-size:18px; line-height:1.65; margin:8px 0; font-weight:600; }
-.update-grid p { font-size:13px; line-height:1.8; color:var(--vp-c-text-2); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-.home-dashboard a:hover h3 { color:var(--vp-c-brand-1); }
-.home-dashboard[data-index='cinema'] .update-grid { display:block; }
-.home-dashboard[data-index='cinema'] .update-grid > a { display:grid; grid-template-columns:32px minmax(0,.65fr) minmax(0,1.5fr) minmax(0,1.5fr); align-items:baseline; gap:12px; padding:16px 0; }
-.home-dashboard[data-index='cinema'] .update-no { display:inline; font:italic 17px/1 Georgia,serif; color:var(--vp-c-text-2); }
-.home-dashboard[data-index='cinema'] .update-grid h3 { margin:0; font:500 18px/1.65 'Seagull Academic Serif',SimSun,serif; }
-.home-dashboard[data-index='cinema'] .update-grid p { margin:0; }
-@media(max-width:767px) {
-  .home-discover { gap:8px; margin-bottom:20px; }
-  .home-discover .search-key { display:none; }
-  .home-search,.home-graph-trigger { gap:6px; min-height:44px; padding:6px 10px; font-size:13px; }
-  .home-heading h2 { font-size:20px; } .update-grid { grid-template-columns:1fr; } .home-updates { margin-top:32px; }
-  .home-dashboard[data-index='cinema'] .update-grid > a { grid-template-columns:24px minmax(0,1fr); row-gap:3px; }
-  .home-dashboard[data-index='cinema'] .update-no { grid-row:1/4; }
+
+.stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 16px;
 }
-@media(max-width:530px) {
-  .home-search-prompt { display:none; }
-  .home-search-short { display:inline; }
-  .home-discover > a { font-size:12px; }
+.stage-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  min-width: 0;
+}
+.stage-title-group h2 {
+  font-size: clamp(20px, 2vw, 24px);
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--vp-c-text-1);
+}
+.home-dashboard[data-index='paper'] .stage-title-group h2,
+.home-dashboard[data-index='cinema'] .stage-title-group h2 {
+  font-family: 'Seagull Academic Serif', 'Noto Serif SC', SimSun, serif;
+}
+.home-dashboard[data-index='pixel'] .stage-title-group h2 { font-family: var(--mh-serif); }
+.home-dashboard[data-index='grace'] .stage-title-group h2 { font-family: var(--grace-serif); letter-spacing: .04em; }
+
+.stage-title-group p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+.stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 13px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vp-c-bg) 75%, transparent);
+  color: var(--vp-c-text-1);
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.stage-pill:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 9%, var(--vp-c-bg));
+}
+.stage-pill.is-accent {
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 46%, transparent);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 12%, transparent);
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+.stage-pill.is-accent:hover {
+  background: color-mix(in srgb, var(--vp-c-brand-1) 20%, transparent);
+}
+.stage-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--vp-c-brand-1);
+  white-space: nowrap;
+}
+.stage-more:hover { text-decoration: underline; text-underline-offset: .2em; }
+
+/* 1. Embedded Atlas frame */
+.atlas-frame {
+  min-height: 410px;
+}
+.atlas-frame :deep(.knowledge-graph) {
+  margin-block: 0;
+  border-radius: 10px;
+}
+.atlas-frame :deep(.graph-canvas) {
+  height: clamp(320px, 44vh, 430px);
+}
+.column-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--vp-c-divider) 65%, transparent);
+}
+.strip-label {
+  font-size: 12px;
+  color: var(--vp-c-text-3);
+  margin-inline-end: 4px;
+  white-space: nowrap;
+}
+.column-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 78%, transparent);
+  background: color-mix(in srgb, var(--vp-c-bg) 65%, transparent);
+  color: var(--vp-c-text-2);
+  font-size: 12.5px;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+.column-chip small { font-size: 11px; opacity: .65; font-variant-numeric: tabular-nums; }
+.column-chip:hover {
+  color: var(--vp-c-brand-1);
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 50%, transparent);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 8%, transparent);
+}
+
+/* 2. Papers & Daily Research spread */
+.home-readings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(20px, 2.8vw, 32px);
+  align-items: start;
+}
+.inline-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vp-c-text-1) 6%, transparent);
+}
+.inline-tabs button {
+  padding: 3px 11px;
+  min-height: 28px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.inline-tabs button[aria-selected='true'] {
+  background: var(--vp-c-bg-alt);
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .1);
+}
+.issue-badge {
+  font-size: 12px;
+  color: var(--vp-c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.reading-ledger li { margin: 0; border-top: 1px solid color-mix(in srgb, var(--vp-c-divider) 70%, transparent); }
+.reading-ledger li:first-child { border-top: 0; }
+.reading-ledger a {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 14px 10px;
+  margin-inline: -10px;
+  border-radius: 8px;
+  color: var(--vp-c-text-1);
+  transition: background-color 150ms ease;
+}
+.reading-ledger a:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--vp-c-brand-1) 7%, var(--vp-c-bg-soft));
+}
+.ledger-no {
+  padding-top: 2px;
+  font: italic 13px/1.4 Georgia, serif;
+  color: var(--vp-c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.ledger-body { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.ledger-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ledger-title strong {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.48;
+  color: var(--vp-c-text-1);
+  text-wrap: pretty;
+}
+.reading-ledger a:is(:hover, :focus-visible) .ledger-title strong { color: var(--vp-c-brand-1); }
+.ledger-arrow {
+  flex: none;
+  color: var(--vp-c-brand-1);
+  opacity: .55;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+.reading-ledger a:is(:hover, :focus-visible) .ledger-arrow { opacity: 1; transform: translateX(3px); }
+.ledger-body p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--vp-c-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ledger-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.ledger-tags span {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--vp-c-text-2);
+  background: color-mix(in srgb, var(--vp-c-text-1) 5%, transparent);
+}
+.ledger-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 9%, transparent);
+  transition: background-color 150ms ease;
+}
+.ledger-expand:hover { background: color-mix(in srgb, var(--vp-c-brand-1) 16%, transparent); }
+
+/* Research panel */
+.research-lead a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 30%, var(--vp-c-divider));
+  background: color-mix(in srgb, var(--vp-c-brand-1) 7%, var(--vp-c-bg));
+  color: var(--vp-c-text-1);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.research-lead a:is(:hover, :focus-visible) {
+  border-color: var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 11%, var(--vp-c-bg));
+}
+.research-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.lead-pill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--vp-c-brand-1);
+  color: var(--vp-button-brand-text, #fff);
+  font-size: 11px;
+  font-weight: 600;
+}
+.research-lead h3 {
+  font-size: 17.5px;
+  font-weight: 650;
+  line-height: 1.48;
+  color: var(--vp-c-text-1);
+  text-wrap: pretty;
+}
+.research-lead a:hover h3 { color: var(--vp-c-brand-1); }
+.research-lead p {
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--vp-c-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lead-cta {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+}
+
+.research-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.research-list li {
+  margin: 0;
+  border-top: 1px solid color-mix(in srgb, var(--vp-c-divider) 70%, transparent);
+}
+.research-list a {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 10px;
+  margin-inline: -10px;
+  border-radius: 8px;
+  color: var(--vp-c-text-1);
+  transition: background-color 150ms ease;
+}
+.research-list a:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--vp-c-brand-1) 7%, var(--vp-c-bg-soft));
+}
+.research-list h4 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--vp-c-text-1);
+}
+.research-list a:hover h4 { color: var(--vp-c-brand-1); }
+.research-list p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--vp-c-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 899px) {
+  .home-readings-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 639px) {
+  .home-stage { padding: 16px 14px; }
+  .stage-actions { width: 100%; }
+  .stage-pill kbd { display: none; }
+  .column-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .column-strip::-webkit-scrollbar { display: none; }
+  .column-chip { flex: none; }
 }
 </style>

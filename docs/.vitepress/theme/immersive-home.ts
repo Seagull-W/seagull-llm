@@ -1,0 +1,562 @@
+import { inject, onMounted, onUnmounted, ref, type InjectionKey, type Ref } from 'vue'
+import { themeImagePath, type VisualStyleId } from './visual-styles.ts'
+
+export type HomeMode = 'immersive' | 'standard'
+
+export type SceneKind = 'hybrid' | 'shader' | 'video' | 'sculpture'
+
+export type ShaderWorld =
+  | 'grace-scadutree'
+  | 'grace-flame'
+  | 'grace-ranni-stars'
+  | 'grace-ranni-video'
+  | 'grace-sculpture'
+  | 'paper-mist-sculpture'
+  | 'paper-mist-gull'
+  | 'paper-gull'
+  | 'paper-generative'
+  | 'mh-fatalis'
+  | 'mh-zinogre'
+  | 'mh-rajang'
+  | 'mh-longsword'
+  | 'mh-rise-heroines'
+  | 'mh-elders'
+  | 'mh-sculpture'
+  | 'cinema-home'
+  | 'cinema-journey'
+  | 'cinema-generative'
+
+export type ParticlePreset =
+  | 'grace-leaves'
+  | 'embers'
+  | 'nokron-stars'
+  | 'paper-petals'
+  | 'mh-thunder'
+  | 'mh-golden-sparks'
+  | 'mh-crimson-slash'
+  | 'mh-sakura'
+  | 'cinema-dust'
+  | 'generative-flow'
+  | 'none'
+
+export type SceneTone = 'dark' | 'light' | 'auto'
+
+export type SceneAccent = 'gold' | 'ember' | 'crimson' | 'astral' | 'teal' | 'cobalt' | 'warm'
+
+export interface ImmersiveScene {
+  id: string
+  styleId: VisualStyleId
+  title: string
+  titleDark?: string
+  eyebrow: string
+  eyebrowDark?: string
+  subtitle: string
+  subtitleDark?: string
+  badge: string
+  kind: SceneKind
+  shaderWorld: ShaderWorld
+  particlePreset: ParticlePreset
+  tone: SceneTone
+  accent: SceneAccent
+  /** High-resolution desktop artwork or instant video poster. */
+  image?: string
+  imageDark?: string
+  /** Seamless-loop WebM/MP4 video slots. */
+  videoWebm?: string
+  videoMp4?: string
+  videoWebmDark?: string
+  videoMp4Dark?: string
+  pixelated?: boolean
+  lightOrigin?: [number, number]
+  lightOriginDark?: [number, number]
+}
+
+export const homeModeStorageKey = 'seagull-home-mode'
+export const homeSceneStorageKey = 'seagull-home-scenes'
+export const homeShuffleStorageKey = 'seagull-home-scene-shuffle'
+export const defaultHomeMode: HomeMode = 'immersive'
+
+export function resolveHomeMode(value: unknown): HomeMode {
+  return value === 'standard' || value === 'immersive' ? value : defaultHomeMode
+}
+
+export const homeModeBoot = `(()=>{let m='${defaultHomeMode}';try{const v=localStorage.getItem('${homeModeStorageKey}');if(v==='standard'||v==='immersive')m=v}catch{}document.documentElement.dataset.homeMode=m})()`
+
+export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
+  'grace-archive': [
+    {
+      id: 'grace-scadutree',
+      styleId: 'grace-archive',
+      title: '幽影之地 · 黄金树之影',
+      eyebrow: 'SHADOW OF THE ERDTREE · 幽影之地',
+      subtitle: '2K 官方实机原帧 · 体积神光与飘落金叶',
+      badge: '2K 实景',
+      kind: 'hybrid',
+      shaderWorld: 'grace-scadutree',
+      particlePreset: 'grace-leaves',
+      tone: 'dark',
+      accent: 'gold',
+      image: '/images/grace-archive/immersive/scadutree-2k.webp',
+      lightOrigin: [0.54, 0.34],
+    },
+    {
+      id: 'grace-melina',
+      styleId: 'grace-archive',
+      title: '梅琳娜 · 巨人火焰烧树',
+      eyebrow: 'FORGE OF THE GIANTS · 点燃黄金树',
+      subtitle: '2K 游戏过场原画 · 火焰热浪与绯金余烬上升流',
+      badge: '2K 实景',
+      kind: 'hybrid',
+      shaderWorld: 'grace-flame',
+      particlePreset: 'embers',
+      tone: 'dark',
+      accent: 'ember',
+      image: '/images/grace-archive/immersive/melina-forge-2k.webp',
+      lightOrigin: [0.76, 0.72],
+    },
+    {
+      id: 'grace-ranni-stars',
+      styleId: 'grace-archive',
+      title: '菈妮 · 群星时代暗月',
+      eyebrow: 'AGE OF STARS · 群星时代',
+      subtitle: '游戏结局原画 · 暗月星辉、水面微澜与灵雾',
+      badge: 'HD 实景',
+      kind: 'hybrid',
+      shaderWorld: 'grace-ranni-stars',
+      particlePreset: 'nokron-stars',
+      tone: 'dark',
+      accent: 'astral',
+      image: '/images/grace-archive/immersive/ranni-stars-hd.webp',
+      lightOrigin: [0.52, 0.24],
+    },
+    {
+      id: 'grace-ranni-live',
+      styleId: 'grace-archive',
+      title: '暗月魔女 · 实时循环影像',
+      eyebrow: 'RANNI THE WITCH · 实时动态',
+      subtitle: '1080p 无痕循环影像 · 幽蓝灵火与鼠标视差',
+      badge: '动态影像',
+      kind: 'video',
+      shaderWorld: 'grace-ranni-video',
+      particlePreset: 'nokron-stars',
+      tone: 'dark',
+      accent: 'astral',
+      image: '/images/grace-archive/immersive/ranni-live-poster.webp',
+      videoWebm: '/videos/immersive/ranni-live.webm',
+      videoMp4: '/videos/immersive/ranni-live.mp4',
+      lightOrigin: [0.46, 0.42],
+    },
+    {
+      id: 'grace-sculpture',
+      styleId: 'grace-archive',
+      title: '黄金律法 · 玛莉卡 3D 粒子雕塑',
+      titleDark: '暗月与魔女 · 菈妮 3D 粒子雕塑',
+      eyebrow: 'PARTICLE SCULPTURE · 黄金律法',
+      eyebrowDark: 'PARTICLE SCULPTURE · 暗月群星',
+      subtitle: '42,000 颗体积粒子重塑人物雕像、法环与黄金树 · 拂过吹散重聚',
+      subtitleDark: '42,000 颗体积粒子重塑菈妮衣褶、暗月与星海 · 拂过吹散重聚',
+      badge: '3D 粒子',
+      kind: 'sculpture',
+      shaderWorld: 'grace-sculpture',
+      particlePreset: 'none',
+      tone: 'dark',
+      accent: 'gold',
+    },
+  ],
+
+  'paper-coast': [
+    {
+      id: 'paper-mist-sculpture',
+      styleId: 'paper-coast',
+      title: '雾海白鸥 · 3D 粒子浪潮',
+      titleDark: '夜海白鸥 · 3D 粒子海潮',
+      eyebrow: 'PAPER COAST · 体积粒子海潮',
+      eyebrowDark: 'PAPER COAST · 夜潮星轨粒子',
+      subtitle: '42,000 颗体积粒子重塑白鸥羽翼与海玻璃浪涌 · 实时波浪起伏',
+      subtitleDark: '42,000 颗体积粒子重塑夜海白鸥、微光潮网与知识星珠',
+      badge: '3D 粒子',
+      kind: 'sculpture',
+      shaderWorld: 'paper-mist-sculpture',
+      particlePreset: 'none',
+      tone: 'auto',
+      accent: 'teal',
+    },
+    {
+      id: 'paper-mist-gull',
+      styleId: 'paper-coast',
+      title: '雾海白鸥 · 等高海浪',
+      titleDark: '夜海白鸥 · 知识曲线',
+      eyebrow: 'PAPER COAST · 雾海展翅',
+      eyebrowDark: 'PAPER COAST · 夜潮星轨',
+      subtitle: '高清纸艺原画 · 雾海浮岚与立体折纸微风',
+      subtitleDark: '深靛夜海上的白鸥与微光知识潮线',
+      badge: '高清原画',
+      kind: 'hybrid',
+      shaderWorld: 'paper-mist-gull',
+      particlePreset: 'paper-petals',
+      tone: 'auto',
+      accent: 'teal',
+      image: '/images/home/immersive/mist-gull-day.webp',
+      imageDark: '/images/home/immersive/mist-gull-night.webp',
+      lightOrigin: [0.78, 0.30],
+      lightOriginDark: [0.80, 0.36],
+    },
+    {
+      id: 'paper-gull',
+      styleId: 'paper-coast',
+      title: '纸页双翼 · 极简留白',
+      titleDark: '深蓝纸艺 · 夜海轨迹',
+      eyebrow: 'PAPER COAST · 经典剪纸',
+      eyebrowDark: 'PAPER COAST · 深纸留白',
+      subtitle: '暖白棉纸留白 · 立体折纸片随海风轻旋',
+      subtitleDark: '青墨深纸与漂浮书页 · 静谧阅读氛围',
+      badge: '纸艺活画',
+      kind: 'hybrid',
+      shaderWorld: 'paper-gull',
+      particlePreset: 'paper-petals',
+      tone: 'auto',
+      accent: 'teal',
+      image: '/images/home/immersive/paper-classic-day.webp',
+      imageDark: '/images/home/immersive/paper-classic-night.webp',
+      lightOrigin: [0.80, 0.36],
+      lightOriginDark: [0.80, 0.36],
+    },
+    {
+      id: 'paper-generative',
+      styleId: 'paper-coast',
+      title: '纸海流岚 · 立体叠纸海浪',
+      titleDark: '月潮叠纸 · 深青夜海',
+      eyebrow: 'GENERATIVE GLSL · 纸海流岚',
+      eyebrowDark: 'GENERATIVE GLSL · 月潮叠纸',
+      subtitle: '纯 WebGL2 实时渲染六层剪纸海浪、纸边落影与折纸飞鸥',
+      subtitleDark: '纯 WebGL2 深青叠纸波峰、弦月光晕与折纸微风',
+      badge: '纯 WebGL',
+      kind: 'shader',
+      shaderWorld: 'paper-generative',
+      particlePreset: 'paper-petals',
+      tone: 'auto',
+      accent: 'teal',
+    },
+  ],
+
+  'pixel-voyage': [
+    {
+      id: 'mh-fatalis',
+      styleId: 'pixel-voyage',
+      title: '黑龙 · 虚黑城焚天',
+      eyebrow: 'FATALIS · 虚黑城决战',
+      subtitle: '官方实机原帧 · 劫火热浪与红莲灰烬上升流',
+      badge: '官方实景',
+      kind: 'hybrid',
+      shaderWorld: 'mh-fatalis',
+      particlePreset: 'embers',
+      tone: 'dark',
+      accent: 'crimson',
+      image: '/images/monster-hunter/immersive/fatalis-schrade.webp',
+      lightOrigin: [0.82, 0.28],
+    },
+    {
+      id: 'mh-zinogre',
+      styleId: 'pixel-voyage',
+      title: '超带电雷狼龙 · 雷鸣长啸',
+      eyebrow: 'ZINOGRE · 苍蓝雷光',
+      subtitle: '2K 官方实机原帧 · 天雷落电与跃动超带电雷光虫',
+      badge: '2K 官方',
+      kind: 'hybrid',
+      shaderWorld: 'mh-zinogre',
+      particlePreset: 'mh-thunder',
+      tone: 'dark',
+      accent: 'cobalt',
+      image: '/images/monster-hunter/immersive/zinogre-thunder-2k.webp',
+      lightOrigin: [0.58, 0.26],
+    },
+    {
+      id: 'mh-rajang',
+      styleId: 'pixel-voyage',
+      title: '激昂金狮子 · 雷光暴怒',
+      eyebrow: 'FURIOUS RAJANG · 斗气硬化',
+      subtitle: '官方实机原帧 · 黄金斗气电弧与风暴电光',
+      badge: '官方实景',
+      kind: 'hybrid',
+      shaderWorld: 'mh-rajang',
+      particlePreset: 'mh-golden-sparks',
+      tone: 'dark',
+      accent: 'gold',
+      image: '/images/monster-hunter/immersive/rajang-fury.webp',
+      lightOrigin: [0.74, 0.62],
+    },
+    {
+      id: 'mh-longsword',
+      styleId: 'pixel-voyage',
+      title: '太刀居合 · 红刃拔刀',
+      eyebrow: 'LONG SWORD · 炎火村狩猎',
+      subtitle: '2K 精选原画 · 气刃红光一闪与绯红斩风火星',
+      badge: '2K 原画',
+      kind: 'hybrid',
+      shaderWorld: 'mh-longsword',
+      particlePreset: 'mh-crimson-slash',
+      tone: 'dark',
+      accent: 'crimson',
+      image: '/images/monster-hunter/immersive/longsword-kamura-2k.webp',
+      lightOrigin: [0.56, 0.64],
+    },
+    {
+      id: 'mh-rise-heroines',
+      styleId: 'pixel-voyage',
+      title: '炎火村双子 · 火芽与水芸',
+      titleDark: '原初爵银龙 × 菲奥莱娜',
+      eyebrow: 'MONSTER HUNTER RISE · 樱花茶席',
+      eyebrowDark: 'SUNBREAK · 城堡决战',
+      subtitle: '高清手绘原画 · 炎火村落樱纷飞与暖阳微风',
+      subtitleDark: '2K 官方主视觉 · 王国骑士菲奥莱娜对峙原初爵银龙',
+      badge: '崛起 / 曙光',
+      kind: 'hybrid',
+      shaderWorld: 'mh-rise-heroines',
+      particlePreset: 'mh-sakura',
+      tone: 'dark',
+      accent: 'warm',
+      image: '/images/monster-hunter/immersive/hinoa-minoto-sakura.webp',
+      imageDark: '/images/monster-hunter/immersive/primordial-malzeno-2k.webp',
+      lightOrigin: [0.22, 0.24],
+      lightOriginDark: [0.52, 0.22],
+    },
+    {
+      id: 'mh-elders',
+      styleId: 'pixel-voyage',
+      title: '天彗龙 · 赫耀龙气',
+      titleDark: '煌黑龙 · 终结审判',
+      eyebrow: 'VALSTRAX · 银翼凶星',
+      eyebrowDark: 'ALATREON · 五属性风暴',
+      subtitle: '2K 精选原画 · 熔岩裂谷上的龙气翼焰与灼热气流',
+      subtitleDark: '2K 精选原画 · 雷火冰三属性奔涌的终焉战场',
+      badge: '2K 古龙',
+      kind: 'hybrid',
+      shaderWorld: 'mh-elders',
+      particlePreset: 'mh-crimson-slash',
+      tone: 'dark',
+      accent: 'crimson',
+      image: '/images/monster-hunter/immersive/valstrax-2k.webp',
+      imageDark: '/images/monster-hunter/immersive/alatreon-2k.webp',
+      lightOrigin: [0.50, 0.44],
+      lightOriginDark: [0.52, 0.28],
+    },
+    {
+      id: 'mh-sculpture',
+      styleId: 'pixel-voyage',
+      title: '超带电雷狼龙 · 3D 粒子雕塑',
+      titleDark: '禁忌黑龙 · 3D 粒子雕塑',
+      eyebrow: 'PARTICLE SCULPTURE · 苍蓝雷狼',
+      eyebrowDark: 'PARTICLE SCULPTURE · 禁忌黑龙',
+      subtitle: '42,000 颗体积粒子还原官方雷狼龙毛发、雷脉与暴风之月 · 拂过吹散重聚',
+      subtitleDark: '42,000 颗体积粒子还原官方黑龙翼膜、鳞甲与虚黑日蚀 · 拂过吹散重聚',
+      badge: '3D 粒子',
+      kind: 'sculpture',
+      shaderWorld: 'mh-sculpture',
+      particlePreset: 'none',
+      tone: 'dark',
+      accent: 'crimson',
+    },
+  ],
+
+  'along-the-way': [
+    {
+      id: 'cinema-home',
+      styleId: 'along-the-way',
+      title: '列车午后 · 《灿烂人生》',
+      titleDark: '窗前烟花 · 《灿烂人生》',
+      eyebrow: 'LA MEGLIO GIOVENTÙ · 列车午后',
+      eyebrowDark: 'LA MEGLIO GIOVENTÙ · 窗前夜色',
+      subtitle: '35mm 电影原帧 · 窗外树影扫光与 24fps 银盐颗粒',
+      subtitleDark: '35mm 电影原帧 · 窗外散景烟花与玻璃微光',
+      badge: '35mm 原片',
+      kind: 'hybrid',
+      shaderWorld: 'cinema-home',
+      particlePreset: 'cinema-dust',
+      tone: 'dark',
+      accent: 'warm',
+      image: '/images/along-way/train-rest.webp',
+      imageDark: '/images/along-way/night-window.webp',
+      lightOrigin: [0.18, 0.42],
+      lightOriginDark: [0.56, 0.24],
+    },
+    {
+      id: 'cinema-journey',
+      styleId: 'along-the-way',
+      title: '乡村公路 · 午后远方',
+      titleDark: '挪威峡湾 · 暮色行船',
+      eyebrow: 'LA MEGLIO GIOVENTÙ · 远方公路',
+      eyebrowDark: 'LA MEGLIO GIOVENTÙ · 北方峡湾',
+      subtitle: '35mm 宽银幕缓慢呼吸运镜 · 金色浮尘与自然光',
+      subtitleDark: '35mm 电影原帧 · 峡湾冷雾与水面柔光',
+      badge: '35mm 原片',
+      kind: 'hybrid',
+      shaderWorld: 'cinema-journey',
+      particlePreset: 'cinema-dust',
+      tone: 'dark',
+      accent: 'warm',
+      image: '/images/along-way/country-road.webp',
+      imageDark: '/images/along-way/fjord.webp',
+      lightOrigin: [0.62, 0.26],
+      lightOriginDark: [0.54, 0.32],
+    },
+    {
+      id: 'cinema-generative',
+      styleId: 'along-the-way',
+      title: '35mm 暖阳焦外 · 胶片光斑',
+      titleDark: '夜空散景花火 · 胶片流体',
+      eyebrow: 'GENERATIVE 35MM GLSL · 午后光斑',
+      eyebrowDark: 'GENERATIVE 35MM GLSL · 烟花散景',
+      subtitle: '纯 WebGL2 实时渲染大光圈焦外光斑与 24fps 颗粒',
+      subtitleDark: '纯 WebGL2 实时渲染柔焦烟花流体与暖彩光晕',
+      badge: '纯 WebGL',
+      kind: 'shader',
+      shaderWorld: 'cinema-generative',
+      particlePreset: 'generative-flow',
+      tone: 'dark',
+      accent: 'warm',
+    },
+  ],
+}
+
+export const immersiveSculptureCutouts = [
+  '/images/monster-hunter/immersive/fatalis-cutout.webp',
+  '/images/monster-hunter/immersive/zinogre-cutout.webp',
+] as const
+
+export function immersiveSceneImages(): string[] {
+  const paths = new Set<string>(immersiveSculptureCutouts)
+  for (const list of Object.values(immersiveScenes)) {
+    for (const scene of list) {
+      if (scene.image) paths.add(scene.image)
+      if (scene.imageDark) paths.add(scene.imageDark)
+    }
+  }
+  return [...paths]
+}
+
+export function resolvedSceneImage(scene: ImmersiveScene, dark: boolean): string | undefined {
+  const raw = dark ? (scene.imageDark || scene.image) : (scene.image || scene.imageDark)
+  return raw ? themeImagePath(raw) : undefined
+}
+
+export function resolvedSceneVideo(scene: ImmersiveScene, dark: boolean): { webm?: string; mp4?: string } {
+  return {
+    webm: dark ? (scene.videoWebmDark || scene.videoWebm) : scene.videoWebm,
+    mp4: dark ? (scene.videoMp4Dark || scene.videoMp4) : scene.videoMp4,
+  }
+}
+
+export function sceneForId(styleId: VisualStyleId, sceneId?: string | null): ImmersiveScene {
+  const list = immersiveScenes[styleId] || immersiveScenes['paper-coast']
+  return list.find(item => item.id === sceneId) || list[0]
+}
+
+export interface HomeModeControls {
+  mode: Ref<HomeMode>
+  setMode: (next: HomeMode) => void
+  toggleMode: () => void
+  sceneSelections: Ref<Partial<Record<VisualStyleId, string>>>
+  shuffleEnabled: Ref<boolean>
+  selectScene: (styleId: VisualStyleId, sceneId: string) => void
+  cycleScene: (styleId: VisualStyleId) => void
+  setShuffle: (enabled: boolean) => void
+  activeSceneFor: (styleId: VisualStyleId) => ImmersiveScene
+}
+
+export const homeModeControlsKey: InjectionKey<HomeModeControls> = Symbol('home-mode-controls')
+
+export function createHomeModeControls(): HomeModeControls {
+  const mode = ref<HomeMode>(defaultHomeMode)
+  const sceneSelections = ref<Partial<Record<VisualStyleId, string>>>({})
+  const shuffleEnabled = ref(false)
+  const sessionPicked = new Set<VisualStyleId>()
+
+  function applyMode(next: unknown) {
+    mode.value = resolveHomeMode(next)
+    if (typeof document !== 'undefined') document.documentElement.dataset.homeMode = mode.value
+  }
+
+  function setMode(next: HomeMode) {
+    applyMode(next)
+    try { localStorage.setItem(homeModeStorageKey, mode.value) } catch { /* Storage may be disabled. */ }
+  }
+
+  function toggleMode() {
+    setMode(mode.value === 'immersive' ? 'standard' : 'immersive')
+  }
+
+  function loadScenes() {
+    try {
+      const raw = localStorage.getItem(homeSceneStorageKey)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed && typeof parsed === 'object') sceneSelections.value = parsed
+      }
+      shuffleEnabled.value = localStorage.getItem(homeShuffleStorageKey) === '1'
+    } catch { /* Storage may be disabled. */ }
+  }
+
+  function selectScene(styleId: VisualStyleId, sceneId: string) {
+    const valid = sceneForId(styleId, sceneId)
+    sceneSelections.value = { ...sceneSelections.value, [styleId]: valid.id }
+    try { localStorage.setItem(homeSceneStorageKey, JSON.stringify(sceneSelections.value)) } catch {}
+  }
+
+  function cycleScene(styleId: VisualStyleId) {
+    const list = immersiveScenes[styleId] || []
+    if (list.length <= 1) return
+    const current = activeSceneFor(styleId)
+    const idx = list.findIndex(item => item.id === current.id)
+    const next = list[(idx + 1) % list.length]
+    selectScene(styleId, next.id)
+  }
+
+  function setShuffle(enabled: boolean) {
+    shuffleEnabled.value = enabled
+    try { localStorage.setItem(homeShuffleStorageKey, enabled ? '1' : '0') } catch {}
+  }
+
+  function activeSceneFor(styleId: VisualStyleId): ImmersiveScene {
+    const list = immersiveScenes[styleId] || immersiveScenes['paper-coast']
+    if (shuffleEnabled.value && !sessionPicked.has(styleId) && typeof window !== 'undefined') {
+      sessionPicked.add(styleId)
+      const picked = list[Math.floor(Math.random() * list.length)]
+      sceneSelections.value = { ...sceneSelections.value, [styleId]: picked.id }
+      return picked
+    }
+    return sceneForId(styleId, sceneSelections.value[styleId])
+  }
+
+  function syncStorage(event: StorageEvent) {
+    if (event.key === homeModeStorageKey || event.key === null) applyMode(event.newValue)
+    if (event.key === homeSceneStorageKey || event.key === homeShuffleStorageKey || event.key === null) loadScenes()
+  }
+
+  onMounted(() => {
+    applyMode(document.documentElement.dataset.homeMode)
+    try {
+      const stored = localStorage.getItem(homeModeStorageKey)
+      if (stored) applyMode(stored)
+    } catch {}
+    loadScenes()
+    window.addEventListener('storage', syncStorage)
+  })
+
+  onUnmounted(() => window.removeEventListener('storage', syncStorage))
+
+  return {
+    mode,
+    setMode,
+    toggleMode,
+    sceneSelections,
+    shuffleEnabled,
+    selectScene,
+    cycleScene,
+    setShuffle,
+    activeSceneFor,
+  }
+}
+
+export function useHomeModeControls(): HomeModeControls | undefined {
+  return inject(homeModeControlsKey, undefined)
+}

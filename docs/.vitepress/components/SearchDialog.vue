@@ -2,11 +2,21 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useData, useRoute, withBase } from 'vitepress'
 import { data as pages } from '../data/tagged-pages.data'
-import { contextFor, excerpt, queryTerms, searchContent, type SearchDocument } from '../content-catalog'
+import { contextFor, excerpt, newestFirst, queryTerms, searchContent, type ContentEntry, type SearchDocument } from '../content-catalog'
 import { useSearchShortcut } from '../composables/useSearchShortcut'
 import { hasHomeSearch, useVisualStyle } from '../theme/visual-styles'
 import InterfaceIcon from './InterfaceIcon.vue'
 import SearchMatch from './SearchMatch.vue'
+
+type SearchScope = '' | 'papers' | 'research' | 'notes' | 'videos'
+
+const scopes: { id: SearchScope; label: string }[] = [
+  { id: '', label: '全部' },
+  { id: 'papers', label: '论文精读' },
+  { id: 'research', label: '每日调研' },
+  { id: 'notes', label: '学习笔记' },
+  { id: 'videos', label: '视频' },
+]
 
 const { frontmatter } = useData()
 const style = useVisualStyle()
@@ -15,11 +25,39 @@ const shortcutLabel = useSearchShortcut()
 const dialog = ref<HTMLDialogElement>()
 const input = ref<HTMLInputElement>()
 const query = ref('')
+const scope = ref<SearchScope>('')
 const documents = shallowRef<SearchDocument[]>([])
 const loading = ref(false)
 const failed = ref(false)
 const limit = ref(12)
-const results = computed(() => searchContent(pages, documents.value, query.value))
+
+function matchesScope(page: ContentEntry, activeScope: SearchScope): boolean {
+  if (!activeScope) return true
+  if (activeScope === 'notes') return !['papers', 'research', 'videos'].includes(page.section)
+  return page.section === activeScope
+}
+
+const scopedPages = computed(() => pages.filter(page => matchesScope(page, scope.value)))
+const rawResults = computed(() => searchContent(pages, documents.value, query.value))
+const results = computed(() => scope.value ? rawResults.value.filter(r => matchesScope(r.page, scope.value)) : rawResults.value)
+
+const scopeCounts = computed(() => {
+  const source = query.value.trim() ? rawResults.value.map(r => r.page) : pages
+  return Object.fromEntries(scopes.map(s => [s.id, source.filter(p => matchesScope(p, s.id)).length])) as Record<SearchScope, number>
+})
+
+const hotTopics = computed(() => {
+  const counts = new Map<string, number>()
+  for (const page of scopedPages.value) {
+    for (const tag of page.tags) counts.set(tag, (counts.get(tag) || 0) + 1)
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+    .slice(0, 8)
+})
+
+const recentItems = computed(() => [...scopedPages.value].sort(newestFirst).slice(0, 4))
+
 const matchPattern = computed(() => {
   const terms = [...new Set(queryTerms(query.value))].sort((a, b) => b.length - a.length)
   if (!terms.length) return null
@@ -98,7 +136,7 @@ function onDialogKeydown(event: KeyboardEvent) {
     return
   }
   if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return
-  const hits = [...dialog.value!.querySelectorAll<HTMLAnchorElement>('.search-hit > a')]
+  const hits = [...dialog.value!.querySelectorAll<HTMLAnchorElement>('.search-hit > a, .recent-hit')]
   if (!hits.length || !input.value) return
   const targets = [input.value, ...hits]
   const index = targets.findIndex(target => target === document.activeElement)
@@ -111,7 +149,7 @@ function onDialogKeydown(event: KeyboardEvent) {
 function openFirst(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229) return
   event.preventDefault()
-  dialog.value?.querySelector<HTMLAnchorElement>('.search-hit > a')?.click()
+  dialog.value?.querySelector<HTMLAnchorElement>('.search-hit > a, .recent-hit')?.click()
 }
 
 function setQuery(value: string) {
@@ -123,7 +161,7 @@ function openGraphFromSearch() {
   window.dispatchEvent(new Event('seagull-graph'))
 }
 
-watch(query, () => { limit.value = 12 })
+watch([query, scope], () => { limit.value = 12 })
 watch(() => route.path, close)
 onMounted(() => {
   window.addEventListener('keydown', shortcut)
@@ -143,13 +181,31 @@ onUnmounted(() => {
   <dialog ref="dialog" class="search-dialog" aria-label="搜索全部内容" @cancel.prevent="close" @close="restore" @click="($event.target === dialog) && close()" @keydown="onDialogKeydown">
     <header class="search-field">
       <InterfaceIcon name="search" />
-      <input ref="input" v-model="query" aria-label="搜索关键词" placeholder="搜索标题、主题或正文…" type="search" enterkeyhint="search" autocomplete="off" @keydown.enter="openFirst">
+      <input ref="input" v-model="query" aria-label="搜索关键词" placeholder="搜索标题、主题、论文或正文…" type="search" enterkeyhint="search" autocomplete="off" @keydown.enter="openFirst">
       <button v-if="query" type="button" class="search-clear" aria-label="清空搜索" @click="setQuery('')"><span aria-hidden="true">×</span></button>
       <button type="button" class="search-close" aria-label="关闭搜索" @click="close"><kbd class="ui-keycap">Esc</kbd></button>
     </header>
+
+    <div class="search-scopes" role="tablist" aria-label="搜索范围">
+      <button
+        v-for="item in scopes"
+        :key="item.id || 'all'"
+        type="button"
+        role="tab"
+        :aria-selected="scope === item.id"
+        @click="scope = item.id"
+      >
+        <span>{{ item.label }}</span>
+        <small>{{ scopeCounts[item.id] }}</small>
+      </button>
+    </div>
+
     <div class="search-body">
       <template v-if="query.trim()">
-        <p class="search-status" role="status">{{ loading ? '正在加载全文…' : '找到 ' + results.length + ' 项内容' }}<span v-if="failed"> · 全文加载失败，<button @click="load">重试</button></span></p>
+        <p class="search-status" role="status">
+          {{ loading ? '正在加载全文…' : '找到 ' + results.length + ' 项内容' }}
+          <span v-if="failed"> · 全文加载失败，<button type="button" @click="load">重试</button></span>
+        </p>
         <article v-for="{ page, matches } in results.slice(0, limit)" :key="page.url" class="search-hit">
           <a :href="withBase(page.url)" @click="close">
             <span class="search-context">{{ contextFor(page) }}</span>
@@ -164,49 +220,99 @@ onUnmounted(() => {
           </div>
         </article>
         <button v-if="results.length > limit" type="button" class="search-more" @click="limit += 12">再显示 12 项</button>
-        <p v-if="!results.length && !loading" class="search-empty">没有匹配的内容，试试更短的关键词。</p>
+        <p v-if="!results.length && !loading" class="search-no-match">没有匹配的内容，试试更短的关键词或切换上方范围。</p>
       </template>
+
       <div v-else class="search-empty">
-        <p class="search-empty-label">探索主题</p>
-        <div class="search-suggestions"><button v-for="term in ['强化学习', '智能体', '奖励建模', 'Linux']" :key="term" type="button" @click="setQuery(term)"><i aria-hidden="true"></i>{{ term }}</button></div>
-        <div class="search-quick-links">
-          <a :href="withBase('/tags')" @click="close">按栏目和主题浏览全部内容 <span aria-hidden="true">→</span></a>
-          <button type="button" class="search-graph-link" @click="openGraphFromSearch"><InterfaceIcon name="graph" />打开全屏知识星图 <span aria-hidden="true">↗</span></button>
+        <div v-if="hotTopics.length" class="search-block">
+          <p class="search-empty-label">探索主题</p>
+          <div class="search-suggestions">
+            <button v-for="[term, count] in hotTopics" :key="term" type="button" @click="setQuery(term)">
+              <i aria-hidden="true"></i>
+              <span>{{ term }}</span>
+              <small>{{ count }}</small>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="recentItems.length" class="search-block">
+          <p class="search-empty-label">最近更新</p>
+          <div class="recent-list">
+            <a v-for="item in recentItems" :key="item.url" class="recent-hit" :href="withBase(item.url)" @click="close">
+              <span class="recent-copy">
+                <strong>{{ item.title }}</strong>
+                <small>{{ contextFor(item) }}</small>
+              </span>
+              <span class="recent-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>
-    <footer class="search-shortcuts"><span><kbd class="ui-keycap">↑</kbd><kbd class="ui-keycap">↓</kbd> 选择文章</span><span><kbd class="ui-keycap">Enter</kbd> 打开</span><span><kbd class="ui-keycap">Esc</kbd> 关闭</span></footer>
+
+    <footer class="search-shortcuts">
+      <div class="shortcut-hints">
+        <span><kbd class="ui-keycap">↑</kbd><kbd class="ui-keycap">↓</kbd> 选择</span>
+        <span><kbd class="ui-keycap">↵</kbd> 打开</span>
+        <span><kbd class="ui-keycap">Esc</kbd> 关闭</span>
+      </div>
+      <div class="shortcut-links">
+        <a :href="withBase('/tags')" @click="close">全部内容 →</a>
+        <button type="button" class="search-graph-link" @click="openGraphFromSearch"><InterfaceIcon name="graph" />知识星图 ↗</button>
+      </div>
+    </footer>
   </dialog>
 </template>
 
 <style scoped>
 .site-search-trigger { display:inline-flex; align-items:center; justify-content:center; min-height:40px; font-size:13px; white-space:nowrap; }
 .search-dialog {
-  position:fixed; inset:clamp(28px,10vh,100px) 0 auto; margin:0 auto; width:min(680px,calc(100% - 40px)); max-width:100%;
-  max-height:80dvh; padding:0; overflow:hidden; white-space:normal;
-  border:1px solid var(--ui-edge); border-radius:var(--ui-radius-panel); color:var(--vp-c-text-1);
-  background:var(--ui-surface-glass); -webkit-backdrop-filter:blur(20px) saturate(1.2); backdrop-filter:blur(20px) saturate(1.2);
+  position:fixed; inset:clamp(24px,9vh,88px) 0 auto; margin:0 auto; width:min(700px,calc(100% - 32px)); max-width:100%;
+  max-height:82dvh; padding:0; overflow:hidden; white-space:normal;
+  border:1px solid var(--ui-edge); border-radius:16px; color:var(--vp-c-text-1);
+  background:color-mix(in srgb, var(--vp-c-bg) 97%, transparent); -webkit-backdrop-filter:blur(24px) saturate(1.2); backdrop-filter:blur(24px) saturate(1.2);
   box-shadow:var(--ui-sheen), var(--ui-shadow);
 }
 .search-dialog[open] { display:flex; flex-direction:column; }
-.search-dialog::backdrop { background:rgb(11 22 30 / .46); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
-.search-field { position:relative; flex:none; display:flex; align-items:center; gap:10px; padding:10px 14px 10px 20px; border-bottom:1px solid var(--ui-edge); color:var(--vp-c-brand-1); }
+.search-dialog::backdrop { background:rgb(9 14 20 / .48); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+
+.search-field { position:relative; flex:none; display:flex; align-items:center; gap:12px; padding:12px 14px 12px 20px; border-bottom:1px solid color-mix(in srgb, var(--ui-edge) 70%, transparent); color:var(--vp-c-brand-1); }
 .search-field::after {
-  content:''; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--vp-c-brand-1);
+  content:''; position:absolute; left:20px; right:20px; bottom:-1px; height:1.5px; background:var(--vp-c-brand-1);
   transform:scaleX(0); transform-origin:center; pointer-events:none;
 }
 .search-field:focus-within::after { transform:scaleX(1); }
-.search-field input { flex:1; min-width:0; height:42px; appearance:none; border:0; border-radius:0; background:transparent; color:var(--vp-c-text-1); font:inherit; font-size:16px; outline:0; }
-.search-field input::placeholder { color:var(--vp-c-text-2); }
+.search-field input { flex:1; min-width:0; height:40px; appearance:none; border:0; border-radius:0; background:transparent; color:var(--vp-c-text-1); font:inherit; font-size:16px; outline:0; }
+.search-field input::placeholder { color:var(--vp-c-text-2); opacity:.82; }
 .search-field input::-webkit-search-cancel-button { -webkit-appearance:none; }
-.search-field button { display:grid; place-items:center; min-width:40px; min-height:40px; border-radius:var(--ui-radius-sm); color:var(--vp-c-text-2); }
-.search-clear { font-size:22px; line-height:1; }
+.search-field button { display:grid; place-items:center; min-width:36px; min-height:36px; border-radius:8px; color:var(--vp-c-text-2); }
+.search-clear { font-size:20px; line-height:1; }
 .search-field button:hover { background:var(--ui-control-hover); color:var(--vp-c-text-1); }
-.search-body { min-height:0; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; padding-inline:14px; }
-.search-status { font-size:12px; color:var(--vp-c-text-2); margin:12px 8px 6px; }
-.search-hit { border-bottom:1px solid color-mix(in srgb, var(--vp-c-divider) 70%, transparent); padding:4px 0 8px; }
+
+.search-scopes {
+  flex:none; display:flex; align-items:center; gap:6px; overflow-x:auto; scrollbar-width:none;
+  padding:9px 18px; border-bottom:1px solid color-mix(in srgb, var(--ui-edge) 50%, transparent);
+}
+.search-scopes::-webkit-scrollbar { display:none; }
+.search-scopes button {
+  flex:none; display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:3px 11px;
+  border:1px solid transparent; border-radius:999px; background:transparent;
+  color:var(--vp-c-text-2); font-size:12px; line-height:1.4;
+}
+.search-scopes button small { font-size:11px; opacity:.68; font-variant-numeric:tabular-nums; }
+.search-scopes button:hover { color:var(--vp-c-text-1); background:var(--ui-control-hover); }
+.search-scopes button[aria-selected='true'] {
+  color:var(--vp-c-brand-1);
+  background:color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent);
+  border-color:color-mix(in srgb, var(--vp-c-brand-1) 36%, transparent);
+  font-weight:600;
+}
+
+.search-body { min-height:0; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; padding:6px 14px 12px; }
+.search-status { font-size:12px; color:var(--vp-c-text-2); margin:10px 8px 6px; }
+.search-hit { border-bottom:1px solid color-mix(in srgb, var(--vp-c-divider) 55%, transparent); padding:4px 0 8px; }
 .search-hit:last-of-type { border:0; }
-.search-hit > a { display:block; padding:10px 12px; border-inline-start:3px solid transparent; border-radius:var(--ui-radius); }
+.search-hit > a { display:block; padding:10px 12px; border-inline-start:2.5px solid transparent; border-radius:8px; text-decoration:none; color:var(--vp-c-text-1); }
 .search-hit a:hover, .search-hit a:focus-visible { background:var(--ui-control-hover); }
 .search-hit > a:is(:hover,:focus-visible) { border-inline-start-color:var(--vp-c-brand-1); }
 .search-hit > a:focus-visible { background:var(--ui-control-active); outline-offset:-2px; }
@@ -214,52 +320,74 @@ onUnmounted(() => {
 .search-enter-hint { opacity:0; transform:translateX(-4px); flex:none; }
 .search-hit > a:is(:hover,:focus-visible) .search-enter-hint { opacity:.9; transform:none; }
 .search-context { display:block; color:var(--vp-c-brand-1); font-size:11px; line-height:1.5; letter-spacing:.02em; }
-.search-hit strong { display:block; font-size:16px; line-height:1.55; font-weight:600; }
+.search-hit strong { display:block; font-size:15px; line-height:1.55; font-weight:600; }
 .search-hit p { margin:3px 0 0; font-size:13px; line-height:1.7; color:var(--vp-c-text-2); }
-.search-hit :deep(mark) { padding:0 3px; border-radius:3px; background:color-mix(in srgb, var(--vp-c-brand-1) 20%, transparent); color:inherit; }
+.search-hit :deep(mark) { padding:0 3px; border-radius:3px; background:color-mix(in srgb, var(--vp-c-brand-1) 22%, transparent); color:inherit; }
 .search-passages { margin:3px 8px 0 18px; padding-left:10px; border-inline-start:1px solid var(--ui-edge); }
-.search-passages a { display:block; padding:6px 8px; border-radius:var(--ui-radius-sm); font-size:13px; color:var(--vp-c-brand-1); }
-.search-passages small { display:block; margin-top:3px; font-size:12px; line-height:1.7; color:var(--vp-c-text-2); }
-.search-empty { padding:18px 8px 20px; color:var(--vp-c-text-2); font-size:13px; line-height:1.7; }
-.search-empty-label { margin:0; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--vp-c-text-3); }
-.search-suggestions { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 16px; }
+.search-passages a { display:block; padding:6px 8px; border-radius:6px; font-size:13px; color:var(--vp-c-brand-1); text-decoration:none; }
+.search-passages small { display:block; margin-top:3px; font-size:12px; line-height:1.65; color:var(--vp-c-text-2); }
+
+.search-empty { padding:12px 6px 8px; display:flex; flex-direction:column; gap:18px; }
+.search-no-match { padding:24px 8px; margin:0; color:var(--vp-c-text-2); font-size:13px; text-align:center; }
+.search-empty-label { margin:0 0 10px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--vp-c-text-3); }
+.search-suggestions { display:flex; flex-wrap:wrap; gap:8px; }
 .search-suggestions button {
-  display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:5px 14px;
-  color:var(--vp-c-text-1); background:var(--ui-control-bg); border:1px solid var(--ui-edge);
-  border-radius:var(--ui-radius-pill); box-shadow:var(--ui-sheen);
+  display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:4px 12px;
+  color:var(--vp-c-text-1);
+  background:color-mix(in srgb, var(--vp-c-text-1) 6%, transparent);
+  border:1px solid color-mix(in srgb, var(--vp-c-divider) 85%, transparent);
+  border-radius:999px; font-size:12.5px; line-height:1.4;
 }
-.search-suggestions button i { width:6px; height:6px; border-radius:50%; background:var(--vp-c-brand-1); opacity:.72; }
-.search-suggestions button:is(:hover,:focus-visible) { background:var(--ui-control-hover); border-color:var(--vp-c-brand-1); }
+.search-suggestions button i { width:5px; height:5px; border-radius:50%; background:var(--vp-c-brand-1); opacity:.8; }
+.search-suggestions button small { font-size:11px; color:var(--vp-c-text-3); font-variant-numeric:tabular-nums; }
+.search-suggestions button:is(:hover,:focus-visible) {
+  background:color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent);
+  border-color:color-mix(in srgb, var(--vp-c-brand-1) 52%, transparent);
+  color:var(--vp-c-text-1);
+}
 .search-suggestions button:is(:hover,:focus-visible) i { opacity:1; }
-.search-suggestions button:active { background:var(--ui-control-active); }
-.search-quick-links {
-  display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px;
-  padding-top:12px; border-top:1px solid color-mix(in srgb, var(--ui-edge) 65%, transparent);
+
+.recent-list { display:grid; gap:2px; }
+.recent-hit {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:9px 10px; border-radius:8px; text-decoration:none; color:var(--vp-c-text-1);
 }
-.search-empty a,.search-graph-link,.search-status button,.search-more { color:var(--vp-c-brand-1); }
-.search-empty a,.search-graph-link { display:inline-flex; align-items:center; gap:6px; min-height:36px; font-size:13px; }
-.search-empty a:hover,.search-graph-link:hover { text-decoration:underline; text-underline-offset:.22em; }
-.search-more { display:block; margin:10px auto; padding:8px 16px; }
-.search-shortcuts { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:16px; padding:9px 20px; border-top:1px solid var(--ui-edge); background:color-mix(in srgb, var(--ui-control-bg) 52%, transparent); color:var(--vp-c-text-2); font-size:11px; }
-.search-shortcuts span { display:inline-flex; align-items:center; gap:4px; }
+.recent-hit:is(:hover,:focus-visible) { background:var(--ui-control-hover); }
+.recent-copy { min-width:0; display:flex; flex-direction:column; gap:2px; }
+.recent-copy strong { font-size:14px; font-weight:550; line-height:1.45; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.recent-copy small { font-size:11.5px; color:var(--vp-c-text-2); }
+.recent-arrow { flex:none; font-size:13px; color:var(--vp-c-brand-1); opacity:.65; }
+.recent-hit:is(:hover,:focus-visible) .recent-arrow { opacity:1; transform:translate(1.5px,-1.5px); }
+
+.search-status button, .search-more { color:var(--vp-c-brand-1); }
+.search-more { display:block; margin:10px auto; padding:8px 16px; border-radius:999px; font-size:13px; }
+.search-more:hover { background:var(--ui-control-hover); }
+
+.search-shortcuts {
+  flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px;
+  padding:10px 18px; border-top:1px solid color-mix(in srgb, var(--ui-edge) 58%, transparent);
+  background:color-mix(in srgb, var(--vp-c-bg-alt) 55%, transparent);
+  color:var(--vp-c-text-2); font-size:11.5px;
+}
+.shortcut-hints, .shortcut-links { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.shortcut-hints span { display:inline-flex; align-items:center; gap:4px; }
+.shortcut-links a, .search-graph-link {
+  display:inline-flex; align-items:center; gap:5px; color:var(--vp-c-brand-1);
+  text-decoration:none; font-size:12px; font-weight:500; padding:3px 6px; border-radius:6px;
+}
+.shortcut-links a:hover, .search-graph-link:hover { background:var(--ui-control-hover); }
+
 @media (prefers-reduced-motion:no-preference) {
   .search-field::after { transition:transform 260ms var(--ui-ease-out); }
-  .search-hit > a { transition:background-color 150ms var(--ui-ease-out), border-color 160ms var(--ui-ease-out); }
-  .search-enter-hint { transition:opacity 160ms var(--ui-ease-out), transform 180ms var(--ui-ease-out); }
+  .search-hit > a, .recent-hit, .search-scopes button { transition:background-color 150ms var(--ui-ease-out), border-color 160ms var(--ui-ease-out), color 150ms var(--ui-ease-out); }
+  .search-enter-hint, .recent-arrow { transition:opacity 160ms var(--ui-ease-out), transform 180ms var(--ui-ease-out); }
   .search-suggestions button, .search-field button { transition:background-color 150ms var(--ui-ease-out), border-color 150ms var(--ui-ease-out), transform 180ms var(--ui-ease-spring); }
-  .search-suggestions button:hover { transform:translateY(-1.5px); }
-  .search-suggestions button:active { transform:scale(.97); }
-  @supports (transition-behavior:allow-discrete) {
-    .search-dialog:not([open]), .search-dialog:not([open])::backdrop {
-      opacity:0; pointer-events:none;
-      transition:opacity 130ms var(--ui-ease-out), display 130ms allow-discrete, overlay 130ms allow-discrete;
-    }
-  }
+  .search-suggestions button:hover { transform:translateY(-1px); }
 }
-@media (max-width:767px) {
-  .search-dialog { inset:var(--search-visible-top,0px) 0 auto; width:100%; max-height:var(--search-visible-height,100dvh); border-inline:0; border-top:0; border-radius:0 0 var(--ui-radius-panel) var(--ui-radius-panel); }
-  .search-field { gap:5px; padding:calc(4px + env(safe-area-inset-top)) 8px 4px 14px; }
-  .search-body { padding-inline:8px; }
-  .search-shortcuts { padding:6px 14px max(6px,env(safe-area-inset-bottom)); gap:12px; }
+@media (max-width:639px) {
+  .search-dialog { inset:calc(var(--search-visible-top,0px) + 10px) 10px auto; width:auto; max-height:calc(var(--search-visible-height,100dvh) - 20px); border-radius:14px; }
+  .search-field { padding:8px 10px 8px 14px; }
+  .search-scopes { padding:8px 12px; }
+  .shortcut-hints { display:none; }
 }
 </style>

@@ -2,8 +2,9 @@
   <header class="grace-hero">
     <h1 class="seagull-hero-wordmark" aria-label="Seagull"><span aria-hidden="true">S<span class="wordmark-e">E</span><span class="wordmark-a">A</span>GULL</span></h1>
     <nav aria-label="本页跳转">
-      <a href="#grace-home-directory">栏目索引</a>
-      <a href="#grace-journal-heading">每日调研</a>
+      <a href="#home-atlas">知识星图</a>
+      <a href="#home-readings">论文与调研</a>
+      <a href="#video-gallery-title">科普视频</a>
     </nav>
   </header>
 </template>

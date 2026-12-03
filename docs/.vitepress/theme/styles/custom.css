@@ -152,3 +152,7 @@ button,summary,select { cursor:pointer; }
   }
 }
 @media print { .reading-progress,.reader-tools,.reader-toc { display:none; } }
+html.immersive-home-lock { overflow:hidden; }
+.Layout.immersive-home-active > :is(.VPNav,.VPContent,.VPFooter) { visibility:hidden; pointer-events:none; }
+.Layout.immersive-home-active :is(.search-dialog[open],.style-book[open]) { visibility:visible; pointer-events:auto; }
+html[data-home-mode='immersive'] .Layout:has(.VPHome):not(.immersive-home-active) > :is(.VPNav,.VPContent,.VPFooter) { visibility:hidden; }

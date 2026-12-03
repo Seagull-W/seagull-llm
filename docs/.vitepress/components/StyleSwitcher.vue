@@ -3,7 +3,6 @@ import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from '
 import { useData, useRoute, withBase } from 'vitepress'
 import { visualStyles, visualStyleControlsKey, useVisualStyle, type VisualStyleId } from '../theme/visual-styles'
 import { cancelPicturePreview, changeAppearance, previewAppearancePicture, warmAppearancePicture } from '../theme/appearance-motion'
-import PixelWordmark from './PixelWordmark.vue'
 import ReaderIcon from './ReaderIcon.vue'
 
 const controls = inject(visualStyleControlsKey)
@@ -97,8 +96,8 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
             @pointerenter="previewAppearancePicture(style, isDark)" @pointerleave="cancelPicturePreview"
             @focus="previewAppearancePicture(style, isDark)" @blur="cancelPicturePreview" @click="choose(id)">
             <span class="cover-scene" aria-hidden="true">
-              <img class="cover-art" :src="withBase(dark ? style.assets.coverDark : style.assets.coverLight)" alt="" width="260" height="180" decoding="async" />
-              <span class="cover-brand"><PixelWordmark v-if="id === 'pixel-voyage'" /><span v-else>Seagull</span></span>
+              <img class="cover-art" :src="withBase(dark ? style.assets.coverDark : style.assets.coverLight)" alt="" width="260" height="200" decoding="sync" fetchpriority="high" />
+              <span class="cover-brand"><span>Seagull</span></span>
               <span class="cover-horizon"></span>
             </span>
             <span class="cover-caption"><strong>{{ style.name }}</strong><span v-if="current.id === id" class="cover-current"><ReaderIcon name="check" />使用中</span></span>
@@ -120,10 +119,9 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
 .miniature-back,.miniature-front { position:absolute; display:block; inset:4px 3px 3px 2px; border:1px solid var(--vp-c-divider); border-radius:2px; transform-origin:50% 85%; transition:transform .2s; }
 .miniature-back { background:var(--vp-c-brand-1); opacity:.55; transform:translate(3px,-2px) rotate(12deg); }
 .miniature-front { display:grid; place-items:center; background:var(--preview-paper); transform:rotate(-8deg); }
-.miniature-front[data-style='pixel-voyage'] { background:#193967; border-color:#7993b4; }
+.miniature-front[data-style='pixel-voyage'] { background:#1d1517; border-color:#c68a52; }
 .miniature-front[data-style='grace-archive'] { background:#282820; border-color:#9c8154; }
 .miniature-front img { width:20px; height:20px; }
-.miniature-front[data-style='pixel-voyage'] img { image-rendering:pixelated; }
 .style-trigger:is(:hover,:focus-visible) .miniature-back { transform:translate(6px,-3px) rotate(19deg); }
 .style-trigger:is(:hover,:focus-visible) .miniature-front { transform:translate(-2px,0) rotate(-13deg); }
 .style-book { position:fixed; inset:calc(var(--vp-nav-height) + 16px) 24px auto auto; width:860px; max-width:calc(100vw - 32px); max-height:calc(100dvh - var(--vp-nav-height) - 32px); margin:0; padding:24px 26px 28px; overflow:auto; overscroll-behavior:contain; border:1px solid var(--vp-c-divider); border-radius:12px; background:var(--vp-c-bg-alt); color:var(--vp-c-text-1); box-shadow:0 16px 64px #14223030; white-space:normal; }
@@ -138,7 +136,6 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
 .style-cover { display:block; min-width:0; padding:6px 0 0; border:0; border-radius:4px; background:transparent; color:inherit; text-align:left; font-family:var(--vp-font-family-base); white-space:normal; cursor:pointer; }
 .cover-scene { position:relative; display:block; height:166px; margin:0 4px 18px; overflow:hidden; isolation:isolate; border-radius:3px 8px 8px 3px; background:var(--preview-paper); box-shadow:1px 2px 0 var(--vp-c-divider),3px 4px 0 var(--vp-c-bg-soft),0 6px 12px #14223016; transform:rotate(-3deg); transform-origin:8px 85%; transition:transform .2s,box-shadow .2s; }
 .cover-scene::after { content:''; position:absolute; inset:0 auto 0 7px; width:1px; background:#26364a1c; box-shadow:1px 0 #ffffff30; }
-.style-cover[data-style='pixel-voyage'] .cover-scene { background:#193967; border-radius:2px; transform:rotate(3deg); }
 .cover-art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:70% center; }
 .style-cover[data-style='along-the-way'] .cover-art { object-position:55% 60%; }
 .style-cover[data-style='along-the-way'] .cover-scene { transform:rotate(-2deg); border-radius:2px; }
@@ -146,18 +143,22 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
 .style-cover[data-style='along-the-way'] .cover-brand { color:#f1eee3; z-index:2; }
 .style-cover[data-style='along-the-way'] .cover-horizon { background:#f1eee3; }
 .style-cover[data-style='grace-archive'] .cover-scene { background:#282820; border-radius:2px 4px 4px 2px; transform:rotate(1.5deg); }
-.style-cover[data-style='grace-archive'] .cover-art { object-position:70% center; }
+.style-cover[data-style='grace-archive'] .cover-art { object-position:center 44%; }
 .style-cover[data-style='grace-archive'] .cover-scene::before { content:''; position:absolute; z-index:1; inset:0; background:linear-gradient(0deg,#191a15e8,transparent 65%); }
 .style-cover[data-style='grace-archive'] .cover-scene::after { inset:6px 7px 6px 9px; width:auto; z-index:2; border:1px solid #dbc28b8c; background:none; box-shadow:inset 3px 0 #292a2399; }
 .style-cover[data-style='grace-archive'] .cover-brand { inset:auto 12px 18px; z-index:2; color:#f0dab1; font:small-caps 19px/1 Georgia,serif; letter-spacing:.09em; text-align:center; }
 .style-cover[data-style='grace-archive'] .cover-horizon { display:none; }
-.style-cover[data-style='pixel-voyage'] .cover-art { object-position:55% 65%; image-rendering:pixelated; }
-.is-night .style-cover[data-style='pixel-voyage'] .cover-art { filter:brightness(.78); }
-.cover-brand { position:absolute; top:18px; left:19px; color:var(--preview-ink); font:25px/1 Georgia,serif; }
-.style-cover[data-style='pixel-voyage'] .cover-brand { right:12px; color:#f4f8ff; }
-.style-cover .cover-brand .pixel-wordmark { display:block; width:123px; max-width:100%; height:auto; }
-.cover-horizon { position:absolute; bottom:14px; left:18px; width:24px; height:1px; background:var(--preview-ink); opacity:.5; }
+.style-cover[data-style='paper-coast'] .cover-art { object-position:center 46%; }
+.is-night .style-cover[data-style='paper-coast'] .cover-brand { color:#e8f5f6; text-shadow:0 1px 10px #06181ec0; }
+.is-night .style-cover[data-style='paper-coast'] .cover-horizon { background:#a8dbe0; }
+.style-cover[data-style='pixel-voyage'] .cover-scene { background:#1a1316; border-radius:2px 4px 4px 2px; transform:rotate(2deg); }
+.style-cover[data-style='pixel-voyage'] .cover-art { object-position:center 42%; }
+.style-cover[data-style='pixel-voyage'] .cover-scene::before { content:''; position:absolute; z-index:1; inset:0; background:linear-gradient(0deg,#181113e6,transparent 62%); }
+.style-cover[data-style='pixel-voyage'] .cover-scene::after { inset:6px 7px 6px 9px; width:auto; z-index:2; border:1px solid #df9b6285; background:none; box-shadow:inset 3px 0 #26191ca8; }
+.style-cover[data-style='pixel-voyage'] .cover-brand { inset:auto 12px 18px; z-index:2; color:#f7dfbe; font:small-caps 19px/1 Georgia,serif; letter-spacing:.09em; text-align:center; }
 .style-cover[data-style='pixel-voyage'] .cover-horizon { display:none; }
+.cover-brand { position:absolute; top:18px; left:19px; color:var(--preview-ink); font:25px/1 Georgia,serif; }
+.cover-horizon { position:absolute; bottom:14px; left:18px; width:24px; height:1px; background:var(--preview-ink); opacity:.5; }
 .cover-caption { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; justify-content:space-between; }
 .cover-caption strong { font:600 15px/1.6 var(--vp-font-family-base); }
 .cover-current { display:inline-flex; align-items:center; gap:3px; color:var(--vp-c-brand-1); font-size:10px; }
@@ -188,7 +189,6 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
   .cover-caption { align-self:end; }
   .cover-description { align-self:start; }
   .style-cover .cover-brand { top:12px; left:12px; font-size:20px; }
-  .style-cover .cover-brand .pixel-wordmark { width:80px; }
 }
 @media(prefers-reduced-motion:reduce) {
   .miniature-back,.miniature-front,.cover-scene { transition:none; }

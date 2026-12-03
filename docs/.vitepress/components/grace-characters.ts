@@ -12,7 +12,7 @@ export const graceParties = [
 export const graceCharacters = graceParties.flat()
 const readingArt = '/images/grace-archive/reading-figures/'
 export const graceReadingPortraits = {
-  day: [readingArt + 'millicent-portrait.webp', readingArt + 'melina-grace.webp', readingArt + 'marika-gold.webp'],
+  day: [readingArt + 'marika-gold.webp', readingArt + 'melina-grace.webp'],
   night: [readingArt + 'ranni-moon.webp', readingArt + 'melina-dusk.webp'],
 }
 

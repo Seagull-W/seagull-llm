@@ -31,15 +31,15 @@ export function styleImageGroups(style: VisualStyle): Record<string, string | un
 // A style is a coordinated asset set, not a light/dark theme. Add complete sets here.
 export const visualStyles = {
   'paper-coast': {
-    id: 'paper-coast', name: '剪纸', version: 1.1, iconSet: 'paper',
+    id: 'paper-coast', name: '剪纸', version: 1.2, iconSet: 'paper',
     description: '纸页、海风与留白', collectionTitle: '分册目录', closingTitle: '卷尾',
     assets: {
       logo: '/logo-paper-coast.svg',
-      heroLight: '/images/home/hero-light.webp',
-      heroDark: '/images/home/hero-dark.webp',
+      heroLight: '/images/home/immersive/mist-gull-day.webp',
+      heroDark: '/images/home/immersive/mist-gull-night.webp',
       mobile: '/images/home/gull-mobile.webp',
-      coverLight: '/images/home/cover-light.webp',
-      coverDark: '/images/home/cover-dark.webp',
+      coverLight: '/images/home/cover-paper-day.webp',
+      coverDark: '/images/home/cover-paper-night.webp',
       closing: '/images/home/closing/paper-tide-day.webp',
       closingDark: '/images/home/closing/paper-tide-night.webp',
       closingMobile: '/images/home/closing/paper-tide-day-small.webp',
@@ -47,18 +47,19 @@ export const visualStyles = {
     },
   },
   'pixel-voyage': {
-    id: 'pixel-voyage', name: '雪山', version: 1.6, iconSet: 'pixel',
-    description: '雪峰、云丝与细像素', collectionTitle: '栏目', closingTitle: '返航',
+    id: 'pixel-voyage', name: '怪物猎人', version: 2.0, iconSet: 'pixel',
+    description: '古龙、太刀与狩猎场', collectionTitle: '狩猎栏目', closingTitle: '归巢',
     assets: {
-      logo: '/logo-pixel-voyage.svg',
-      heroLight: '/images/pixel-voyage/snowpeak-wide.webp',
-      heroDark: '/images/pixel-voyage/snowpeak-wide.webp',
-      mobile: '/images/pixel-voyage/snowpeak-portrait.webp',
+      logo: '/logo-monster-hunter.svg',
+      heroLight: '/images/monster-hunter/immersive/zinogre-thunder-2k.webp',
+      heroDark: '/images/monster-hunter/immersive/fatalis-schrade.webp',
+      mobile: '/images/monster-hunter/immersive/zinogre-thunder-2k.webp',
+      mobileDark: '/images/monster-hunter/immersive/fatalis-schrade.webp',
       shuffleDie: '/images/pixel-voyage/cliff-dice.png',
-      coverLight: '/snowpeak-cover.webp',
-      coverDark: '/snowpeak-cover.webp',
-      closing: '/images/pixel-voyage/closing/mountain-day.png',
-      closingDark: '/images/pixel-voyage/closing/mountain-night.png',
+      coverLight: '/images/monster-hunter/cover-mh-day.webp',
+      coverDark: '/images/monster-hunter/cover-mh-night.webp',
+      closing: '/images/monster-hunter/immersive/hinoa-minoto-sakura.webp',
+      closingDark: '/images/monster-hunter/immersive/longsword-kamura-2k.webp',
     },
     icons: Object.fromEntries(Object.entries({ cs336: 'chip', 'rl-book': 'repeat', 'westlake-rl': 'book', papers: 'papers', research: 'magnifier', 'rust-notes': 'terminal', 'linux-notes': 'layers', videos: 'play', tags: 'tag' }).map(([section, icon]) => [section, `/images/pixel-voyage/icons/${icon}.png`])),
     sectionArt: Object.fromEntries(Object.entries({ cs336: 'learning', 'rl-book': 'learning', 'westlake-rl': 'learning', papers: 'reading', research: 'reading', tags: 'reading', 'rust-notes': 'systems', 'linux-notes': 'systems' }).map(([section, art]) => [section, `/images/pixel-voyage/${art}.png`])),
@@ -91,16 +92,16 @@ export const visualStyles = {
     },
   },
   'grace-archive': {
-    id: 'grace-archive', name: '艾尔登法环', version: 1.1, iconSet: 'grace',
-    description: '亚坛晴昼与艾雷月夜', collectionTitle: '栏目索引', closingTitle: '卷末印记',
+    id: 'grace-archive', name: '艾尔登法环', version: 1.2, iconSet: 'grace',
+    description: '幽影黄金与群星暗月', collectionTitle: '栏目索引', closingTitle: '卷末印记',
     assets: {
       logo: '/logo-grace-archive.svg',
-      heroLight: '/images/grace-archive/discovery/lands-between-day.webp',
-      heroDark: '/images/grace-archive/discovery/elleh-night.webp',
-      mobile: '/images/grace-archive/discovery/lands-between-day-small.webp',
-      mobileDark: '/images/grace-archive/discovery/elleh-night-small.webp',
-      coverLight: '/images/grace-archive/cover-light.webp',
-      coverDark: '/images/grace-archive/cover-dark.webp',
+      heroLight: '/images/grace-archive/immersive/scadutree-2k.webp',
+      heroDark: '/images/grace-archive/immersive/ranni-stars-hd.webp',
+      mobile: '/images/grace-archive/immersive/scadutree-2k.webp',
+      mobileDark: '/images/grace-archive/immersive/ranni-stars-hd.webp',
+      coverLight: '/images/grace-archive/cover-grace-day.webp',
+      coverDark: '/images/grace-archive/cover-grace-night.webp',
       closing: '/images/grace-archive/closing/rest-day.webp',
       closingDark: '/images/grace-archive/closing/rest-night.webp',
       closingMobile: '/images/grace-archive/closing/rest-day-small.webp',
@@ -146,7 +147,9 @@ export function closingImageFor(style: VisualStyle, dark: boolean, mobile = fals
 // Runs before stylesheets and VitePress's own appearance script, so use the
 // persisted preference (or the system scheme) rather than the initial DOM.
 export function pageArtPreload(base: string, resolveImage: (path: string) => string = themeImagePath, isHome = true) {
-  const styles = isHome ? Object.values(visualStyles) : [visualStyles['grace-archive']]
+  const styles = isHome
+    ? Object.values(visualStyles)
+    : [visualStyles['grace-archive'], visualStyles['pixel-voyage'], visualStyles['paper-coast']]
   const paths = Object.fromEntries(styles.map(style => [
     style.id,
     [false, true].map(mobile => [false, true].map(dark =>
@@ -159,14 +162,16 @@ export function pageArtPreload(base: string, resolveImage: (path: string) => str
       style=localStorage.getItem('${visualStyleStorageKey}');
       scheme=localStorage.getItem('vitepress-theme-appearance');
     } catch {}
-    const sources=Object.hasOwn(paths,style)?paths[style]:paths['${defaultVisualStyle}'];
+    const known=${JSON.stringify(Object.keys(visualStyles))};
+    const active=known.includes(style)?style:'${defaultVisualStyle}';
+    const sources=Object.hasOwn(paths,active)?paths[active]:undefined;
     if (!sources) return;
     const dark=!scheme||scheme==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:scheme==='dark';
     const link=document.createElement('link');
     link.rel='preload';
     link.as='image';
     link.fetchPriority='high';
-    link.href=sources[+matchMedia(style==='grace-archive'?'${gracePortraitMedia}':'${heroMobileMedia}').matches][+dark];
+    link.href=sources[+matchMedia(active==='grace-archive'?'${gracePortraitMedia}':'${heroMobileMedia}').matches][+dark];
     document.head.appendChild(link);
   })()`
 }

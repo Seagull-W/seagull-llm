@@ -65,7 +65,7 @@
   .Layout[data-visual-style='paper-coast'] .reader-drawer { --panel-origin: translateX(-16px); }
 
   .Layout[data-visual-style='pixel-voyage'] :is(.search-dialog,.reader-drawer,.style-book)[open] {
-    animation: pixel-panel-arrives 120ms steps(3, end);
+    animation: paper-panel-arrives 210ms var(--ui-ease-out);
   }
   .Layout[data-visual-style='pixel-voyage'] { --panel-drop: -6px; }
   .Layout[data-visual-style='pixel-voyage'] .reader-drawer { --panel-origin: translateX(-6px); }

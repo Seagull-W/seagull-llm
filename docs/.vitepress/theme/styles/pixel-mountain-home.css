@@ -1,75 +1,60 @@
-/* A single reading panel leaves the ridge visible while the page scrolls. */
+/* Standard homepage layout for Monster Hunter (style id: pixel-voyage).
+   Full-width centered frosted panels over the fixed 2K hunting vista. */
 .Layout.pixel-mountain-home {
   isolation: isolate;
-  background: var(--mountain-sky);
-  --mountain-gutter: max(5vw, calc((100% - 1440px) / 2));
-  --mountain-measure: min(636px, 45vw);
-  --mountain-section-gap: clamp(32px, 4vw, 52px);
+  background: transparent;
 }
-.pixel-mountain-world { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.pixel-mountain-world img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 63% 65%; image-rendering: pixelated; transition: filter 360ms ease; }
-.dark .pixel-mountain-world img { filter: brightness(.56) contrast(1.08) saturate(.84) hue-rotate(4deg); }
-.dark .pixel-mountain-world::after {
-  content: ''; position: absolute; inset: 0;
-  background: radial-gradient(ellipse at 72% 68%, transparent 14%, rgb(8 16 42 / .48) 100%),
-    linear-gradient(to bottom, rgb(7 16 42 / .56), rgb(22 42 78 / .18) 58%, rgb(6 14 32 / .44));
-}
-
-/* Blur the bar rather than the nav wrapper, which also contains the mobile menu. */
-.Layout.pixel-mountain-home .VPNav .VPNavBar.home,
-.Layout.pixel-mountain-home .VPFooter {
-  background: var(--mountain-bar);
-  color: var(--vp-c-text-1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
-  backdrop-filter: blur(14px) saturate(1.12);
-}
-.Layout.pixel-mountain-home .VPNav .VPNavBar.home { border-bottom: 1px solid var(--mountain-rule); }
-.Layout.pixel-mountain-home .VPNavBar .content-body { background: transparent; }
-.pixel-mountain-home .VPNavBar .visual-logo { filter: none; }
-.Layout.pixel-mountain-home .VPFooter { border-top: 1px solid var(--mountain-rule); box-shadow: none; }
 .pixel-mountain-home .VPHome { margin-bottom: 0; }
-
 .pixel-mountain-home .VPHome .VPHero {
-  margin: 0; padding: clamp(36px, 6vh, 76px) var(--mountain-gutter) clamp(28px, 5vh, 60px);
+  margin: 0;
+  padding: clamp(28px, 4.5vh, 52px) 32px clamp(18px, 3vh, 30px);
 }
-.pixel-mountain-home .VPHome .VPHero .container { max-width: none; }
-.pixel-mountain-home .home-illustrated-hero { min-height: 0; overflow: visible; background: transparent; border: 0; }
-.pixel-mountain-home .home-illustrated-hero .hero-copy { width: auto; padding: 0; }
+.pixel-mountain-home .VPHome .VPHero .container { max-width: 1120px; }
+.pixel-mountain-home .home-illustrated-hero {
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+}
+.pixel-mountain-home .home-illustrated-hero .hero-copy {
+  width: auto;
+  padding: 8px 0 4px;
+}
 .pixel-mountain-home .seagull-hero-wordmark {
-  font-size: clamp(70px, 7.2vw, 118px); line-height: .98; color: #f4f8ff;
-  text-shadow: 0 4px 20px rgb(7 22 47 / .24);
+  font-size: clamp(54px, 6.2vw, 84px);
+  line-height: 1.02;
+  color: #fff6e8;
+  text-shadow: 0 4px 24px rgba(10, 6, 8, 0.52);
 }
-.pixel-mountain-home .VPHome > .vp-doc {
-  width: auto; max-width: none; margin: 0 var(--mountain-gutter); padding: 0 0 var(--mountain-section-gap);
+.pixel-mountain-home .seagull-hero-title {
+  color: #f4e6d2;
+  text-shadow: 0 2px 14px rgba(10, 6, 8, 0.56);
 }
-.pixel-mountain-home .format-home {
-  box-sizing: border-box; width: var(--mountain-measure); max-width: 100%;
-  padding: clamp(22px, 2.6vw, 36px);
-  color: var(--vp-c-text-1); background: var(--mountain-board); border: 1px solid var(--mountain-rule);
-  box-shadow: inset 0 1px 0 var(--mountain-glint), var(--mountain-shadow);
-  -webkit-backdrop-filter: blur(20px) saturate(1.26);
-  backdrop-filter: blur(20px) saturate(1.26);
+.pixel-mountain-home .seagull-hero-tagline {
+  color: rgba(244, 230, 210, 0.84);
+  text-shadow: 0 1px 10px rgba(10, 6, 8, 0.55);
 }
-.pixel-mountain-home .VPHome .pixel-journal { display: block; margin-top: var(--mountain-section-gap); padding: 0; border: 0; }
-.pixel-mountain-home .VPHome .pixel-journal h2 { padding-bottom: 10px; border-bottom: 1px solid var(--vp-c-divider); font: 600 clamp(24px,2vw,32px)/1.35 'Seagull Academic Serif', SimSun, serif; }
-.pixel-mountain-home .pixel-journal ul { gap: 0; }
-.pixel-mountain-home .pixel-journal li { gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--vp-c-divider); }
-.pixel-mountain-home .pixel-journal li a { font-weight: 400; }
-.pixel-mountain-home .VPHome .video-gallery { padding: var(--mountain-section-gap) 0 0; }
-.pixel-mountain-home .video-gallery .gallery-header { border: 0; padding: 0 0 10px; margin-bottom: 14px; border-bottom: 1px solid var(--vp-c-divider); }
-.pixel-mountain-home .video-gallery .gallery-header h2 { font: 600 clamp(24px,2vw,32px)/1.35 'Seagull Academic Serif', SimSun, serif; }
-.pixel-mountain-home .video-gallery .gallery-header h2::before { content: none; }
-.pixel-mountain-home .VPHome .video-gallery .gallery-intro { display: none; }
+.pixel-mountain-home .VPHome .video-gallery .gallery-header,
+.pixel-mountain-home .home-colophon .closing-line {
+  padding: 12px 18px;
+  border-radius: 8px;
+  border: 1px solid rgba(224, 158, 104, 0.28);
+  background: rgba(24, 19, 22, 0.84);
+  color: #f2eae0;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.pixel-mountain-home .VPHome .video-gallery .gallery-header h2,
+.pixel-mountain-home .VPHome .video-gallery .gallery-header .gallery-intro {
+  color: #f2eae0;
+}
+.pixel-mountain-home .VPHome .video-gallery .gallery-header .gallery-intro { opacity: 0.78; }
+.pixel-mountain-home .VPHome .video-gallery .gallery-header .gallery-link,
+.pixel-mountain-home .home-colophon .closing-line :is(a, button) {
+  color: var(--mh-panel-gold);
+}
 
-@media (min-width: 640px) and (max-width: 1000px) {
-  .Layout.pixel-mountain-home { --mountain-measure: clamp(370px, 54vw, 520px); }
-}
-@media (max-width: 639px) {
-  .Layout.pixel-mountain-home { --mountain-gutter: clamp(16px, 5vw, 28px); --mountain-measure: 100%; --mountain-section-gap: 32px; }
-  .pixel-mountain-world img { object-position: 18% 52%; }
-  /* The summit sits roughly 72% down the portrait. Keep it above the sheet edge. */
-  .pixel-mountain-home .VPHome .VPHero { min-height: calc(83svh - var(--vp-nav-height)); padding-block: clamp(32px, 6svh, 52px) 20px; }
-  .pixel-mountain-home .seagull-hero-wordmark { font-size: clamp(48px, 13vw, 76px); }
-  .pixel-mountain-home .VPHome > .vp-doc { margin: 0; padding: 0; }
-  .pixel-mountain-home .format-home { border-inline: 0; padding: 22px var(--mountain-gutter) 16px; }
+@media (max-width: 767px) {
+  .pixel-mountain-home .VPHome .VPHero { padding: 24px 20px 16px; }
+  .pixel-mountain-home .seagull-hero-wordmark { font-size: clamp(42px, 11vw, 58px); }
 }

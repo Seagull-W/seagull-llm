@@ -58,8 +58,8 @@ const paperSources = {
       </picture>
       <span v-else-if="!mounted" class="hero-art paper-first-paint" :style="paperSources" aria-hidden="true"></span>
       <div class="hero-copy">
-        <h1 class="seagull-hero-heading"><span class="seagull-hero-wordmark" aria-label="SEAGULL"><span aria-hidden="true">S<span class="wordmark-e">E</span><span class="wordmark-a">A</span>GULL</span></span><span v-if="style.iconSet !== 'pixel'" class="seagull-hero-title">{{ frontmatter.hero.text }}</span></h1>
-        <p v-if="style.iconSet !== 'pixel'" class="seagull-hero-tagline">{{ frontmatter.hero.tagline }}</p>
+        <h1 class="seagull-hero-heading"><span class="seagull-hero-wordmark" aria-label="SEAGULL"><span aria-hidden="true">S<span class="wordmark-e">E</span><span class="wordmark-a">A</span>GULL</span></span><span class="seagull-hero-title">{{ frontmatter.hero.text }}</span></h1>
+        <p class="seagull-hero-tagline">{{ frontmatter.hero.tagline }}</p>
       </div>
     </div>
   </div>

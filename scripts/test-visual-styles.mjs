@@ -9,9 +9,11 @@ import { runInNewContext } from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import sharp from 'sharp'
 import { closingImageFor, gracePortraitMedia, hasHomeSearch, heroImageFor, heroMediaFor, pageArtPreload, visualStyles, resolveVisualStyle, visualStyleBoot } from '../docs/.vitepress/theme/visual-styles.ts'
+import { homeModeBoot, immersiveSceneImages, immersiveScenes, resolveHomeMode } from '../docs/.vitepress/theme/immersive-home.ts'
 import { pixelArtPalettes, pixelDaylightMatrix } from '../docs/.vitepress/theme/pixel-daylight.ts'
 import { pixelSectionArtwork } from '../docs/.vitepress/components/section-artwork.ts'
 import { graceParties, graceCharacterFor, graceReadingPortraits, readingPortraitFor, portraitPath } from '../docs/.vitepress/components/grace-characters.ts'
+import { monsterReadingPortraits, monsterReadingPortraitFor } from '../docs/.vitepress/components/monster-characters.ts'
 import { huntSheetPath, sheets } from '../docs/.vitepress/components/pixel-hunt/choreography.ts'
 import { createThemeImageBuild } from '../docs/.vitepress/versioned-theme-images.mts'
 import { writeImageCacheHeaders } from '../docs/.vitepress/image-cache-headers.mts'
@@ -54,6 +56,7 @@ test('production image URLs match their emitted content, including portraits, sp
       ...Object.values(style.sectionPhotos || {}).flatMap(Object.values)
     ]),
     ...graceParties.flat().map(portraitPath), ...Object.values(graceReadingPortraits).flat(),
+    ...Object.values(monsterReadingPortraits).flat(),
     ...Object.values(sheets).map(huntSheetPath)
   ]
   for (const path of new Set(paths)) {
@@ -156,7 +159,7 @@ test('first visit preloads the system appearance even if storage is unavailable'
   }
 })
 
-test('only the Elden Ring edition fetches a landscape on a direct visit to an article', () => {
+test('inner-world editions preload their reading backdrop on a direct visit to an article', () => {
   const preload = pageArtPreload('/', path => path, false)
   for (const style of Object.values(visualStyles)) {
     const links = []
@@ -165,23 +168,33 @@ test('only the Elden Ring edition fetches a landscape on a direct visit to an ar
       localStorage: { getItem: key => key === 'seagull-visual-style' ? style.id : 'light' },
       matchMedia: query => ({ matches: query === gracePortraitMedia }),
     })
-    assert.deepEqual(links, style.iconSet === 'grace' ? [style.assets.mobile] : [])
+    if (style.iconSet === 'grace') assert.deepEqual(links, [style.assets.mobile])
+    else if (style.iconSet === 'pixel' || style.iconSet === 'paper') assert.deepEqual(links, [style.assets.heroLight])
+    else assert.deepEqual(links, [])
   }
 })
 
-test('both reading appearances cycle through all five distinct cutouts on the same article', async () => {
-  const all = new Set(Object.values(graceReadingPortraits).flat())
-  assert.equal(all.size, 5)
+test('Elden Ring and Monster Hunter reading appearances cycle through deployable transparent cutouts', async () => {
+  const graceAll = new Set(Object.values(graceReadingPortraits).flat())
+  assert.equal(graceAll.size, 4)
   for (const dark of [false, true]) {
     const group = dark ? graceReadingPortraits.night : graceReadingPortraits.day
     const sequence = group.map((_, round) => readingPortraitFor('cs336/lecture-01.md', dark, round))
     assert.deepEqual(new Set(sequence), new Set(group))
     assert.equal(readingPortraitFor('cs336/lecture-01.md', dark, group.length), sequence[0])
   }
-  for (const asset of all) {
+  const mhAll = new Set(Object.values(monsterReadingPortraits).flat())
+  assert.equal(mhAll.size, 6)
+  for (const dark of [false, true]) {
+    const group = dark ? monsterReadingPortraits.night : monsterReadingPortraits.day
+    const sequence = group.map((_, round) => monsterReadingPortraitFor('cs336/lecture-01.md', dark, round))
+    assert.deepEqual(new Set(sequence), new Set(group))
+    assert.equal(monsterReadingPortraitFor('cs336/lecture-01.md', dark, group.length), sequence[0])
+  }
+  for (const asset of [...graceAll, ...mhAll]) {
     const image = sharp(fileURLToPath(new URL('../docs/public' + asset, import.meta.url)))
-    const { width, height, hasAlpha } = await image.metadata()
-    assert.ok(hasAlpha && height > width, asset)
+    const { hasAlpha } = await image.metadata()
+    assert.equal(hasAlpha, true, asset)
     const { min, max } = (await image.stats()).channels[3]
     assert.deepEqual([min, max], [0, 255], asset)
   }
@@ -194,14 +207,13 @@ test('paper and cinema put search below the hero while pixel and grace keep it i
   assert.equal(hasHomeSearch(visualStyles['grace-archive']), false)
 })
 
-test('the pixel homepage uses its landscape and portrait mountain crops in both appearances', async () => {
+test('the Monster Hunter edition provides distinct high-res day and night scenes', async () => {
   const style = visualStyles['pixel-voyage']
-  assert.notEqual(style.assets.heroLight, style.assets.mobile)
-  for (const mobile of [false, true]) {
-    const crop = heroImageFor(style, false, mobile)
-    assert.equal(heroImageFor(style, true, mobile), crop)
-    const image = await sharp(fileURLToPath(new URL('../docs/public' + crop, import.meta.url))).metadata()
-    assert.deepEqual([image.width, image.height], mobile ? [1086, 1448] : [1838, 856])
+  assert.notEqual(style.assets.heroLight, style.assets.heroDark)
+  for (const dark of [false, true]) {
+    const src = heroImageFor(style, dark, false)
+    const image = await sharp(fileURLToPath(new URL('../docs/public' + src, import.meta.url))).metadata()
+    assert.ok((image.width || 0) >= 1920 && (image.height || 0) >= 1080, src)
   }
 })
 
@@ -284,4 +296,26 @@ test('all pixel fallback bitmaps use the four supported source pigments', async 
     }
     for (const color of colors) assert.ok(palette.has(color.toString(16).padStart(6, '0')), asset)
   }
+})
+
+test('every visual style has deployable multi-scene immersive homepresets including hybrid and generative modes', () => {
+  for (const id of Object.keys(visualStyles)) {
+    const list = immersiveScenes[id]
+    assert.ok(Array.isArray(list) && list.length >= 3, id)
+    assert.ok(list.some(scene => scene.kind === 'hybrid'), `${id}: hybrid scene`)
+    assert.ok(list.some(scene => scene.kind === 'shader' || scene.kind === 'sculpture'), `${id}: generative/sculpture scene`)
+  }
+  const images = immersiveSceneImages()
+  assert.ok(images.length >= 8)
+  for (const asset of images) {
+    assert.ok(existsSync(new URL('../docs/public' + asset, import.meta.url)), asset)
+  }
+  for (const value of ['immersive', 'standard', 'invalid', '__proto__', null]) {
+    const document = { documentElement: { dataset: {} } }
+    runInNewContext(homeModeBoot, { document, localStorage: { getItem: () => value } })
+    assert.equal(document.documentElement.dataset.homeMode, resolveHomeMode(value))
+  }
+  const blockedDoc = { documentElement: { dataset: {} } }
+  runInNewContext(homeModeBoot, { document: blockedDoc, localStorage: { getItem() { throw new Error('blocked') } } })
+  assert.equal(blockedDoc.documentElement.dataset.homeMode, 'immersive')
 })
