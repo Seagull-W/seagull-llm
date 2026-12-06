@@ -1,7 +1,7 @@
 {
   "family": "Noto Serif SC",
   "license": "SIL OFL 1.1",
-  "character_count": 1627,
+  "character_count": 1695,
   "pages": [
     {
       "path": "/cs336/a1-bpe.md",
@@ -102,6 +102,10 @@
     {
       "path": "/research/2026-11-29-reward-model-2026.md",
       "title": "大语言模型奖励模型：范式演化、过优化规律与工程边界"
+    },
+    {
+      "path": "/research/2026-12-07-knowledge-distillation.md",
+      "title": "知识蒸馏的技术路线全景：从软标签到推理链"
     },
     {
       "path": "/rl-book/cha4对话模板与监督微调.md",
