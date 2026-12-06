@@ -130,7 +130,7 @@ npm run dev
 
 用 `npm run build` 生成静态站点，`npm run preview` 预览构建结果；样式与主题状态测试可运行 `npm run test:styles`，构建后的内容检索校验可运行 `node scripts/test-content-discovery.mjs --built`。VitePress 将 Markdown 和 HTML 构建为页面，Vue 与 WebGL/Canvas 组件负责全画幅粒子舞台、知识星图、PDF 阅读和批注。线上批注通过 Cloudflare Pages Functions 与 D1 存取，本地静态预览可用于浏览正文、沉浸舞台与星图。[站点配置](docs/.vitepress/config.mts) · [沉浸首页舞台](docs/.vitepress/components/ImmersiveHomeStage.vue) · [粒子雕塑引擎](docs/.vitepress/components/immersive/particle-sculptures.ts) · [知识星图](docs/.vitepress/components/KnowledgeAtlas.vue) · [PDF 阅读器](docs/.vitepress/components/PdfViewer.vue) · [批注接口](server/notes-api.ts)
 
-调研时，Hermes 传递原始问题并调度，Codex 核对原文并留下带出处的笔记，Antigravity 据此编排图表和 HTML 初稿。我审阅、反馈后决定发布。[协作约定](hermes/README.md) · [调研流程](research/daily.md)
+调研时，Hermes 传递原始问题并调度，Codex 核对原文并留下带出处的笔记，Antigravity 据此编排图表和 HTML 初稿（Codex 不可用时由 Antigravity 全流程接管）。我审阅、反馈后决定发布。[协作约定](hermes/README.md) · [调研流程](research/daily.md)
 
 </details>
 

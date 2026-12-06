@@ -57,4 +57,4 @@ description: 对指定论文、主题方向或其他可检索的一手材料做�
   3. **原图与 SVG 像素检视**：打开实际页面，确认所有裁切原图清晰无截断，自绘 SVG 无文字溢出或重叠。
   4. **桌面 + 390px 窄屏实机检查**：在浏览器确认桌面双栏与 390px 手机端均无横向溢出（`scrollWidth <= clientWidth`），灯箱放大与交互切换无运行时报错。
 
-初稿回传后停下等待用户反馈再定稿。支持单执行者一口气完成，也支持串行分工（Codex 完成第 1–2 节与原图裁切产出 `research-notes.md` 与 `figures/`，再由 Antigravity CLI 完成第 3–4 节写作与 HTML 交付），协作边界见 [Hermes/Codex/Antigravity 协作约定](../../../hermes/README.md)。获得发布授权后，按 [发布流程](../../../writing/publishing.md#新增每日调研) 以站内原生 HTML（`contentFormat: html`）接入 `docs/research/`。
+初稿回传后停下等待用户反馈再定稿。支持单执行者一口气完成，也支持串行分工（Codex 完成第 1–2 节与原图裁切产出 `research-notes.md` 与 `figures/`，再由 Antigravity CLI 完成第 3–4 节写作与 HTML 交付）；**当 Codex 不可用时，全流程任务（第 1–4 节及后续补查）均交由 Antigravity CLI 完成**（常规调研仍推荐分两阶段串行落盘，避免超时并保留断点续跑），协作与回退细节见 [Hermes/Codex/Antigravity 协作约定](../../../hermes/README.md#codex-不可用时的-antigravity-全流程回退)。获得发布授权后，按 [发布流程](../../../writing/publishing.md#新增每日调研) 以站内原生 HTML（`contentFormat: html`）接入 `docs/research/`。
