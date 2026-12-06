@@ -89,9 +89,10 @@ const FRAG_SRC = `
       return clamp(0.14 + cliff * 0.72 + fg * 0.45, 0.05, 1.0);
     }
     if (world == 1) {
-      // Melina Forge: Melina on right-center foreground, storm clouds far
+      // Day: Malenia centered foreground; Night: Melina on right-center foreground
+      float malenia = exp(-pow((uv.x - 0.52) * 3.0, 2.0) - pow((uv.y - 0.48) * 2.4, 2.0)) * 0.62;
       float melina = exp(-pow((uv.x - 0.68) * 3.0, 2.0) - pow((uv.y - 0.62) * 2.4, 2.0)) * 0.68;
-      return clamp(0.12 + melina, 0.06, 0.95);
+      return clamp(0.12 + mix(malenia, melina, uNight), 0.06, 0.95);
     }
     if (world == 2) {
       // Ranni Age of Stars: reflective water & Ranni bottom-center near, colossal Moon far
@@ -244,10 +245,10 @@ const FRAG_SRC = `
     vec2 shift = mouseOff * (depth - 0.35) * paraScale;
 
     if (uReduced < 0.5) {
-      if (uWorld == 1) {
-        // Melina Forge: upward organic flame heat shimmer in lower-right fire
+      if (uWorld == 1 && uNight > 0.25) {
+        // Melina Forge (Night): upward organic flame heat shimmer in lower-right fire
         float flameZone = exp(-pow((uvA.x - 0.78) * 3.0, 2.0) - pow((uvA.y - 0.74) * 2.6, 2.0));
-        shift.x += sin(uvA.y * 44.0 - t * 6.2 + uvA.x * 16.0) * 0.0024 * flameZone;
+        shift.x += sin(uvA.y * 44.0 - t * 6.2 + uvA.x * 16.0) * 0.0024 * flameZone * uNight;
       } else if (uWorld == 2) {
         // Age of Stars: subtle mirror-water ripple along bottom lake
         float waterMask = smoothstep(0.80, 0.96, uvA.y);
@@ -309,16 +310,21 @@ const FRAG_SRC = `
       float nearL = exp(-length((sUvA - lightUv) * vec2(1.0, 1.2)) * 1.1);
       col += vec3(1.0, 0.84, 0.46) * illum * nearL * 0.42 * (0.85 + 0.15 * sin(t * 0.9) + 0.10 * uHover);
     } else if (uWorld == 1) {
-      // Melina Forge: dynamic flickering firelight
+      // Day: Malenia luminous upper-right divine ray; Night: Melina Forge flickering firelight
+      float dBeam = length((sUvA - uLightOrigin) * vec2(1.0, 1.25));
+      col += vec3(1.0, 0.90, 0.94) * exp(-dBeam * 2.1) * (0.10 + 0.05 * sin(t * 1.1)) * (1.0 - uNight);
       float flicker = 0.88 + 0.12 * sin(t * 4.5) + 0.06 * cos(t * 9.3);
       float dFire = length((sUvA - vec2(0.78, 0.74)) * vec2(1.1, 1.0));
-      col += vec3(1.0, 0.52, 0.16) * exp(-dFire * 2.4) * 0.18 * flicker;
+      col += vec3(1.0, 0.52, 0.16) * exp(-dFire * 2.4) * 0.18 * flicker * uNight;
     } else if (uWorld == 2) {
-      // Age of Stars: luminous moon aura & misty reflection glow
-      float dMoon = length((sUvA - vec2(0.52, 0.24)) * vec2(1.0, 1.25));
-      col += vec3(0.46, 0.70, 1.0) * exp(-dMoon * 2.0) * (0.10 + 0.05 * sin(t * 1.0));
+      // Day: Godfrey golden Erdtree corner glow & sea spray mist; Night: Age of Stars moon aura & misty lake
+      float dGold = length((sUvA - uLightOrigin) * vec2(1.0, 1.15));
       float mist = fbm(vec2(uvA.x * 4.0 + t * 0.06, uvA.y * 5.0));
-      col += vec3(0.36, 0.58, 0.86) * 0.14 * smoothstep(0.68, 0.90, uvA.y) * mist;
+      col += vec3(1.0, 0.84, 0.48) * exp(-dGold * 2.2) * (0.12 + 0.04 * sin(t * 0.9)) * (1.0 - uNight);
+      col += vec3(0.68, 0.76, 0.78) * 0.10 * smoothstep(0.66, 0.94, uvA.y) * mist * (1.0 - uNight);
+      float dMoon = length((sUvA - vec2(0.52, 0.24)) * vec2(1.0, 1.25));
+      col += vec3(0.46, 0.70, 1.0) * exp(-dMoon * 2.0) * (0.10 + 0.05 * sin(t * 1.0)) * uNight;
+      col += vec3(0.36, 0.58, 0.86) * 0.14 * smoothstep(0.68, 0.90, uvA.y) * mist * uNight;
     } else if (uWorld == 4) {
       // Paper Mist Gull: delicate morning mist sheen (Day) / subtle luminous tide pulse (Night)
       float tide = smoothstep(0.54, 0.92, uvA.y) * smoothstep(0.32, 0.90, uvA.x);
@@ -575,7 +581,7 @@ export class ImmersiveStageEngine {
 
   public setScene(scene: ImmersiveScene, imageUrl: string | undefined, dark: boolean, video?: { webm?: string; mp4?: string }) {
     this.worldIndex = WORLD_INDEX[scene.shaderWorld] ?? 0
-    this.particlePreset = scene.particlePreset
+    this.particlePreset = (dark && scene.particlePresetDark) ? scene.particlePresetDark : scene.particlePreset
     this.pixelated = Boolean(scene.pixelated)
     this.targetNight = dark ? 1 : 0
     this.lightOrigin = (dark && scene.lightOriginDark) ? scene.lightOriginDark : (scene.lightOrigin || [0.54, 0.34])
