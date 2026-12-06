@@ -188,15 +188,19 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
   .cover-scene { height:126px; margin-bottom:12px; }
 }
 @media(max-width:639px) {
-  .style-trigger { gap:6px; padding-inline:6px; }
-  .style-trigger-label { font-size:12px; }
-  .style-miniatures { width:24px; }
+  .style-trigger { min-height:34px; gap:5px; padding-inline:6px 8px; }
+  .style-trigger-label { min-width:0; font-size:12px; }
+  .style-miniatures { width:24px; height:26px; }
   .style-book { inset:auto 12px 16px; width:auto; max-width:none; max-height:calc(100dvh - 32px); padding:22px 20px 26px; }
   .style-covers { gap:18px; }
   .cover-scene { height:150px; margin-inline:2px; }
   .cover-caption strong { font-size:14px; }
   .cover-description { font-size:11px; }
   .cover-brand { left:16px; }
+}
+@media(max-width:479px) {
+  .style-trigger { width:36px; padding:0; justify-content:center; gap:0; }
+  .style-trigger-label { display:none; }
 }
 @media(max-width:359px) { .style-book { padding-inline:16px; } .cover-scene { height:132px; } .style-covers { gap:16px; } .cover-current { font-size:9px; } }
 @media(max-width:639px) {

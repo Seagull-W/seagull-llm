@@ -11,6 +11,8 @@
 
 对指定论文、主题方向或其他可检索材料做调研时，直接执行[论文调研技能](.agents/skills/paper-research/SKILL.md)（内含精简写作要求、HTML 排版速查与独立底稿），不必再层层套用全站写作规范；仅当需要发布上站时再看[发布流程](writing/publishing.md)。
 
+**默认交付格式（硬约束）**：所有调研成稿与上站发布一律默认使用**与调研风格一致的原生 HTML**（离线初稿基于 `.agents/skills/paper-research/assets/article.html`，上站使用 `contentFormat: html` + 同名 `.html`），**严禁为了省事退化为纯 Markdown 正文**（仅在用户明确指定只要 Markdown 时例外）。
+
 ## 其他任务
 
 | 任务 | 入口 |

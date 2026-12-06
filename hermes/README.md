@@ -7,6 +7,7 @@
 - **Hermes（DeepSeek 消息入口与调度器）**：只做**原文透传、串行调度、产物回传、反馈转交与权限门禁**。
   - **禁止改写或扩写用户原话**，禁止替下游预设提纲、比较轴或额外写作硬约束。
   - **禁止自己重写或“润色”成稿**；发现问题时交回对应执行者处理。
+  - **调研文章一律默认交付与调研风格一致的原生 HTML**（离线初稿用 `assets/article.html`，上站用 `contentFormat: html` + 同名 `.html`），**严禁为了省事退化为纯 Markdown 正文**（除非用户明确要求 Markdown）。
   - **两个阶段都必须透传同一份用户原话**，避免 `agy` 只看到 Codex 转述而偏离原始目的。
 - **阶段一 · Codex CLI（纯调研与核对）**：直接读用户原话与原始材料，只完成**选材、检索、读原文、核对关键机制与数字**（按 [.agents/skills/paper-research/SKILL.md](../.agents/skills/paper-research/SKILL.md) 第 1–2 节），产出精简、带原文定位的调研笔记 `research-notes.md`。不做 HTML 排版，不写最终长文。
 - **阶段二 · Antigravity CLI（`agy`，写作与 HTML 交付）**：直接读**用户原话** + `research-notes.md`，按 [SKILL.md](../.agents/skills/paper-research/SKILL.md) 第 3–4 节完成**结构编排、精简表达、SVG 图表与独立 HTML 初稿**（`draft-v1.html`）。若笔记缺少关键事实，如实标出缺口或按定位复核原文，不编造。

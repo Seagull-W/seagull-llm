@@ -5,7 +5,7 @@
 | 这次要发布什么 | 正文放在哪里 | 要更新的入口 |
 | --- | --- | --- |
 | 已有栏目的笔记、讲义或论文解读 | 同名 `.html` 写正文，`.md` 放元数据与 include | 栏目侧边栏和栏目 `index.html` 的文章卡片 |
-| 每日调研 | `docs/research/` 下的 Markdown | 只登记调研目录数据；栏目卡片和侧边栏由它生成 |
+| 每日调研 | `docs/research/` 下同名 `.html` 写调研风格一致的原生 HTML 正文，`.md` 仅放元数据与 include | 只登记调研目录数据；栏目卡片和侧边栏由它生成 |
 | 科普视频 | 在视频清单登记 BV 号和元数据，封面放入 `docs/public/videos/` | 视频页、站内搜索和知识星图共用此清单，核对步骤见下文 |
 | 全新栏目 | 栏目 `index.html` 写简介和卡片，`index.md` 放目录页元数据 | 栏目清单、顶栏、侧边栏；默认标签与学术阅读版式从栏目清单推导 |
 
@@ -14,7 +14,7 @@
 | 内容 | 正文格式 | 元数据 |
 | --- | --- | --- |
 | 笔记、讲义、论文解读 | `name.html` | `name.md`，`contentFormat: html`，include 指向 HTML |
-| 每日调研 | `name.md` 直接写 | 登记 `docs/research/catalog.json` |
+| 每日调研 | `name.html`（与调研风格一致的原生 HTML） | `name.md`（`contentFormat: html`，include 指向 HTML），登记 `docs/research/catalog.json` |
 | 栏目首页 | `index.html` + `index.md` | `pageClass: chapter-index` |
 
 公式写法、图注、资源路径与组件按 [HTML_FORMATS.md](../HTML_FORMATS.md)；外观沿用 [VISUAL_STYLES.md](../VISUAL_STYLES.md)。
@@ -51,7 +51,7 @@ contentFormat: html
 
 ## 新增每日调研
 
-独立 HTML 稿按[仓库入口](../AGENTS.md)指向的论文调研技能交付。要发布到网站的「每日调研」栏目，新稿推荐直接以**站内原生 HTML**接入（与其他读者栏目统一，历史旧稿仍兼容 Markdown），保留原论文配图、自绘 SVG、比例条表格与交互组件，再登记栏目目录。
+独立 HTML 稿按[仓库入口](../AGENTS.md)指向的论文调研技能交付。发布到网站的「每日调研」栏目时，**所有新调研文章默认必须使用与调研风格一致的站内原生 HTML 接入**（严禁为省事直接写成纯 Markdown 正文，除非用户明确指定只要 Markdown；历史旧稿仍兼容 Markdown），保留论断看板、原论文配图、自绘 SVG、比例条表格与交互组件，再登记栏目目录。
 
 1. 在 `docs/research/YYYY-MM-DD-slug.md` 写元数据（含 `title`、`description`、`date`、`tags` 含「每日调研」或「调研」、`pageClass: native-html-page`、`contentFormat: html`）与 `<!--@include: ./YYYY-MM-DD-slug.html-->`，在相邻 `YYYY-MM-DD-slug.html` 维护 `<article class="native-document research-article research-studio">` 正文，包含唯一 `<h1>` 与 `来源与阅读范围` 章节，原论文配图放 `docs/public/research/<slug>/`。[原生 HTML 标杆样本](../docs/research/2026-11-27-slm-pretraining-2026.md)
 2. 在 [catalog.json](../docs/research/catalog.json) 填写 `date`、`slug`、`route`、`title`、`description`、`source_urls` 和带时区的 `window_end`。手工稿使用 `"origin": "manual"`。路由为 `/research/YYYY-MM-DD-slug`，每个路由登记一次，标题、摘要与正文元数据一致。

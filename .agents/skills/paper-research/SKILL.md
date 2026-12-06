@@ -49,7 +49,7 @@ description: 对指定论文、主题方向或其他可检索的一手材料做�
 
 ## 4. HTML 交付与实机自检
 
-- 默认交付可在浏览器直接离线打开的**独立原生 HTML**（配套原图放同目录 `./figures/`）。
+- **默认交付格式（硬约束）**：一律默认交付**与本调研风格一致的原生 HTML**，**严禁为了省事退化为纯 Markdown 正文**（仅在用户明确要求 Markdown 时例外）。离线初稿交付可在浏览器直接打开的独立原生 HTML（配套原图放同目录 `./figures/`）；上站发布时使用 `contentFormat: html` + 同名 `.html`。
 - 复制 [assets/article.html](assets/article.html) 作为底稿（已内置全套看板、原图灯箱、信息图卡片、比例条表格、场景切换器、响应式与打印样式），按需查阅 [references/research-html-guide.md](references/research-html-guide.md)。
 - **交付前做 4 项硬核自检**：
   1. **10 秒测试**：只看标题、首屏论断看板、每节 `.thesis-banner` 与关键图表，是否立刻明白核心观点与胜负边界？

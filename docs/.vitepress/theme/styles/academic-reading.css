@@ -105,11 +105,14 @@
   max-width: calc(100% - .26em);
   line-height: 0;
   vertical-align: var(--math-baseline, 0ex);
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: visible;
   margin-inline: .13em;
 }
-.academic-reading .VPDoc .vp-doc mjx-container:not([display='true']) > svg { vertical-align: 0 !important; }
+.academic-reading .VPDoc .vp-doc mjx-container:not([display='true']) > svg {
+  max-width: 100%;
+  height: auto;
+  vertical-align: 0 !important;
+}
 .academic-reading .VPDoc .vp-doc mjx-container[display='true'] {
   max-width: 100%;
   min-width: 0 !important;
