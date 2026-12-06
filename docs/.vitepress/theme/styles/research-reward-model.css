@@ -1,32 +1,32 @@
 /* 2026-11-29 奖励模型调研：把独立 HTML 稿的版式限定在 .research-page 内，与 research-article.css 的共用组件叠加，只作用于本页 */
 /* 原生 HTML 调研独立底稿：所有选择器限定在 .research-page 内，支持看板、原图灯箱、信息图 SVG、比例条表格与交互选型。 */
     .research-page {
-      --paper: #faf8f4;
-      --surface: #ffffff;
-      --wash: #f3efe6;
-      --wash-deep: #ebe5d8;
-      --ink: #182635;
-      --ink-soft: #3d4f60;
-      --muted: #667686;
-      --line: #dfd9ce;
-      --line-strong: #c5bdb0;
+      --paper: var(--vp-c-bg, #faf8f4);
+      --surface: var(--vp-c-bg-alt, #ffffff);
+      --wash: var(--vp-c-bg-soft, #f3efe6);
+      --wash-deep: color-mix(in srgb, var(--wash) 82%, var(--vp-c-text-1, #182635) 10%);
+      --ink: var(--vp-c-text-1, #182635);
+      --ink-soft: var(--vp-c-text-2, #3d4f60);
+      --muted: var(--vp-c-text-3, #667686);
+      --line: var(--vp-c-divider, #dfd9ce);
+      --line-strong: var(--vp-c-border, #c5bdb0);
 
-      --brand: #1b6b66;
-      --brand-ink: #124e4a;
-      --brand-soft: #e7f3f1;
-      --brand-border: #8fc4bf;
+      --brand: var(--vp-c-brand-1, #1b6b66);
+      --brand-ink: var(--vp-c-brand-2, #124e4a);
+      --brand-soft: color-mix(in srgb, var(--brand) 12%, var(--paper));
+      --brand-border: color-mix(in srgb, var(--brand) 42%, var(--line));
 
       --amber: #b56517;
-      --amber-soft: #fdf3e4;
-      --amber-border: #e7b877;
+      --amber-soft: color-mix(in srgb, #b56517 11%, var(--paper));
+      --amber-border: color-mix(in srgb, #b56517 42%, var(--line));
 
       --danger: #b23b35;
-      --danger-soft: #fceceb;
-      --danger-border: #e5a5a1;
+      --danger-soft: color-mix(in srgb, #b23b35 10%, var(--paper));
+      --danger-border: color-mix(in srgb, #b23b35 40%, var(--line));
 
       --indigo: #2e4f8a;
-      --indigo-soft: #eaf0fa;
-      --indigo-border: #9cb4de;
+      --indigo-soft: color-mix(in srgb, #2e4f8a 10%, var(--paper));
+      --indigo-border: color-mix(in srgb, #2e4f8a 40%, var(--line));
 
       --font-sans: "Inter", "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
       --font-serif: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
@@ -42,31 +42,20 @@
       color-scheme: light;
     }
     :root.dark .research-page {
-      --paper: var(--vp-c-bg, #181519);
-      --surface: var(--vp-c-bg-alt, #201c22);
-      --wash: var(--vp-c-bg-soft, #2a242c);
-      --wash-deep: color-mix(in srgb, var(--vp-c-bg-soft, #2a242c) 76%, var(--vp-c-text-1, #efe8dd) 12%);
-      --ink: var(--vp-c-text-1, #efe8dd);
-      --ink-soft: var(--vp-c-text-2, #c7bdb2);
-      --muted: var(--vp-c-text-3, #a89e94);
-      --line: var(--vp-c-divider, #40363c);
-      --line-strong: var(--vp-c-border, #54474e);
-
-      --brand: var(--vp-c-brand-1, #7dd3c8);
-      --brand-ink: var(--vp-c-brand-2, #b4ece4);
-      --brand-soft: color-mix(in srgb, var(--brand) 16%, var(--vp-c-bg, #181519));
+      --wash-deep: color-mix(in srgb, var(--wash) 76%, var(--ink) 12%);
+      --brand-soft: color-mix(in srgb, var(--brand) 16%, var(--paper));
       --brand-border: color-mix(in srgb, var(--brand) 44%, var(--line));
 
       --amber: #e8a458;
-      --amber-soft: color-mix(in srgb, #e8a458 15%, var(--vp-c-bg, #181519));
+      --amber-soft: color-mix(in srgb, #e8a458 15%, var(--paper));
       --amber-border: color-mix(in srgb, #e8a458 45%, var(--line));
 
       --danger: #e47872;
-      --danger-soft: color-mix(in srgb, #e47872 15%, var(--vp-c-bg, #181519));
+      --danger-soft: color-mix(in srgb, #e47872 15%, var(--paper));
       --danger-border: color-mix(in srgb, #e47872 45%, var(--line));
 
       --indigo: #8eb2f0;
-      --indigo-soft: color-mix(in srgb, #8eb2f0 15%, var(--vp-c-bg, #181519));
+      --indigo-soft: color-mix(in srgb, #8eb2f0 15%, var(--paper));
       --indigo-border: color-mix(in srgb, #8eb2f0 45%, var(--line));
 
       color-scheme: dark;
