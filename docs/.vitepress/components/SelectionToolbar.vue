@@ -80,7 +80,8 @@ onBeforeUnmount(() => { viewportEvents.abort(); observer?.disconnect() })
 <style scoped>
 .selection-actions {
   box-sizing:border-box; width:max-content; overflow:auto; padding:5px;
-  background:var(--ui-surface-glass); -webkit-backdrop-filter:blur(18px) saturate(1.2); backdrop-filter:blur(18px) saturate(1.2);
+  background:var(--ui-dialog-glass); background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-dialog-blur); backdrop-filter:var(--ui-aero-dialog-blur);
   color:var(--vp-c-text-1); border:1px solid var(--ui-edge);
   border-radius:var(--ui-radius-panel); box-shadow:var(--ui-sheen), var(--ui-shadow);
   user-select:none; -webkit-user-select:none;

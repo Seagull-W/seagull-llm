@@ -267,8 +267,9 @@ onUnmounted(() => {
 .catalog-command { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
 .tag-search {
   flex:1 1 280px; min-width:0; display:flex; align-items:center; gap:10px; min-height:44px;
-  padding:0 14px; border:1px solid var(--vp-c-divider); border-radius:999px;
-  background:var(--vp-c-bg-alt); color:var(--vp-c-text-2);
+  padding:0 14px; border:1px solid var(--ui-edge); border-radius:var(--ui-radius-pill);
+  background:var(--ui-control-bg); color:var(--vp-c-text-2);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
   transition:border-color 160ms ease, box-shadow 160ms ease;
 }
 .tag-search:focus-within {
@@ -289,8 +290,9 @@ onUnmounted(() => {
 
 .command-actions { display:flex; align-items:center; gap:8px; flex:none; }
 .catalog-view {
-  display:inline-flex; padding:3px; border:1px solid var(--vp-c-divider);
-  border-radius:999px; background:var(--vp-c-bg-alt);
+  display:inline-flex; padding:3px; border:1px solid var(--ui-edge);
+  border-radius:var(--ui-radius-pill); background:var(--ui-control-bg);
+  box-shadow:var(--ui-sheen);
 }
 .catalog-view button {
   min-height:32px; padding:3px 13px; border-radius:999px; font-size:12.5px;
@@ -302,8 +304,9 @@ onUnmounted(() => {
 }
 .atlas-launch {
   display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:0 13px;
-  border:1px solid color-mix(in srgb, var(--vp-c-brand-1) 36%, var(--vp-c-divider));
-  border-radius:999px; background:color-mix(in srgb, var(--vp-c-brand-1) 8%, var(--vp-c-bg-alt));
+  border:1px solid color-mix(in srgb, var(--vp-c-brand-1) 36%, var(--ui-edge));
+  border-radius:var(--ui-radius-pill); background:color-mix(in srgb, var(--vp-c-brand-1) 10%, var(--ui-control-bg));
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
   color:var(--vp-c-brand-1); font-size:12.5px; font-weight:550; white-space:nowrap;
   transition:background-color 150ms ease, border-color 150ms ease;
 }
@@ -318,8 +321,9 @@ onUnmounted(() => {
 }
 .section-pill {
   display:inline-flex; align-items:center; gap:5px; min-height:32px; padding:4px 12px;
-  border:1px solid transparent; border-radius:999px;
-  background:color-mix(in srgb, var(--vp-c-bg-alt) 82%, transparent);
+  border:1px solid transparent; border-radius:var(--ui-radius-pill);
+  background:var(--ui-control-bg);
+  box-shadow:var(--ui-sheen);
   color:var(--vp-c-text-2); font-size:12.5px; line-height:1.4;
   transition:background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }

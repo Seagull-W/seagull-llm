@@ -12,10 +12,7 @@
   --mh-panel:#241e21; --mh-deep:#181316; --mh-panel-ink:#f2eae0; --mh-panel-muted:#c9beb4; --mh-panel-gold:#efb074; --mh-panel-line:#554442;
   --pixel-panel:#ebe3d5; --pixel-panel-text:var(--vp-c-text-1); --pixel-panel-muted:var(--vp-c-text-2);
   --pixel-edge:#9f7a52; --pixel-shadow:#d8ccb8; --pixel-signal:#b5442b; --pixel-paper:#e5dac8;
-  --ui-radius-sm: 2px; --ui-radius: 3px; --ui-radius-panel: 4px; --ui-radius-pill: 3px;
   --ui-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --ui-control-bg: var(--pixel-panel); --ui-edge: var(--pixel-edge);
-  --ui-shadow: 0 8px 24px rgba(24, 16, 14, 0.14);
 }
 :root.dark[data-visual-style='pixel-voyage'],
 .dark .Layout.Layout[data-visual-style='pixel-voyage'] {
@@ -59,10 +56,13 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--pixel-panel);
-  border: 1px solid var(--vp-c-divider);
-  border-top: 2px solid var(--pixel-edge);
-  border-radius: 3px;
+  background: var(--ui-surface-glass);
+  background-image: var(--ui-aero-sheen);
+  -webkit-backdrop-filter: var(--ui-aero-blur);
+  backdrop-filter: var(--ui-aero-blur);
+  border: 1px solid var(--ui-edge);
+  border-radius: var(--ui-radius-panel);
+  box-shadow: var(--ui-sheen), var(--ui-shadow-sm);
   padding: 24px 44% 24px 24px;
   min-height: 158px;
   color: var(--pixel-panel-text);

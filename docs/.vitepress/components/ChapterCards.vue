@@ -43,12 +43,14 @@ const visual = useVisualStyle()
 .chapter-cards { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin:0 0 28px; }
 .vp-doc .chapter-card {
   display:grid; grid-template-columns:36px minmax(0,1fr); column-gap:16px; align-items:start;
-  padding:18px 16px 18px 12px; border-bottom:1px solid color-mix(in srgb, var(--vp-c-divider) 72%, transparent);
-  border-radius:10px; background:transparent; text-decoration:none; color:var(--vp-c-text-1);
-  transition:background-color 160ms ease, border-color 160ms ease;
+  padding:18px 16px 18px 12px; border:1px solid transparent; border-bottom-color:color-mix(in srgb, var(--vp-c-divider) 72%, transparent);
+  border-radius:var(--ui-radius); background:transparent; text-decoration:none; color:var(--vp-c-text-1);
+  transition:background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 .vp-doc .chapter-card:is(:hover,:focus-visible) {
-  background:color-mix(in srgb, var(--vp-c-brand-1) 6%, var(--vp-c-bg-soft));
+  background:var(--ui-surface-glass);
+  border-color:var(--ui-edge);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
 }
 .chapter-no {
   padding-top:3px; font:italic 14px/1.4 Georgia,serif; font-variant-numeric:tabular-nums;
@@ -60,8 +62,10 @@ const visual = useVisualStyle()
   font-size:12px; color:var(--vp-c-text-2); margin-bottom:6px;
 }
 .chapter-meta-pill {
-  display:inline-flex; align-items:center; padding:1px 8px; border-radius:999px;
-  background:color-mix(in srgb, var(--vp-c-brand-1) 9%, transparent);
+  display:inline-flex; align-items:center; padding:1px 9px; border-radius:var(--ui-radius-pill);
+  border:1px solid color-mix(in srgb, var(--vp-c-brand-1) 24%, var(--ui-edge));
+  background:color-mix(in srgb, var(--vp-c-brand-1) 10%, var(--ui-control-bg));
+  box-shadow:var(--ui-sheen);
   color:var(--vp-c-brand-1); font-size:11.5px; font-weight:500;
 }
 .chapter-card-featured {
@@ -89,12 +93,11 @@ const visual = useVisualStyle()
   font-family:var(--vp-font-family-mono); font-style:normal; font-size:12.5px;
   color:var(--vp-c-brand-1); opacity:.78;
 }
-.chapter-cards[data-index='pixel'] .chapter-card { border-radius:4px; border-left:2px solid transparent; }
+.chapter-cards[data-index='pixel'] .chapter-card { border-left:2px solid transparent; }
 .chapter-cards[data-index='pixel'] .chapter-card:is(:hover,:focus-visible) { border-left-color:var(--pixel-signal); }
 .chapter-cards[data-index='pixel'] .chapter-card-title { font-family:var(--mh-serif); }
 .chapter-cards[data-index='cinema'] .chapter-no { font-size:16px; color:var(--vp-c-brand-1); opacity:.8; }
 .chapter-cards[data-index='cinema'] .chapter-card-title { font:500 18.5px/1.55 'Seagull Academic Serif',SimSun,serif; }
-.chapter-cards[data-index='grace'] .chapter-card { border-radius:2px; }
 .chapter-cards[data-index='grace'] .chapter-no {
   color:var(--vp-c-brand-1); font-style:normal; font-size:14px; letter-spacing:.04em;
 }

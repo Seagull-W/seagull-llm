@@ -30,9 +30,6 @@ html[data-visual-style='grace-archive'],
   --grace-panel-muted: #c5c0ad;
   --grace-panel-gold: #e0ca8e;
   --grace-panel-line: #65614e;
-  --ui-radius-sm: 1px; --ui-radius: 1px; --ui-radius-panel: 2px; --ui-radius-pill: 1px;
-  --ui-edge: var(--grace-etch);
-  --ui-control-bg: color-mix(in srgb, var(--grace-etch) 10%, var(--vp-c-bg-alt));
   --grace-sheen: linear-gradient(102deg, #bda56a1c 0%, #bda56a07 36%, transparent 72%);
   /* A small repeating olive grain belongs to metal surfaces, never to the article. */
   --grace-patina: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.3 .62' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .63 0 0 0 0 .60 0 0 0 0 .44 .14 0 0 0 -.035'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23grain)'/%3E%3C/svg%3E");
@@ -96,11 +93,14 @@ html.dark[data-visual-style='grace-archive'],
 /* These surfaces use the inventory's dark ground even when the reading page is light. */
 html[data-visual-style='grace-archive'] :is(.VPNavBar, .home-atlas-bar, .search-dialog, .VPMenu, .reader-drawer, .style-book),
 .Layout[data-visual-style='grace-archive'] :is(.VPNavBar, .home-atlas-bar, .search-dialog, .VPMenu, .reader-drawer, .style-book) {
-  --ui-surface-glass: rgba(34, 36, 31, 0.98);
-  --ui-edge: var(--grace-panel-line); --ui-control-bg: rgba(238, 232, 215, 0.08);
-  --ui-control-hover: rgba(224, 202, 142, 0.16); --ui-control-active: rgba(224, 202, 142, 0.24);
-  --ui-sheen: inset 0 1px 0 rgba(238, 220, 168, 0.12);
-  --ui-shadow: inset 0 1px 0 #dbca973b, 0 12px 36px #14140e4d;
+  --ui-surface-glass: rgba(28, 30, 24, 0.72);
+  --ui-dialog-glass: rgba(26, 28, 22, 0.78);
+  --ui-edge: rgba(224, 202, 142, 0.32); --ui-control-bg: rgba(238, 232, 215, 0.10);
+  --ui-control-hover: rgba(224, 202, 142, 0.20); --ui-control-active: rgba(224, 202, 142, 0.28);
+  --ui-aero-sheen: linear-gradient(180deg, rgba(246, 236, 202, 0.14) 0px, rgba(246, 236, 202, 0) 64px), linear-gradient(132deg, rgba(246, 236, 202, 0.12) 0%, rgba(246, 236, 202, 0.03) 28%, transparent 46%, rgba(224, 202, 142, 0.08) 62%, transparent 78%);
+  --ui-aero-btn-gloss: linear-gradient(180deg, rgba(248, 238, 206, 0.22) 0%, rgba(246, 236, 202, 0.06) 48%, rgba(0, 0, 0, 0.14) 51%, rgba(224, 202, 142, 0.12) 100%);
+  --ui-sheen: inset 0 1px 0 rgba(244, 228, 178, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+  --ui-shadow: inset 0 1px 0 #dbca973b, 0 16px 42px #14140e66;
 }
 html[data-visual-style='grace-archive'] :is(.VPNavBar, .VPNavScreen, .VPMenu, .search-dialog, .reader-drawer, .style-book),
 .Layout[data-visual-style='grace-archive'] :is(.VPNavBar, .VPNavScreen, .VPMenu, .search-dialog, .reader-drawer, .style-book, .home-sections, .reading-recommendations) {
@@ -137,13 +137,15 @@ html[data-visual-style='grace-archive'] :is(.VPNavBarMenuLink, .VPNavBarMenuGrou
 .Layout[data-visual-style='grace-archive'] .VPNavBarMenuLink.active {
   background: linear-gradient(var(--grace-panel-gold), var(--grace-panel-gold)) center calc(50% + 15px) / 15px 1px no-repeat;
 }
-.Layout[data-visual-style='grace-archive'] :is(.site-search-trigger, .style-trigger, .reader-tools button) { border-radius: 0; }
-.Layout[data-visual-style='grace-archive'] .VPNavScreen { background: var(--grace-panel); }
+.Layout[data-visual-style='grace-archive'] .VPNavScreen { background: var(--ui-dialog-glass); }
 .Layout[data-visual-style='grace-archive'] :is(.VPMenu, .search-dialog, .reader-drawer, .style-book) {
-  background: var(--grace-patina), var(--grace-sheen), var(--grace-panel);
-  border-radius: 1px;
-  border-color: var(--grace-panel-line);
-  box-shadow: inset 0 1px 0 #dbca973b, 0 12px 36px #14140e4d;
+  background: var(--ui-dialog-glass);
+  background-image: var(--ui-aero-sheen);
+  -webkit-backdrop-filter: var(--ui-aero-dialog-blur);
+  backdrop-filter: var(--ui-aero-dialog-blur);
+  border-radius: var(--ui-radius-panel);
+  border-color: var(--ui-edge);
+  box-shadow: var(--ui-sheen), 0 18px 46px #14140e66;
 }
 .Layout[data-visual-style='grace-archive'] :is(.search-dialog, .reader-drawer, .style-book)::backdrop {
   background: rgb(19 20 16 / 61%);

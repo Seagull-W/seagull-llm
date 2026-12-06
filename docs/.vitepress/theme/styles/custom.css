@@ -1,34 +1,46 @@
 @import '../fonts/academic-font.css';
 
-/* Shared UI tokens. Each visual style supplies its palette. */
+/* Shared UI tokens (Modern Restrained Frutiger Aero). Each visual style supplies its palette. */
 :root {
-  --ui-radius-sm: 6px;
-  --ui-radius: 10px;
-  --ui-radius-panel: 16px;
+  --ui-radius-sm: 8px;
+  --ui-radius: 12px;
+  --ui-radius-panel: 20px;
   --ui-radius-pill: 999px;
   --ui-ease: cubic-bezier(.22, 1, .36, 1);
   --ui-ease-out: cubic-bezier(.16, 1, .3, 1);
   --ui-ease-spring: cubic-bezier(.34, 1.36, .64, 1);
-  --ui-edge: var(--vp-c-divider);
-  --ui-control-bg: var(--vp-c-bg-soft);
-  --ui-control-hover: color-mix(in srgb, var(--vp-c-brand-1) 9%, var(--vp-c-bg-alt));
-  --ui-control-active: color-mix(in srgb, var(--vp-c-brand-1) 15%, var(--vp-c-bg-alt));
-  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg) 88%, transparent);
-  --ui-sheen: inset 0 1px 0 rgb(255 255 255 / .68);
-  --ui-shadow-sm: 0 2px 8px -2px rgb(12 28 38 / .10), 0 1px 2px rgb(12 28 38 / .06);
-  --ui-shadow: 0 20px 50px -14px rgb(10 24 32 / .28), 0 6px 16px -6px rgb(10 24 32 / .12), 0 1px 2px rgb(10 24 32 / .06);
+  --ui-edge: color-mix(in srgb, var(--vp-c-brand-1) 30%, rgb(255 255 255 / .68));
+  --ui-control-bg: color-mix(in srgb, var(--vp-c-bg-alt) 72%, color-mix(in srgb, var(--vp-c-brand-1) 8%, transparent));
+  --ui-control-hover: color-mix(in srgb, var(--vp-c-brand-1) 14%, color-mix(in srgb, var(--vp-c-bg-alt) 82%, transparent));
+  --ui-control-active: color-mix(in srgb, var(--vp-c-brand-1) 22%, color-mix(in srgb, var(--vp-c-bg-alt) 84%, transparent));
+  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg-alt) 68%, color-mix(in srgb, var(--vp-c-brand-1) 7%, transparent));
+  --ui-dialog-glass: color-mix(in srgb, var(--vp-c-bg-alt) 68%, color-mix(in srgb, var(--vp-c-brand-1) 6%, transparent));
+  --ui-aero-blur: blur(20px) saturate(175%);
+  --ui-aero-dialog-blur: blur(24px) saturate(190%);
+  --ui-aero-sheen: linear-gradient(180deg, rgb(255 255 255 / .44) 0px, rgb(255 255 255 / 0) 64px), linear-gradient(132deg, rgb(255 255 255 / .34) 0%, rgb(255 255 255 / .08) 28%, transparent 46%, rgb(255 255 255 / .16) 62%, transparent 78%);
+  --ui-aero-btn-gloss: linear-gradient(180deg, rgb(255 255 255 / .82) 0%, rgb(255 255 255 / .30) 48%, color-mix(in srgb, var(--vp-c-brand-1) 8%, transparent) 51%, color-mix(in srgb, var(--vp-c-brand-1) 16%, rgb(255 255 255 / .28)) 100%);
+  --ui-sheen: inset 0 1px 0 rgb(255 255 255 / .92), inset 0 -1px 0 color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent), inset 0 0 0 1px rgb(255 255 255 / .36);
+  --ui-shadow-sm: 0 4px 14px -4px color-mix(in srgb, var(--vp-c-brand-1) 20%, rgb(12 28 38 / .16)), 0 1px 2px rgb(12 28 38 / .08);
+  --ui-shadow: 0 22px 54px -14px rgb(10 24 32 / .28), 0 6px 18px -6px color-mix(in srgb, var(--vp-c-brand-1) 18%, rgb(10 24 32 / .14)), 0 1px 2px rgb(10 24 32 / .06);
   --vp-font-family-base:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
   --vp-font-family-mono:'Cascadia Code',Consolas,monospace;
   --section-accent:var(--vp-c-brand-1); --section-tint:var(--vp-c-bg-soft);
-  --glass-bg:var(--vp-c-bg-alt); --glass-shadow:none; --glass-shadow-hover:none;
+  --glass-bg:var(--ui-surface-glass); --glass-shadow:var(--ui-shadow-sm); --glass-shadow-hover:var(--ui-shadow);
   --grad-accent:linear-gradient(120deg,var(--vp-c-text-1),var(--vp-c-brand-1)); --grad-accent-soft:var(--vp-c-bg-soft);
   --vp-button-brand-bg:var(--vp-c-brand-1); --vp-button-brand-hover-bg:var(--vp-c-brand-2);
 }
 :root.dark {
-  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg) 84%, transparent);
-  --ui-sheen: inset 0 1px 0 rgb(255 255 255 / .09);
-  --ui-shadow-sm: 0 3px 10px -2px rgb(0 0 0 / .32), 0 1px 2px rgb(0 0 0 / .24);
-  --ui-shadow: 0 24px 56px -14px rgb(0 0 0 / .56), 0 8px 20px -6px rgb(0 0 0 / .36);
+  --ui-edge: color-mix(in srgb, var(--vp-c-brand-1) 34%, rgb(255 255 255 / .20));
+  --ui-control-bg: color-mix(in srgb, var(--vp-c-bg-alt) 68%, color-mix(in srgb, var(--vp-c-brand-1) 8%, transparent));
+  --ui-control-hover: color-mix(in srgb, var(--vp-c-brand-1) 18%, color-mix(in srgb, var(--vp-c-bg-alt) 74%, transparent));
+  --ui-control-active: color-mix(in srgb, var(--vp-c-brand-1) 26%, color-mix(in srgb, var(--vp-c-bg-alt) 78%, transparent));
+  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg-alt) 66%, transparent);
+  --ui-dialog-glass: color-mix(in srgb, var(--vp-c-bg-alt) 72%, transparent);
+  --ui-aero-sheen: linear-gradient(180deg, rgb(255 255 255 / .12) 0px, rgb(255 255 255 / 0) 64px), linear-gradient(132deg, rgb(255 255 255 / .12) 0%, rgb(255 255 255 / .03) 28%, transparent 46%, rgb(255 255 255 / .06) 62%, transparent 78%);
+  --ui-aero-btn-gloss: linear-gradient(180deg, rgb(255 255 255 / .24) 0%, rgb(255 255 255 / .07) 48%, rgb(0 0 0 / .12) 51%, color-mix(in srgb, var(--vp-c-brand-1) 18%, transparent) 100%);
+  --ui-sheen: inset 0 1px 0 color-mix(in srgb, var(--vp-c-brand-2) 34%, rgb(255 255 255 / .28)), inset 0 -1px 0 rgb(0 0 0 / .24), inset 0 0 0 1px rgb(255 255 255 / .09);
+  --ui-shadow-sm: 0 5px 14px -4px rgb(0 0 0 / .44), 0 1px 2px rgb(0 0 0 / .26);
+  --ui-shadow: 0 24px 56px -14px rgb(0 0 0 / .62), 0 8px 20px -6px rgb(0 0 0 / .38);
 }
 body,.Layout { background:var(--vp-c-bg); }
 body { min-width:0; }
@@ -37,7 +49,7 @@ body { min-width:0; }
   min-width: 1.75em; padding: 2px 6px; white-space: nowrap;
   font: 500 11px/1.3 var(--vp-font-family-mono);
   color: var(--vp-c-text-2);
-  background: color-mix(in srgb, var(--vp-c-bg-alt) 82%, var(--ui-control-bg));
+  background: color-mix(in srgb, var(--vp-c-bg-alt) 68%, transparent);
   border: 1px solid color-mix(in srgb, var(--ui-edge) 92%, transparent);
   border-bottom-width: 2px; border-radius: var(--ui-radius-sm);
   box-shadow: var(--ui-sheen);
@@ -47,11 +59,17 @@ button,summary,select { cursor:pointer; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 ::selection { background:color-mix(in srgb,var(--vp-c-brand-1) 22%,transparent); }
 .Layout .VPNav { position:fixed; top:0; }
-.Layout .VPNavBar { background:var(--vp-c-bg); border-bottom:1px solid var(--vp-c-divider); }
+.Layout .VPNavBar {
+  background:var(--ui-surface-glass);
+  background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-blur);
+  backdrop-filter:var(--ui-aero-blur);
+  border-bottom:1px solid var(--ui-edge);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+}
 /* VitePress clears the bar on wide pages and paints only the menu strip with a root-level colour,
-   so scrolled text shows beside the logo. Except over the home artwork at the very top, the whole
-   bar uses the page ground of the current style. */
-.Layout .VPNav .VPNavBar:not(.home.top) { background-color:var(--vp-c-bg); }
+   so scrolled text shows beside the logo. Keep translucent Aero glass across the full bar. */
+.Layout .VPNav .VPNavBar:not(.home.top) { background-color:var(--ui-surface-glass); }
 .Layout .VPNav .VPNavBar:not(.home.top) .content-body { background-color:transparent; }
 .Layout .VPNavBar .wrapper,.Layout .VPNav .VPNavBar.has-sidebar .wrapper { padding-inline:24px; }
 .Layout .VPNavBar .container,.Layout .VPNav .VPNavBar.has-sidebar .container { max-width:1200px; gap:24px; }
@@ -69,7 +87,12 @@ button,summary,select { cursor:pointer; }
 .Layout .VPContent.is-home { padding-top:var(--vp-nav-height); }
 .Layout .VPFooter { border-top:1px solid var(--vp-c-divider); padding:28px 24px; }
 .Layout .VPFooter.has-sidebar { display:block; }
-.reading-progress { position:fixed; inset:0 auto auto 0; height:2px; width:100%; background:var(--vp-c-brand-1); transform-origin:left; z-index:100; pointer-events:none; }
+.reading-progress {
+  position:fixed; inset:0 auto auto 0; height:3px; width:100%; border-radius:0 999px 999px 0;
+  background:linear-gradient(90deg, var(--vp-c-brand-1), var(--vp-c-brand-2));
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .55), 0 0 8px color-mix(in srgb, var(--vp-c-brand-1) 48%, transparent);
+  transform-origin:left; z-index:100; pointer-events:none;
+}
 
 /* Compact, illustrated home opening. */
 @font-face { font-family:'Seagull TeX'; src:url('../../../../node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }

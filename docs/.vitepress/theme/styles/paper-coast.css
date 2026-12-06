@@ -13,8 +13,6 @@
   --illustration-light:#f9fcfc;
   --illustration-shade:#8db4bc;
   --illustration-accent:#c18b62;
-  --ui-control-bg: color-mix(in srgb, #dfc7a0 13%, var(--vp-c-bg-alt));
-  --ui-edge: color-mix(in srgb, var(--illustration-accent) 26%, var(--vp-c-divider));
 }
 :root.dark[data-visual-style='paper-coast'],
 :root.dark:not([data-visual-style]) .Layout[data-visual-style='paper-coast'] {
@@ -29,7 +27,6 @@
   --illustration-light:#d5e4df;
   --illustration-shade:#527d88;
   --illustration-accent:#ddb588;
-  --ui-control-bg: color-mix(in srgb, var(--illustration-accent) 6%, var(--vp-c-bg-alt));
 }
 .Layout.chapter-index .vp-doc .illustrated-directory-intro {
   position:relative;
@@ -80,8 +77,9 @@
 .Layout[data-visual-style='paper-coast']:has(.paper-world) .VPDoc .content-container {
   background: color-mix(in srgb, var(--vp-c-bg-alt) 95%, transparent);
   padding: clamp(18px, 2.6vw, 40px);
-  border-radius: 4px;
-  box-shadow: 0 12px 36px -18px color-mix(in srgb, var(--vp-c-text-1) 18%, transparent);
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid var(--ui-edge);
+  box-shadow: var(--ui-sheen), 0 12px 36px -18px color-mix(in srgb, var(--vp-c-text-1) 18%, transparent);
 }
 .Layout[data-visual-style='paper-coast']:has(.paper-world) .VPDoc :is(.reader-toc, .reader-tools) {
   background: color-mix(in srgb, var(--vp-c-bg) 88%, transparent);

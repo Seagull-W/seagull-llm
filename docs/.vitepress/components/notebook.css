@@ -40,7 +40,7 @@
 .notebook-menu summary { list-style:none; padding:0; }
 .notebook-menu summary::-webkit-details-marker { display:none; }
 .menu-items { position:absolute; top:calc(100% + 2px); right:0; z-index:9; display:grid; min-width:128px; padding:4px; border:1px solid var(--nw-line); border-radius:6px; background:var(--nw-bg); box-shadow:0 3px 14px #14283114; }
-.notebook-menu .menu-items { z-index:12; min-width:150px; padding:5px; border-radius:var(--ui-radius); background:var(--nw-paper); box-shadow:var(--ui-shadow); transform-origin:top right; }
+.notebook-menu .menu-items { z-index:12; min-width:150px; padding:5px; border:1px solid var(--ui-edge); border-radius:var(--ui-radius); background:var(--ui-dialog-glass); background-image:var(--ui-aero-sheen); -webkit-backdrop-filter:var(--ui-aero-dialog-blur); backdrop-filter:var(--ui-aero-dialog-blur); box-shadow:var(--ui-sheen), var(--ui-shadow); transform-origin:top right; }
 .notebook-menu[open] > summary { color:var(--nw-accent); background:var(--nw-tint); }
 .notebook-menu[open] > .menu-items { animation:notebook-menu-in .16s var(--ui-ease); }
 @keyframes notebook-menu-in { from { opacity:0; transform:translateY(-3px); } }
@@ -221,19 +221,13 @@ body.annotation-html-open:has(> .notebook-html > .is-expanded) {
   --nw-accent:var(--vp-c-brand-1); --nw-on-accent:var(--vp-button-brand-text);
   --nw-tint:color-mix(in srgb,var(--nw-accent) 12%,var(--nw-bg));
 }
-:root[data-visual-style='pixel-voyage'] :is(.html-notebook-launch,.notebook-toast,.selection-actions),
-:root[data-visual-style='pixel-voyage'] :is(.pdf-toolbar,.pdf-outline,.selection-actions) :is(button,input,select,a,summary,.menu-items) {
-  border-radius:0;
-}
 :root[data-visual-style='pixel-voyage'] .pdf-toolbar {
-  border-bottom:1px solid var(--pixel-edge); background:var(--nw-bg);
+  border-bottom:1px solid var(--ui-edge); background:var(--ui-surface-glass);
+  -webkit-backdrop-filter:var(--ui-aero-blur); backdrop-filter:var(--ui-aero-blur);
 }
 :root[data-visual-style='pixel-voyage'] :is(.pdf-toolbar button,.notebook-filters button):is([aria-expanded='true'],[aria-pressed='true']),
 :root[data-visual-style='pixel-voyage'] .pdf-files[open] summary {
-  box-shadow:inset 0 -2px var(--nw-accent); color:var(--nw-accent); background:var(--nw-tint);
-}
-:root[data-visual-style='pixel-voyage'] :is(.selection-actions,.pdf-files .menu-items) {
-  border-color:var(--pixel-edge); box-shadow:3px 3px var(--pixel-shadow);
+  box-shadow:var(--ui-sheen); color:var(--nw-accent); background:var(--nw-tint);
 }
 @media print { .notebook-html,.html-notebook-launch { display:none; } }
 @container pdfspace (max-width:1099px) {

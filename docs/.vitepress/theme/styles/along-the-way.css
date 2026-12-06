@@ -8,9 +8,6 @@
   --vp-button-brand-text:#f6f5ef; --vp-button-brand-hover-text:#f6f5ef;
   --illustration-paper:#d3d9ca; --illustration-mist:#e3e5da; --illustration-ink:#586d5f;
   --journey-warm:#92704c;
-  --ui-radius-sm: 2px; --ui-radius: 3px; --ui-radius-panel: 5px; --ui-radius-pill: 4px;
-  --ui-control-bg: color-mix(in srgb, var(--journey-warm) 8%, var(--vp-c-bg-alt));
-  --ui-edge: color-mix(in srgb, var(--journey-warm) 20%, var(--vp-c-divider));
 }
 :root.dark[data-visual-style='along-the-way'],
 .dark .Layout.Layout[data-visual-style='along-the-way'] {

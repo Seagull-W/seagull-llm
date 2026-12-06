@@ -201,25 +201,17 @@ function goSection(id: string) {
 .home-dashboard p { margin: 0; }
 
 .home-stage {
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 80%, transparent);
-  background: color-mix(in srgb, var(--vp-c-bg-alt) 90%, transparent);
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid var(--ui-edge);
+  background: var(--ui-surface-glass);
+  background-image: var(--ui-aero-sheen);
+  -webkit-backdrop-filter: var(--ui-aero-blur);
+  backdrop-filter: var(--ui-aero-blur);
+  box-shadow: var(--ui-sheen), var(--ui-shadow-sm);
   padding: clamp(18px, 2.4vw, 28px);
 }
 .home-dashboard[data-index='grace'] .home-stage {
-  border-radius: 4px;
-  border-color: color-mix(in srgb, var(--grace-etch) 55%, var(--vp-c-divider));
-  background: var(--grace-reading-surface);
   color: var(--vp-c-text-1);
-}
-.home-dashboard[data-index='pixel'] .home-stage {
-  border-radius: 8px;
-  border-color: color-mix(in srgb, var(--pixel-edge) 45%, var(--vp-c-divider));
-  background: var(--mh-reading-surface);
-}
-.home-dashboard[data-index='cinema'] .home-stage {
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--vp-c-bg-alt) 94%, transparent);
 }
 
 .stage-head {
@@ -267,18 +259,21 @@ function goSection(id: string) {
   gap: 6px;
   min-height: 36px;
   padding: 4px 13px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--vp-c-bg) 75%, transparent);
+  border: 1px solid var(--ui-edge);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-control-bg);
+  background-image: var(--ui-aero-sheen);
+  box-shadow: var(--ui-sheen), var(--ui-shadow-sm);
   color: var(--vp-c-text-1);
   font-size: 12.5px;
   white-space: nowrap;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
 .stage-pill:hover {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
-  background: color-mix(in srgb, var(--vp-c-brand-1) 9%, var(--vp-c-bg));
+  background: var(--ui-control-hover);
+  transform: translateY(-1px);
 }
 .stage-pill.is-accent {
   border-color: color-mix(in srgb, var(--vp-c-brand-1) 46%, transparent);
@@ -513,15 +508,18 @@ function goSection(id: string) {
   flex-direction: column;
   gap: 8px;
   padding: 16px 18px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 30%, var(--vp-c-divider));
-  background: color-mix(in srgb, var(--vp-c-brand-1) 7%, var(--vp-c-bg));
+  border-radius: var(--ui-radius);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 28%, var(--ui-edge));
+  background: color-mix(in srgb, var(--vp-c-brand-1) 8%, var(--ui-surface-glass));
+  background-image: var(--ui-aero-sheen);
+  box-shadow: var(--ui-sheen), var(--ui-shadow-sm);
   color: var(--vp-c-text-1);
-  transition: border-color 160ms ease, background-color 160ms ease;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 180ms var(--ui-ease-out);
 }
 .research-lead a:is(:hover, :focus-visible) {
-  border-color: var(--vp-c-brand-1);
-  background: color-mix(in srgb, var(--vp-c-brand-1) 11%, var(--vp-c-bg));
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 60%, var(--ui-edge));
+  background: color-mix(in srgb, var(--vp-c-brand-1) 12%, var(--ui-surface-glass));
+  transform: translateY(-1px);
 }
 .research-meta {
   display: flex;
@@ -533,9 +531,10 @@ function goSection(id: string) {
   font-variant-numeric: tabular-nums;
 }
 .lead-pill {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--vp-c-brand-1);
+  padding: 2px 10px;
+  border-radius: var(--ui-radius-pill);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vp-c-brand-3, var(--vp-c-brand-2)) 78%, #fff 22%) 0%, var(--vp-c-brand-1) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .48), 0 3px 10px -3px color-mix(in srgb, var(--vp-c-brand-1) 50%, transparent);
   color: var(--vp-button-brand-text, #fff);
   font-size: 11px;
   font-weight: 600;

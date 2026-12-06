@@ -3,22 +3,12 @@
 .chapter-card-maturity { display:inline-flex; align-items:center; gap:4px; color:var(--vp-c-text-2); }
 .tag-index > .knowledge-graph { min-width:0; }
 
-.Layout[data-visual-style='paper-coast'] .tag-index .catalog-shell {
-  background:color-mix(in srgb, var(--vp-c-bg-soft) 52%, var(--vp-c-bg-alt));
-}
-.Layout[data-visual-style='pixel-voyage'] .tag-index .catalog-shell {
-  border-color:color-mix(in srgb, var(--pixel-edge) 42%, var(--vp-c-divider));
-  background:color-mix(in srgb, var(--pixel-panel) 62%, var(--vp-c-bg-alt));
-}
-.Layout[data-visual-style='along-the-way'] .tag-index .catalog-shell {
-  border-radius:8px;
-  border-color:color-mix(in srgb, var(--vp-c-border-hover) 55%, var(--vp-c-divider));
-}
-.Layout[data-visual-style='grace-archive'] .tag-index .catalog-shell {
-  border-radius:4px;
-  border-color:color-mix(in srgb, var(--grace-etch) 52%, var(--vp-c-divider));
-  background:color-mix(in srgb, var(--vp-c-bg-soft) 64%, var(--vp-c-bg-alt));
-}
-.Layout[data-visual-style='grace-archive'] .tag-index :is(.section-pill, .tag-filters > button, .kind-filters button, .maturity-filters button, .atlas-launch) {
-  border-radius:3px;
+.Layout .tag-index .catalog-shell {
+  border-radius:var(--ui-radius-panel);
+  border-color:var(--ui-edge);
+  background:var(--ui-surface-glass);
+  background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-blur);
+  backdrop-filter:var(--ui-aero-blur);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
 }

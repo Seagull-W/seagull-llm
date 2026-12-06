@@ -269,12 +269,14 @@ onUnmounted(() => {
 .search-dialog {
   position:fixed; inset:clamp(24px,9vh,88px) 0 auto; margin:0 auto; width:min(700px,calc(100% - 32px)); max-width:100%;
   max-height:82dvh; padding:0; overflow:hidden; white-space:normal;
-  border:1px solid var(--ui-edge); border-radius:16px; color:var(--vp-c-text-1);
-  background:color-mix(in srgb, var(--vp-c-bg) 97%, transparent); -webkit-backdrop-filter:blur(24px) saturate(1.2); backdrop-filter:blur(24px) saturate(1.2);
+  border:1px solid var(--ui-edge); border-radius:var(--ui-radius-panel); color:var(--vp-c-text-1);
+  background:var(--ui-dialog-glass);
+  background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-dialog-blur); backdrop-filter:var(--ui-aero-dialog-blur);
   box-shadow:var(--ui-sheen), var(--ui-shadow);
 }
 .search-dialog[open] { display:flex; flex-direction:column; }
-.search-dialog::backdrop { background:rgb(9 14 20 / .48); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+.search-dialog::backdrop { background:rgb(9 14 20 / .28); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
 
 .search-field { position:relative; flex:none; display:flex; align-items:center; gap:12px; padding:12px 14px 12px 20px; border-bottom:1px solid color-mix(in srgb, var(--ui-edge) 70%, transparent); color:var(--vp-c-brand-1); }
 .search-field::after {
@@ -334,9 +336,10 @@ onUnmounted(() => {
 .search-suggestions button {
   display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:4px 12px;
   color:var(--vp-c-text-1);
-  background:color-mix(in srgb, var(--vp-c-text-1) 6%, transparent);
-  border:1px solid color-mix(in srgb, var(--vp-c-divider) 85%, transparent);
-  border-radius:999px; font-size:12.5px; line-height:1.4;
+  background:var(--ui-control-bg);
+  border:1px solid var(--ui-edge);
+  border-radius:var(--ui-radius-pill); font-size:12.5px; line-height:1.4;
+  box-shadow:var(--ui-sheen);
 }
 .search-suggestions button i { width:5px; height:5px; border-radius:50%; background:var(--vp-c-brand-1); opacity:.8; }
 .search-suggestions button small { font-size:11px; color:var(--vp-c-text-3); font-variant-numeric:tabular-nums; }
@@ -366,7 +369,7 @@ onUnmounted(() => {
 .search-shortcuts {
   flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px;
   padding:10px 18px; border-top:1px solid color-mix(in srgb, var(--ui-edge) 58%, transparent);
-  background:color-mix(in srgb, var(--vp-c-bg-alt) 55%, transparent);
+  background:color-mix(in srgb, var(--vp-c-bg-alt) 26%, transparent);
   color:var(--vp-c-text-2); font-size:11.5px;
 }
 .shortcut-hints, .shortcut-links { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }

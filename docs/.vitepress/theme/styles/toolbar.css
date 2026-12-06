@@ -1,34 +1,72 @@
-/* Shared toolbar layout. Each visual style supplies its own palette and icons. */
+/* Shared toolbar layout (Modern Restrained Frutiger Aero). Each visual style supplies its own palette and icons. */
 .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button) {
-  border:0; border-radius:var(--ui-radius); background:transparent; box-shadow:none; color:var(--vp-c-text-2);
+  border:1px solid var(--ui-edge); border-radius:var(--ui-radius-pill);
+  background:var(--ui-control-bg); background-image:var(--ui-aero-btn-gloss);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm); color:var(--vp-c-text-1);
 }
 .Layout.Layout .site-search-trigger {
   flex-shrink:0; gap:8px; padding-inline:12px 9px; border-radius:var(--ui-radius-pill);
-  border:1px solid color-mix(in srgb, var(--ui-edge) 74%, transparent);
-  background:var(--ui-control-bg); color:var(--vp-c-text-1);
-  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
-}
-.Layout.Layout .site-search-trigger:hover {
-  border-color:color-mix(in srgb, var(--vp-c-brand-1) 42%, var(--ui-edge));
+  -webkit-backdrop-filter:blur(12px) saturate(160%);
+  backdrop-filter:blur(12px) saturate(160%);
 }
 .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button):hover {
-  color:var(--vp-c-text-1); background:var(--ui-control-hover);
+  color:var(--vp-c-brand-1);
+  border-color:color-mix(in srgb, var(--vp-c-brand-1) 52%, var(--ui-edge));
+  background:var(--ui-control-hover); background-image:var(--ui-aero-btn-gloss);
+  box-shadow:var(--ui-sheen), 0 6px 16px -4px color-mix(in srgb, var(--vp-c-brand-1) 30%, transparent);
+  transform:translateY(-1px);
 }
-.Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button):active { background:var(--ui-control-active); }
-.Layout.Layout .seagull-nav-actions { position:relative; gap:6px; padding-left:16px; margin-left:4px; }
-.Layout.Layout .seagull-nav-actions::before { content:''; position:absolute; left:0; top:12px; bottom:12px; width:1px; background:var(--vp-c-divider); }
+.Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button):active {
+  background:var(--ui-control-active); transform:translateY(0);
+}
+.Layout.Layout .VPNavBarMenu {
+  display:flex; align-items:center; gap:2px; padding:3px 4px;
+  border-radius:var(--ui-radius-pill); border:1px solid var(--ui-edge);
+  background:var(--ui-control-bg); background-image:var(--ui-aero-sheen);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+}
+.Layout.Layout :is(.VPNavBarMenuLink,.VPNavBarMenuGroup > .button) {
+  height:32px; line-height:32px; border-radius:var(--ui-radius-pill);
+  transition:background-color 150ms var(--ui-ease-out), color 150ms var(--ui-ease-out), box-shadow 160ms var(--ui-ease-out);
+}
+.Layout.Layout :is(.VPNavBarMenuLink,.VPNavBarMenuGroup > .button):hover,
+.Layout.Layout .VPNavBarMenuLink.active {
+  color:var(--vp-c-brand-1);
+  background:var(--ui-control-hover); background-image:var(--ui-aero-btn-gloss);
+  box-shadow:var(--ui-sheen);
+}
+.Layout.Layout .seagull-nav-actions { position:relative; gap:6px; padding-left:14px; margin-left:4px; }
+.Layout.Layout .seagull-nav-actions::before { content:''; position:absolute; left:0; top:10px; bottom:10px; width:1px; background:var(--ui-edge); }
+.Layout.Layout .seagull-nav-actions > button { min-width:36px; height:36px; padding:0 8px; }
 .Layout.Layout .seagull-nav-actions .action-label { display:none; }
-.Layout.Layout .theme-toggle { width:40px; padding:0; border-radius:var(--ui-radius-pill); }
+.Layout.Layout .theme-toggle { width:36px; height:36px; padding:0; border-radius:var(--ui-radius-pill); }
 .Layout.Layout .reader-tools { min-height:44px; }
-.Layout.Layout .reader-tools button { gap:8px; padding:0 8px; font-size:13px; }
+.Layout.Layout .reader-tools button { gap:8px; padding:0 12px; min-height:34px; font-size:13px; }
 .Layout.Layout .reader-tools button > .interface-icon { color:var(--vp-c-brand-1); }
 .Layout.Layout .reader-tools .reader-tool-chevron { color:var(--vp-c-text-3); }
 .Layout.Layout .VPMenu {
-  border-radius:var(--ui-radius-panel); border:1px solid var(--ui-edge); box-shadow:var(--ui-shadow);
+  border-radius:var(--ui-radius-panel);
+  border:1px solid var(--ui-edge);
+  background:var(--ui-dialog-glass);
+  background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-dialog-blur);
+  backdrop-filter:var(--ui-aero-dialog-blur);
+  color:var(--vp-c-text-1);
+  box-shadow:var(--ui-sheen), var(--ui-shadow);
 }
+.Layout.Layout .VPMenuLink .link { border-radius:var(--ui-radius-sm); }
+.Layout.Layout .VPMenuLink .link:hover { background:var(--ui-control-hover); }
 .Layout.Layout .VPNavScreen { border:0; box-shadow:none; }
-.Layout.Layout .reader-drawer { border:0; border-right:1px solid var(--vp-c-divider); box-shadow:12px 0 36px #14223026; }
-.Layout.Layout .reader-drawer header { border-bottom:1px solid var(--vp-c-divider); }
+.Layout.Layout .reader-drawer {
+  border:0; border-right:1px solid var(--ui-edge);
+  border-radius:0 var(--ui-radius-panel) var(--ui-radius-panel) 0;
+  background:var(--ui-dialog-glass);
+  background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-dialog-blur);
+  backdrop-filter:var(--ui-aero-dialog-blur);
+  box-shadow:var(--ui-sheen), 12px 0 36px rgb(10 24 32 / .20);
+}
+.Layout.Layout .reader-drawer header { border-bottom:1px solid color-mix(in srgb, var(--ui-edge) 72%, transparent); }
 
 @media(max-width:639px) {
   .Layout.Layout .site-search-trigger { width:40px; padding:0; justify-content:center; }
