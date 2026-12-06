@@ -135,12 +135,24 @@ button,summary,select { cursor:pointer; }
 .VPDoc .vp-doc mjx-container[display='true'] { min-width:0 !important; max-width:100%; overflow:auto; }
 .draft-notice { padding:12px 16px; margin-bottom:24px; background:var(--vp-custom-block-warning-bg); border-left:2px solid var(--vp-c-warning-1); }
 
-/* Directories expose titles and abstracts before supplementary context. */
-.Layout.chapter-index .vp-doc .document-intro { padding:0 0 24px; margin:0 0 24px; border:0; border-bottom:1px solid var(--vp-c-divider); border-radius:0; background:transparent; color:var(--vp-c-text-1); }
+/* Directories expose titles and abstracts in Aero glass cards directly over the scene. */
+.Layout.chapter-index .vp-doc .document-intro {
+  padding:clamp(20px, 2.8vw, 30px); margin:0 0 24px;
+  border:1px solid var(--ui-edge); border-radius:var(--ui-radius-panel);
+  background:var(--ui-surface-glass); background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-blur); backdrop-filter:var(--ui-aero-blur);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm); color:var(--vp-c-text-1);
+}
 .Layout.chapter-index .vp-doc .document-intro h1 { color:var(--vp-c-text-1); -webkit-text-fill-color:currentColor; margin:0 0 12px; font-size:clamp(27px,3vw,36px); letter-spacing:0; }
 .Layout.chapter-index .vp-doc .document-intro .note-deck { color:var(--vp-c-text-2); font:15px/1.85 var(--vp-font-family-base); }
-.Layout.chapter-index .vp-doc .note-panel { margin:30px 0; padding:0; background:transparent; border:0; border-radius:0; box-shadow:none; }
-.Layout.chapter-index .vp-doc .note-panel > h2 { font-size:20px; border:0; padding:0; margin:0 0 4px; }
+.Layout.chapter-index .vp-doc .note-panel { margin:28px 0; padding:0; background:transparent; border:0; border-radius:0; box-shadow:none; }
+.Layout.chapter-index .vp-doc .note-panel > h2 {
+  display:inline-flex; align-items:center; gap:8px; font-size:19px; border:1px solid var(--ui-edge);
+  border-radius:var(--ui-radius-pill); padding:5px 16px; margin:0 0 16px;
+  background:var(--ui-surface-glass); background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-blur); backdrop-filter:var(--ui-aero-blur);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+}
 .Layout.chapter-index .vp-doc > div > h1 + p { color:var(--vp-c-text-2); font-size:15px; }
 .Layout.chapter-index .vp-doc .note-context-details { margin-top:32px; background:transparent; }
 .Layout.chapter-index .vp-doc .chapter-cards { margin-top:0; }

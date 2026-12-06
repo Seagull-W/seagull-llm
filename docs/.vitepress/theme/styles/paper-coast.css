@@ -74,7 +74,7 @@
   inset: 0;
   background: linear-gradient(180deg, color-mix(in srgb, var(--vp-c-bg) 72%, transparent), color-mix(in srgb, var(--vp-c-bg) 28%, transparent) 24%, color-mix(in srgb, var(--vp-c-bg) 22%, transparent) 78%, color-mix(in srgb, var(--vp-c-bg) 56%, transparent));
 }
-.Layout[data-visual-style='paper-coast']:has(.paper-world) .VPDoc .content-container {
+.Layout:not(.chapter-index)[data-visual-style='paper-coast']:has(.paper-world) .VPDoc .content-container {
   background: color-mix(in srgb, var(--vp-c-bg-alt) 95%, transparent);
   padding: clamp(18px, 2.6vw, 40px);
   border-radius: var(--ui-radius-panel);

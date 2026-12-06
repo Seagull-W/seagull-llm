@@ -87,7 +87,7 @@ html[data-visual-style='pixel-voyage'] :is(.VPNavBarMenuLink, .VPNavBarMenuGroup
 }
 
 /* Reading parchment/obsidian sheet floating cleanly over the full-bleed backdrop */
-.Layout[data-visual-style='pixel-voyage'] .VPDoc .content-container {
+.Layout:not(.chapter-index)[data-visual-style='pixel-voyage'] .VPDoc .content-container {
   background: var(--mh-reading-surface);
   padding: clamp(18px, 2.6vw, 40px);
   border-radius: var(--ui-radius-panel);
@@ -125,5 +125,5 @@ html[data-visual-style='pixel-voyage'] :is(.VPNavBarMenuLink, .VPNavBarMenuGroup
 }
 @media (max-width: 639px) {
   .mh-world img { object-position: 54% 38%; }
-  .Layout[data-visual-style='pixel-voyage'] .VPDoc .content-container { padding: 14px 12px; }
+  .Layout:not(.chapter-index)[data-visual-style='pixel-voyage'] .VPDoc .content-container { padding: 14px 12px; }
 }

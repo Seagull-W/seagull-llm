@@ -44,9 +44,10 @@
 .Layout[data-visual-style='grace-archive'] .video-card {
   background: #1d231fe0; color: var(--vp-c-text-1);
 }
-.Layout[data-visual-style='grace-archive'] .VPDoc .content-container {
+.Layout:not(.chapter-index)[data-visual-style='grace-archive'] .VPDoc .content-container {
   background: var(--grace-reading-surface);
   padding: clamp(18px, 2.6vw, 40px);
+  border-radius: var(--ui-radius-panel);
 }
 .Layout[data-visual-style='grace-archive'] .VPDoc .reader-toc,
 .Layout[data-visual-style='grace-archive'] .VPDoc .reader-tools { background: var(--grace-reading-edge); }

@@ -17,7 +17,7 @@ const visual = useVisualStyle()
 </script>
 
 <template>
-  <nav class="chapter-cards" aria-label="文章列表" :data-index="visual.iconSet">
+  <nav class="chapter-cards" :class="{ 'is-two-col': items.length >= 6 }" aria-label="文章列表" :data-index="visual.iconSet">
     <a v-for="(item,i) in items" :key="item.link" class="chapter-card" :href="withBase(item.link)">
       <span class="chapter-no" aria-hidden="true">{{ String(i + 1).padStart(2,'0') }}</span>
       <span class="chapter-body">
@@ -40,18 +40,33 @@ const visual = useVisualStyle()
 </template>
 
 <style scoped>
-.chapter-cards { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin:0 0 28px; }
+.chapter-cards { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:0 0 28px; }
+@media (min-width:760px) {
+  .chapter-cards.is-two-col { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:1fr; gap:16px; }
+}
 .vp-doc .chapter-card {
-  display:grid; grid-template-columns:36px minmax(0,1fr); column-gap:16px; align-items:start;
-  padding:18px 16px 18px 12px; border:1px solid transparent; border-bottom-color:color-mix(in srgb, var(--vp-c-divider) 72%, transparent);
-  border-radius:var(--ui-radius); background:transparent; text-decoration:none; color:var(--vp-c-text-1);
-  transition:background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  display:grid; grid-template-columns:32px minmax(0,1fr); column-gap:14px; align-items:start;
+  padding:18px 20px 18px 16px;
+  border:1px solid var(--ui-edge);
+  border-radius:var(--ui-radius-panel);
+  background:var(--ui-surface-glass);
+  background-image:var(--ui-aero-sheen);
+  -webkit-backdrop-filter:var(--ui-aero-blur);
+  backdrop-filter:var(--ui-aero-blur);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+  text-decoration:none; color:var(--vp-c-text-1);
+  transition:transform 180ms var(--ui-ease-out), background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
 }
 .vp-doc .chapter-card:is(:hover,:focus-visible) {
-  background:var(--ui-surface-glass);
-  border-color:var(--ui-edge);
-  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+  transform:translateY(-2px);
+  background:color-mix(in srgb, var(--vp-c-brand-1) 8%, var(--ui-surface-glass));
+  background-image:var(--ui-aero-sheen);
+  border-color:color-mix(in srgb, var(--vp-c-brand-1) 52%, var(--ui-edge));
+  box-shadow:var(--ui-sheen), 0 14px 32px -10px color-mix(in srgb, var(--vp-c-brand-1) 24%, rgb(10 24 32 / .20));
 }
+.chapter-cards.is-two-col .chapter-card { height:100%; grid-template-columns:28px minmax(0,1fr); column-gap:12px; padding:16px 18px 16px 14px; }
+.chapter-cards.is-two-col .chapter-card-title { font-size:16.5px; }
+.chapter-cards.is-two-col .chapter-card-title > span:first-child { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .chapter-no {
   padding-top:3px; font:italic 14px/1.4 Georgia,serif; font-variant-numeric:tabular-nums;
   color:var(--vp-c-text-3); text-align:right;
