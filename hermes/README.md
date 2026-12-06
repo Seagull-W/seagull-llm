@@ -39,7 +39,8 @@
 若用户的 prompt 未指定模型，默认采用以下已在服务器实测确认的配置：
 
 - **阶段一 · Codex 调研默认**：**`gpt-6.2-sol`**，推理强度 **`medium`**（`-m gpt-6.2-sol -c 'model_reasoning_effort="medium"'`）。
-- **阶段二 · Antigravity (`agy`) 写作默认**：**`gemini-4-neon-medium`**（`agy models` 中强度后缀直接包含在模型 ID 内；多篇复杂综述按需切 `gemini-4-neon-high`；仅做轻量改字、调样式或短笔记修订时可切 **`gemini-4-hydrogen-medium`** 节省额度）。
+- **批量调研 / 材料整理 · Antigravity (`agy`) Orchestrator 优先**：当由 `agy` 执行批量文献调研、多篇材料整理，或在 Codex 不可用时接管阶段一调研 / 单次全流程时，优先通过 `--model` 指定 **Orchestrator** 模式（动态在规划/核对模型与快速执行模型间切换；具体模型 ID 启动前以 `agy models` 输出为准，通常为 `orchestrator`，区别于控制审批权限的 `--mode`；若当前账号或版本不支持则回退 `gemini-4-neon-medium`）。
+- **阶段二 · Antigravity (`agy`) 纯写作默认**：**`gemini-4-neon-medium`**（固定单模型以保持文风与 SVG 排版稳定；`agy models` 中强度后缀直接包含在模型 ID 内；多篇复杂综述按需切 `gemini-4-neon-high`；仅做轻量改字、调样式或短笔记修订时可切 **`gemini-4-hydrogen-medium`** 节省额度）。
 - **每次调用必记额度消耗**：每次 `codex exec` 或 `agy -p` 结束后，Hermes 必须运行 `scripts/log-usage.py` 将本次的 `model`、`effort`、token 消耗（input/cache/output/thinking/total）、耗时及可用额度/限流提示追加到 `.research/usage-log.jsonl`，并在向用户回传初稿或修订稿时**附上一行本轮实际消耗摘要**（未返回具体数字的字段标 `-`，严禁编造）。
 
 ## 串行委派命令与文件路径
@@ -106,8 +107,9 @@ python3 "$project_root/scripts/log-usage.py" \
    - **常规/多篇调研（推荐两阶段串行）**：仍先跑阶段一（`agy` 读 `task-research.md`，完成检索、核对原文、原图裁切并落盘 `research-notes.md` 与 `figures/`），完全退出并汇报进度、由 Hermes 预复制 `assets/article.html` 后，再跑阶段二（`agy` 读 `task-write.md` 产出 `draft-v1.html`）。这样做可防止单次调用超时或上下文撑满，并完整保留“仅看选材清单”和断点续跑能力。
    - **轻量单篇/短任务（可选单次合并）**：用户已提供完整原文或链接、无需大规模检索裁图时，可用 `task-full.md` 单次调用 `agy` 走完第 1–4 节（仍由 Hermes 提前复制 `assets/article.html` 为 `draft-v1.html`，`--print-timeout` 放宽至 `20m`，`log-usage.py` 记为 `--stage full`）。
 3. **模型与用量记账**：
-   - 全流程默认使用 `gemini-4-neon-medium`（多篇复杂综述或高难度原论文核对可切 `gemini-4-neon-high`；仅做轻量改字/调样式修订时仍可用 `gemini-4-hydrogen-medium`）。
-   - 两阶段调用必须**分开命名输出日志**（阶段一用 `agy-research-result.json` / `agy-research-stderr.log`，阶段二用 `agy-result.json` / `agy-stderr.log`，补查轮用 `agy-supplement-result.json`），防止覆盖前一阶段用量与 `conversation_id`；每次结束后均调用 `scripts/log-usage.py --tool agy --stage <research|write|full|revise>` 记账。
+   - **阶段一调研 / 批量材料整理 / 单次全流程**：优先使用 Antigravity **Orchestrator**（`--model orchestrator`，实际 ID 以 `agy models` 输出为准；账号/版本不支持时回退 `gemini-4-neon-medium`，高难度多篇深读可切 `gemini-4-neon-high`）。
+   - **阶段二纯写作**：仍默认固定单模型 `gemini-4-neon-medium`（复杂综述用 `gemini-4-neon-high`，轻量改字/调样式修订用 `gemini-4-hydrogen-medium`）。
+   - 两阶段调用必须**分开命名输出日志**（阶段一用 `agy-research-result.json` / `agy-research-stderr.log`，阶段二用 `agy-result.json` / `agy-stderr.log`，补查轮用 `agy-supplement-result.json`），防止覆盖前一阶段用量与 `conversation_id`；每次结束后均调用 `scripts/log-usage.py --tool agy --stage <research|write|full|revise> --model "<实际传入模型ID>"` 记账。
 4. **Shell 权限、检索与原图裁切边界**：
    - 阶段一（或单次全流程）需要运行 `python3 scripts/research-fetch.py` 检索、读论文或 300 DPI 裁切原图时，**不能沿用阶段二的“禁止 Bash”约束**；启动前先用 `agy --help` 核对当前版本支持的模式（如终端沙箱下使用 `--mode auto` 自动批准工作区编辑与安全沙箱命令），沿用现有安全沙箱，不修改全局配置。
    - 若当前无头环境受策略限制只能用 `--mode accept-edits`（调用 shell 会触发权限拒绝），则不要空跑 Bash：改用 `agy` 内置检索/网页阅读能力完成调研（必要时由 Hermes 预先执行只读的 `research-fetch.py` 命令将论文/原图落到任务目录），并在 `research-notes.md` 与成稿中**如实标注阅读范围及是否缺少原图裁切**，绝不编造未读细节。
@@ -121,7 +123,7 @@ task_name="example-task"
 run_dir="$project_root/.research/handoffs/$task_name"
 mkdir -p "$run_dir"
 
-agy_research_model="${AGY_RESEARCH_MODEL:-gemini-4-neon-medium}"
+agy_research_model="${AGY_RESEARCH_MODEL:-orchestrator}" # 启动前以 agy models 核对实际 ID；不支持时改为 gemini-4-neon-medium
 agy_research_mode="${AGY_RESEARCH_MODE:-auto}" # 先以 agy --help 确认支持；受限时改 accept-edits 并避免 shell 调用
 (
   cd "$project_root" && \

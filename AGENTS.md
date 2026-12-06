@@ -38,6 +38,6 @@
 
 ## Hermes、Codex 与 Antigravity 协作
 
-执行与委派见 [协作约定](hermes/README.md)。采用串行分工：**Hermes** 负责原文透传、串行调度、每次调用的额度记录（`scripts/log-usage.py` → `.research/usage-log.jsonl`）、产物回传与权限边界（严禁改写原话或预设提纲）；**Codex CLI**（默认 Codex 6.2 Sol / `medium`）负责调研与核对原文（产出 `research-notes.md`）；**Antigravity CLI（`agy`）**（默认 Gemini 4 Neon / `medium`，轻量修订可用 Hydrogen）负责结构编排、图表与最终 HTML 写作。**当 Codex 不可用时，全流程任务（含阶段一调研、原图裁切与后续补查）交由 Antigravity CLI 完成**（详见 [回退规范](hermes/README.md#codex-不可用时的-antigravity-全流程回退)）。同一时刻最多运行 1 个重型 CLI 进程，避免服务器过载。
+执行与委派见 [协作约定](hermes/README.md)。采用串行分工：**Hermes** 负责原文透传、串行调度、每次调用的额度记录（`scripts/log-usage.py` → `.research/usage-log.jsonl`）、产物回传与权限边界（严禁改写原话或预设提纲）；**Codex CLI**（默认 Codex 6.2 Sol / `medium`）负责调研与核对原文（产出 `research-notes.md`）；**Antigravity CLI（`agy`）**（阶段二写作默认 Gemini 4 Neon / `medium`，轻量修订可用 Hydrogen；批量文献调研/材料整理或接管阶段一调研优先使用 Orchestrator）负责结构编排、图表与最终 HTML 写作。**当 Codex 不可用时，全流程任务（含阶段一调研、原图裁切与后续补查）交由 Antigravity CLI 完成**（详见 [回退规范](hermes/README.md#codex-不可用时的-antigravity-全流程回退)）。同一时刻最多运行 1 个重型 CLI 进程，避免服务器过载。
 
 完整调研与实质改写按 [阶段回传与反馈](hermes/README.md#阶段回传与反馈) 执行：默认串行产出精简初稿并等待用户反馈，再定向修订并按授权发布；用户要求先看选材清单时只跑调研阶段。
