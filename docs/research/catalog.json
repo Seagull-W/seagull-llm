@@ -3,7 +3,7 @@
     "date": "2026-12-07",
     "slug": "knowledge-distillation",
     "title": "知识蒸馏的技术路线全景：从软标签到推理链",
-    "description": "蒸馏的每条路线都在补前一条的漏：软标签只传端部统计，中间特征要求架构可比，关系蒸馏改看样本几何，DKD 拆开 TCKD 与 NCKD 才看清增益来源，on-policy 才治暴露偏差。按时间线拆 15 条主线、7 幅机制图与 4 张原文证据表，讲清各法的公式、成立条件与失效边界。",
+    "description": "蒸馏的每条路线都在补前一条的漏：软标签只传端部统计，中间特征要求架构可比，关系蒸馏改看样本几何，DKD 拆开 TCKD 与 NCKD 才看清增益来源，on-policy 才治暴露偏差，而 2025–2026 年进一步演化出单题 71.5% 状态覆盖、特权自蒸馏的思考模型反转，以及弱到强能力矢量反超教师。按时间线拆 18 条主线、9 幅机制图与 4 张原文证据表，讲清各法的公式、成立条件与失效边界。",
     "route": "/research/2026-12-07-knowledge-distillation",
     "source_urls": [
       "https://arxiv.org/abs/2306.13649",
@@ -33,7 +33,14 @@
       "https://arxiv.org/abs/1612.03928",
       "https://arxiv.org/abs/2310.12823",
       "https://arxiv.org/abs/1706.00384",
-      "https://arxiv.org/abs/2203.08679"
+      "https://arxiv.org/abs/2203.08679",
+      "https://arxiv.org/abs/2505.09388",
+      "https://thinkingmachines.ai/blog/on-policy-distillation/",
+      "https://arxiv.org/abs/2601.18734",
+      "https://arxiv.org/abs/2607.05184",
+      "https://arxiv.org/abs/2607.05394",
+      "https://arxiv.org/abs/2607.26246",
+      "https://arxiv.org/abs/2609.04172"
     ],
     "window_end": "2026-12-07T23:59:00+08:00",
     "origin": "manual",
