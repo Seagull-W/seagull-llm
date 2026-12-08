@@ -4,7 +4,7 @@ import { useData, useRouter, withBase } from 'vitepress'
 import { data, type GraphNode } from '../data/knowledge-graph.data'
 import type { ContentEntry } from '../content-catalog'
 import { useVisualStyle } from '../theme/visual-styles'
-import { createAtlasEngine, type AtlasEngine } from './atlas/atlas-engine'
+import { createGalaxyAtlasEngine, type GalaxyAtlasEngine } from './atlas/galaxy-engine'
 
 const props = defineProps<{ pages: ContentEntry[] }>()
 const emit = defineEmits<{
@@ -16,12 +16,12 @@ const emit = defineEmits<{
 const router = useRouter()
 const { isDark } = useData()
 const visualStyle = useVisualStyle()
-const kinds = { section: '栏目', tag: '主题', article: '文章' }
+const kinds = { section: '知识星团', tag: '主题', article: '文章星辰' }
 
 const canvas = ref<HTMLCanvasElement>()
 const hovered = ref('')
 const selected = ref('')
-let engine: AtlasEngine | undefined
+let engine: GalaxyAtlasEngine | undefined
 let hoverTimer: ReturnType<typeof setTimeout> | undefined
 let cardHeld = false
 
@@ -43,10 +43,35 @@ const graph = computed(() => {
 const active = computed(() => graph.value.byId.get(hovered.value || selected.value))
 const degree = computed(() => graph.value.neighbors.get(active.value?.id || '')?.size || 0)
 
+const activeArticles = computed(() => {
+  const node = active.value
+  if (!node || node.kind !== 'section') return []
+  const linked = graph.value.neighbors.get(node.id)
+  if (!linked) return []
+  const list: GraphNode[] = []
+  for (const id of linked) {
+    const target = graph.value.byId.get(id)
+    if (target?.kind === 'article') list.push(target)
+  }
+  return list.slice(0, 5)
+})
+
+const activeParentSection = computed(() => {
+  const node = active.value
+  if (!node || node.kind !== 'article') return ''
+  const linked = graph.value.neighbors.get(node.id)
+  if (!linked) return ''
+  for (const id of linked) {
+    const target = graph.value.byId.get(id)
+    if (target?.kind === 'section') return target.label
+  }
+  return ''
+})
+
 function onHover(id: string) {
   clearTimeout(hoverTimer)
   if (id) hovered.value = id
-  else hoverTimer = setTimeout(() => { if (!cardHeld) hovered.value = '' }, 420)
+  else hoverTimer = setTimeout(() => { if (!cardHeld) hovered.value = '' }, 380)
 }
 
 function openNode(node: GraphNode) {
@@ -70,26 +95,23 @@ function onSelect(id: string, repeat: boolean) {
   selected.value = node.id
   hovered.value = ''
   engine?.setActive(node.id)
-  engine?.focus(node.id, true)
 }
 
 function syncPalette() {
-  engine?.setPalette(visualStyle.value.id, false, isDark.value)
+  engine?.setPalette(visualStyle.value.id, isDark.value)
 }
 
 onMounted(() => {
   if (!canvas.value) return
-  engine = createAtlasEngine({
+  engine = createGalaxyAtlasEngine({
     canvas: canvas.value,
-    transparent: true,
-    captureWheel: false,
     nodes: graph.value.nodes,
     links: graph.value.links,
     onHover,
     onSelect,
   })
   syncPalette()
-  engine.setLabels('auto')
+  engine.setQuietLabels(true)
 })
 
 onBeforeUnmount(() => {
@@ -105,33 +127,51 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
 
 <template>
   <div class="home-star-atlas" :data-style="visualStyle.id" :data-dark="isDark ? '1' : '0'">
-    <div class="atlas-atmosphere" aria-hidden="true" />
-    <canvas ref="canvas" class="atlas-canvas" aria-label="交互式知识星图，悬停查看关联，点击打开内容" />
+    <div class="galaxy-aero-frame">
+      <canvas ref="canvas" class="atlas-canvas" aria-label="交互式 3D 旋臂知识星图，拖拽旋转视角，悬停查看星团关联，点击打开内容" />
 
-    <!-- Subtle floating zoom controls at bottom-right -->
-    <div class="atlas-float-tools" role="group" aria-label="星图缩放控制">
-      <button type="button" aria-label="缩小星图" title="缩小" @click="engine?.zoom(1 / 1.38)">−</button>
-      <button type="button" aria-label="放大星图" title="放大" @click="engine?.zoom(1.38)">+</button>
-      <button type="button" aria-label="复位星图" title="复位" @click="selected = ''; hovered = ''; engine?.fit()">复位</button>
-    </div>
-
-    <!-- Appears ONLY when a star is hovered or tapped -->
-    <transition name="atlas-card-fade">
-      <div
-        v-if="active"
-        class="atlas-float-card"
-        @mouseenter="cardHeld = true; clearTimeout(hoverTimer)"
-        @mouseleave="cardHeld = false; onHover('')"
-      >
-        <div class="atlas-card-copy">
-          <small>{{ kinds[active.kind] }} · {{ degree }} 个关联</small>
-          <strong>{{ active.label }}</strong>
-        </div>
-        <button type="button" class="atlas-card-go" @click="openNode(active)">
-          {{ active.kind === 'article' ? '前往阅读 →' : active.kind === 'tag' ? '按主题看 →' : '进入栏目 →' }}
-        </button>
+      <div class="atlas-whisper" :class="{ 'is-hidden': !!active }" aria-hidden="true">
+        移入探索星团 · 拖拽旋转星穹
       </div>
-    </transition>
+
+      <!-- Subtle floating zoom & reset controls at bottom-right -->
+      <div class="atlas-float-tools" role="group" aria-label="星图缩放与视角控制">
+        <button type="button" aria-label="缩小星图" title="缩小" @click="engine?.zoom(1 / 1.28)">−</button>
+        <button type="button" aria-label="放大星图" title="放大" @click="engine?.zoom(1.28)">+</button>
+        <button type="button" aria-label="复位星图视角" title="复位视角" @click="selected = ''; hovered = ''; engine?.fit()">复位</button>
+      </div>
+
+      <!-- Appears ONLY when a star cluster or article is hovered or tapped -->
+      <transition name="atlas-card-fade">
+        <div
+          v-if="active"
+          class="atlas-float-card"
+          @mouseenter="cardHeld = true; clearTimeout(hoverTimer)"
+          @mouseleave="cardHeld = false; onHover('')"
+        >
+          <div class="atlas-card-head">
+            <div class="atlas-card-copy">
+              <small v-if="active.kind === 'article' && activeParentSection">
+                {{ kinds[active.kind] }} · 所属「{{ activeParentSection }}」
+              </small>
+              <small v-else>{{ kinds[active.kind] }} · {{ degree }} 个关联</small>
+              <strong>{{ active.label }}</strong>
+            </div>
+            <button type="button" class="atlas-card-go" @click="openNode(active)">
+              {{ active.kind === 'article' ? '前往阅读 →' : active.kind === 'tag' ? '按主题看 →' : '进入栏目 →' }}
+            </button>
+          </div>
+          <div v-if="activeArticles.length" class="atlas-card-articles">
+            <a
+              v-for="art in activeArticles"
+              :key="art.id"
+              :href="withBase(art.value)"
+              class="atlas-article-chip"
+            >{{ art.label }}</a>
+          </div>
+        </div>
+      </transition>
+    </div>
   </div>
 </template>
 
@@ -139,23 +179,84 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
 .home-star-atlas {
   position: relative;
   width: 100%;
-  height: clamp(400px, 58vh, 560px);
-  overflow: visible;
+  height: clamp(410px, 58vh, 560px);
   user-select: none;
 }
 
-/* Feather-soft radial atmospheric halo behind the constellation center — zero boxy edge! */
-.atlas-atmosphere {
-  position: absolute;
-  inset: -12px -18px;
-  pointer-events: none;
-  border-radius: 50%;
-  background: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(246, 244, 236, 0.34) 0%, rgba(246, 244, 236, 0.12) 48%, transparent 76%);
+/* Theme-tinted translucent Aero rounded glass container */
+.galaxy-aero-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--ui-radius-panel, 20px);
+  overflow: hidden;
+  backdrop-filter: var(--ui-aero-blur, blur(22px) saturate(140%));
+  -webkit-backdrop-filter: var(--ui-aero-blur, blur(22px) saturate(140%));
+  border: 1px solid rgba(164, 220, 224, 0.28);
+  background: linear-gradient(148deg, rgba(14, 40, 49, 0.78) 0%, rgba(10, 28, 36, 0.84) 52%, rgba(20, 48, 56, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(218, 248, 250, 0.22), 0 22px 54px rgba(4, 16, 22, 0.34);
+  transition: background 380ms ease, border-color 380ms ease, box-shadow 380ms ease;
 }
-.home-star-atlas[data-dark='1'] .atlas-atmosphere,
-.home-star-atlas[data-style='grace-archive'] .atlas-atmosphere,
-.home-star-atlas[data-style='pixel-voyage'] .atlas-atmosphere {
-  background: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(6, 10, 16, 0.44) 0%, rgba(6, 10, 16, 0.18) 50%, transparent 78%);
+
+/* Specular glass sheen + subtle cosmic edge vignette */
+.galaxy-aero-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 26%, transparent 52%, rgba(255, 255, 255, 0.04) 100%),
+    radial-gradient(ellipse 88% 82% at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.32) 100%);
+}
+
+/* Paper Coast (Day & Night) */
+.home-star-atlas[data-style='paper-coast'][data-dark='0'] .galaxy-aero-frame {
+  border-color: rgba(154, 218, 224, 0.42);
+  background: linear-gradient(148deg, rgba(16, 44, 54, 0.78) 0%, rgba(12, 32, 41, 0.83) 52%, rgba(24, 52, 60, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(236, 253, 253, 0.30), 0 20px 48px rgba(14, 52, 62, 0.22);
+}
+.home-star-atlas[data-style='paper-coast'][data-dark='1'] .galaxy-aero-frame {
+  border-color: rgba(154, 222, 226, 0.26);
+  background: linear-gradient(148deg, rgba(8, 26, 33, 0.78) 0%, rgba(6, 18, 24, 0.84) 52%, rgba(15, 36, 42, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(208, 248, 250, 0.20), 0 24px 60px rgba(2, 12, 16, 0.56);
+}
+
+/* Grace Archive · Elden Ring (Day & Night) */
+.home-star-atlas[data-style='grace-archive'][data-dark='0'] .galaxy-aero-frame {
+  border-color: rgba(224, 196, 132, 0.40);
+  background: linear-gradient(148deg, rgba(22, 27, 42, 0.78) 0%, rgba(16, 20, 32, 0.82) 52%, rgba(36, 30, 22, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.28), 0 22px 52px rgba(34, 28, 16, 0.28);
+}
+.home-star-atlas[data-style='grace-archive'][data-dark='1'] .galaxy-aero-frame {
+  border-color: rgba(230, 204, 146, 0.28);
+  background: linear-gradient(148deg, rgba(10, 15, 28, 0.78) 0%, rgba(7, 10, 19, 0.84) 50%, rgba(22, 18, 16, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(250, 232, 184, 0.22), 0 26px 64px rgba(2, 4, 10, 0.62);
+}
+
+/* Pixel Voyage · Monster Hunter (Day & Night) */
+.home-star-atlas[data-style='pixel-voyage'][data-dark='0'] .galaxy-aero-frame {
+  border-color: rgba(170, 214, 248, 0.36);
+  background: linear-gradient(148deg, rgba(16, 28, 46, 0.80) 0%, rgba(12, 20, 34, 0.84) 52%, rgba(28, 24, 30, 0.78) 100%);
+  box-shadow: inset 0 1px 0 rgba(230, 246, 255, 0.26), 0 22px 52px rgba(14, 30, 52, 0.30);
+}
+.home-star-atlas[data-style='pixel-voyage'][data-dark='1'] .galaxy-aero-frame {
+  border-color: rgba(238, 184, 122, 0.26);
+  background: linear-gradient(148deg, rgba(22, 13, 18, 0.80) 0%, rgba(12, 10, 16, 0.86) 52%, rgba(30, 16, 15, 0.78) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 218, 174, 0.18), 0 26px 64px rgba(6, 3, 5, 0.64);
+}
+
+/* Along the Way · Cinema (Day & Night) */
+.home-star-atlas[data-style='along-the-way'][data-dark='0'] .galaxy-aero-frame {
+  border-color: rgba(218, 206, 182, 0.36);
+  background: linear-gradient(148deg, rgba(24, 32, 30, 0.78) 0%, rgba(18, 23, 22, 0.83) 52%, rgba(36, 29, 24, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(248, 244, 232, 0.24), 0 20px 46px rgba(32, 38, 32, 0.24);
+}
+.home-star-atlas[data-style='along-the-way'][data-dark='1'] .galaxy-aero-frame {
+  border-color: rgba(216, 202, 174, 0.24);
+  background: linear-gradient(148deg, rgba(20, 24, 22, 0.80) 0%, rgba(14, 17, 16, 0.85) 52%, rgba(28, 22, 18, 0.78) 100%);
+  box-shadow: inset 0 1px 0 rgba(244, 236, 216, 0.18), 0 24px 60px rgba(6, 8, 6, 0.60);
 }
 
 .atlas-canvas {
@@ -167,68 +268,92 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
   background: transparent;
 }
 
+.atlas-whisper {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  z-index: 3;
+  pointer-events: none;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: rgba(238, 242, 246, 0.56);
+  transition: opacity 280ms ease;
+}
+.atlas-whisper.is-hidden {
+  opacity: 0;
+}
+
 .atlas-float-tools {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 12px;
+  bottom: 12px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 3px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 65%, transparent);
-  background: color-mix(in srgb, var(--vp-c-bg) 62%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 13, 22, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .atlas-float-tools button {
   min-width: 28px;
   height: 26px;
-  padding: 0 8px;
+  padding: 0 9px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--vp-c-text-1);
-  font-size: 13px;
+  color: rgba(240, 244, 248, 0.84);
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   transition: color 140ms ease, background-color 140ms ease;
 }
 .atlas-float-tools button:hover {
-  color: var(--vp-c-brand-1);
-  background: color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .atlas-float-card {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
+  left: 14px;
+  bottom: 14px;
   z-index: 4;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: min(420px, calc(100% - 140px));
-  padding: 8px 10px 8px 14px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 36%, var(--vp-c-divider));
-  background: color-mix(in srgb, var(--vp-c-bg) 82%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  flex-direction: column;
+  gap: 9px;
+  max-width: min(410px, calc(100% - 148px));
+  padding: 11px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 15, 25, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.36);
 }
-.atlas-card-copy { min-width: 0; }
+.atlas-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.atlas-card-copy {
+  min-width: 0;
+}
 .atlas-card-copy small {
   display: block;
   font-size: 11px;
-  color: var(--vp-c-brand-1);
-  line-height: 1.3;
+  color: rgba(226, 214, 184, 0.82);
+  line-height: 1.35;
 }
 .atlas-card-copy strong {
   display: block;
-  font-size: 13.5px;
+  font-family: 'Seagull Academic Serif', 'Noto Serif SC', Georgia, serif;
+  font-size: 14.5px;
   font-weight: 600;
-  color: var(--vp-c-text-1);
+  color: #f6f3eb;
   line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -236,19 +361,47 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
 }
 .atlas-card-go {
   flex: none;
-  padding: 6px 11px;
+  padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 46%, transparent);
-  background: color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent);
-  color: var(--vp-c-brand-1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.10);
+  color: #f7f4ec;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 .atlas-card-go:hover {
-  background: color-mix(in srgb, var(--vp-c-brand-1) 24%, transparent);
+  background: rgba(255, 255, 255, 0.20);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.atlas-card-articles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+.atlas-article-chip {
+  display: inline-block;
+  max-width: 175px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(242, 244, 248, 0.88);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.atlas-article-chip:hover {
+  background: rgba(255, 255, 255, 0.20);
+  color: #fff;
 }
 
 .atlas-card-fade-enter-active,
@@ -262,7 +415,8 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
 }
 
 @media (max-width: 720px) {
-  .home-star-atlas { height: clamp(300px, 44vh, 400px); }
-  .atlas-float-card { max-width: calc(100% - 16px); bottom: 44px; }
+  .home-star-atlas { height: clamp(320px, 46vh, 420px); }
+  .atlas-float-card { max-width: calc(100% - 24px); bottom: 48px; left: 12px; }
+  .atlas-whisper { display: none; }
 }
 </style>

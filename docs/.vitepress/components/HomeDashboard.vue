@@ -294,7 +294,7 @@ function goSection(id: string) {
 }
 .stage-more:hover { text-decoration: underline; text-underline-offset: .2em; }
 
-/* 1. Frameless open Star Atlas floating directly over backdrop */
+/* 1. Star Atlas section with theme-tinted Aero rounded glass viewport */
 .home-atlas-open {
   position: relative;
   padding: 4px 0 8px;
@@ -305,7 +305,7 @@ function goSection(id: string) {
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  margin-bottom: 4px;
+  margin-bottom: 12px;
 }
 .atlas-open-head h2 {
   font-size: clamp(19px, 1.9vw, 23px);
