@@ -12,6 +12,7 @@
 - **阶段一 · Codex CLI（纯调研与核对）**：直接读用户原话与原始材料，只完成**选材、检索、读原文、核对关键机制与数字**（按 [.agents/skills/paper-research/SKILL.md](../.agents/skills/paper-research/SKILL.md) 第 1–2 节），产出精简、带原文定位的调研笔记 `research-notes.md`。不做 HTML 排版，不写最终长文。
 - **阶段二 · Antigravity CLI（`agy`，写作与 HTML 交付）**：直接读**用户原话** + `research-notes.md`，按 [SKILL.md](../.agents/skills/paper-research/SKILL.md) 第 3–4 节完成**结构编排、精简表达、SVG 图表与独立 HTML 初稿**（`draft-v1.html`）。若笔记缺少关键事实，如实标出缺口或按定位复核原文，不编造。
 - 简单任务或仅需单一工具时可按需只跑一个阶段；**当 Codex 不可用时，全流程任务（含阶段一调研、原图裁切与后续补查）交由 Antigravity CLI（`agy`）完成**（详见下方[回退规范](#codex-不可用时的-antigravity-全流程回退)）；批量检索工具见 [skills.md](skills.md)。
+- **本机 Codex 账号当前没有可用额度**：未经用户明确要求，调研与写作一律直接走 `agy` 全流程（阶段一调研也交 `agy`），不要先试 `codex` 再回退，也不要换 slug 绕额度。用户点名要 Codex 时才启动 `codex exec`，报错即按回退规范处理。
 
 ## 进程与资源限制（防服务器卡死）
 
@@ -39,7 +40,7 @@
 
 若用户的 prompt 未指定模型，默认采用以下已在服务器实测确认的配置：
 
-- **阶段一 · Codex 调研默认**：**`gpt-6.2-sol`**，推理强度 **`medium`**（`-m gpt-6.2-sol -c 'model_reasoning_effort="medium"'`）。
+- **阶段一 · Codex 调研默认**：以当前账号实际可用的 slug 为准（`gpt-6.2-sol` 已于 2026-12 起报 `not supported`，当前可用 `gpt-6-luna`），推理强度 **`medium`**（`-m gpt-6-luna -c 'model_reasoning_effort="medium"'`）。
 - **批量调研 / 材料整理 · Antigravity (`agy`) Orchestrator 优先**：当由 `agy` 执行批量文献调研、多篇材料整理，或在 Codex 不可用时接管阶段一调研 / 单次全流程时，优先通过 `--model` 指定 **Orchestrator** 模式（动态在规划/核对模型与快速执行模型间切换；具体模型 ID 启动前以 `agy models` 输出为准，通常为 `orchestrator`，区别于控制审批权限的 `--mode`；若当前账号或版本不支持则回退 `gemini-4-neon-medium`）。
 - **阶段二 · Antigravity (`agy`) 纯写作默认**：**`gemini-4-neon-medium`**（固定单模型以保持文风与 SVG 排版稳定；`agy models` 中强度后缀直接包含在模型 ID 内；多篇复杂综述按需切 `gemini-4-neon-high`；仅做轻量改字、调样式或短笔记修订时可切 **`gemini-4-hydrogen-medium`** 节省额度）。
 - **每次调用必记额度消耗**：每次 `codex exec` 或 `agy -p` 结束后，Hermes 必须运行 `scripts/log-usage.py` 将本次的 `model`、`effort`、token 消耗（input/cache/output/thinking/total）、耗时及可用额度/限流提示追加到 `.research/usage-log.jsonl`，并在向用户回传初稿或修订稿时**附上一行本轮实际消耗摘要**（未返回具体数字的字段标 `-`，严禁编造）。
@@ -57,7 +58,7 @@ run_dir="$project_root/.research/handoffs/$task_name"
 mkdir -p "$run_dir"
 
 # 阶段一：Codex 只做调研，产出 research-notes.md（等它完全退出后再进阶段二）
-codex_model="${CODEX_RESEARCH_MODEL:-gpt-6.2-sol}"
+codex_model="${CODEX_RESEARCH_MODEL:-gpt-6-luna}"
 codex exec -C "$project_root" --sandbox workspace-write \
   -m "$codex_model" -c 'model_reasoning_effort="medium"' \
   -c 'web_search="live"' --json \
@@ -102,7 +103,7 @@ python3 "$project_root/scripts/log-usage.py" \
 当 Codex 不可用时，不阻塞任务，全流程（阶段一调研/原图裁切 + 阶段二写作/HTML 交付 + 后续补查修订）均交由 Antigravity CLI（`agy`）完成，同时遵守以下细节：
 
 1. **触发条件与显式通知**：
-   - 满足以下任一条件即判定 Codex 不可用：`codex login status` 未登录或凭据失效、`codex` 命令不可执行、启动/运行报配额耗尽或限流（429 / usage limit）、接口连续不可达导致阶段一失败，或用户明确指定全程用 `agy`。
+   - 满足以下任一条件即判定 Codex 不可用：`codex login status` 未登录或凭据失效、`codex` 命令不可执行、启动/运行报配额耗尽或限流（429 / usage limit）、**配置或指定的模型 slug 不被当前账号支持（`... is not supported when using Codex with a ChatGPT account`、模型元数据缺失）**、接口连续不可达导致阶段一失败，或用户明确指定全程用 `agy`。**slug 不被支持时不要连换几个 slug 逐个试**：试一次默认值即可判不可用，按回退规范通知用户后交 `agy` 接管。
    - 触发回退前，Hermes 须先向用户发一句简短说明（写明 Codex 不可用的具体原因/报错摘要，告知已切换由 `agy` 接管全流程），**严禁静默切换或循环死重试 Codex**；若 Codex 已启动并产生失败日志，仍须先运行 `scripts/log-usage.py` 记录失败条目。
 2. **执行节奏（常规仍两阶段串行，轻量可合并）**：
    - **常规/多篇调研（推荐两阶段串行）**：仍先跑阶段一（`agy` 读 `task-research.md`，完成检索、核对原文、原图裁切并落盘 `research-notes.md` 与 `figures/`），完全退出并汇报进度、由 Hermes 预复制 `assets/article.html` 后，再跑阶段二（`agy` 读 `task-write.md` 产出 `draft-v1.html`）。这样做可防止单次调用超时或上下文撑满，并完整保留“仅看选材清单”和断点续跑能力。
