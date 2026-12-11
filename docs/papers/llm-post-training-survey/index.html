@@ -1,0 +1,9 @@
+<script setup>
+import { withBase } from 'vitepress'
+import PdfViewer from '../../.vitepress/components/PdfViewer.vue'
+</script>
+
+<PdfViewer :src="withBase('/papers/llm-post-training-survey/arxiv-2503.06072-zh.pdf')"
+  title="大语言模型后训练综述（中文译本）" :outline="[]"
+  :back-href="withBase('/papers/#论文精读')" back-label="返回论文精读"
+  source-href="https://arxiv.org/abs/2503.06072" source-label="arXiv 原文与 TeX 源码" />

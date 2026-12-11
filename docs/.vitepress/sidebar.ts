@@ -82,6 +82,18 @@ export const papersSidebar = [
       {
         "text": "拓展开放语言模型后训练的前沿（中文译本）",
         "link": "/papers/lambert-cornell-2026/"
+      },
+      {
+        "text": "大语言模型中期训练综述（中文译本）",
+        "link": "/papers/llm-mid-training-survey/"
+      },
+      {
+        "text": "大语言模型后训练综述（中文译本）",
+        "link": "/papers/llm-post-training-survey/"
+      },
+      {
+        "text": "大模型全阶段训练综合框架综述（中文译本）",
+        "link": "/papers/llm-all-stages-training-framework/"
       }
     ]
   },
