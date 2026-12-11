@@ -104,7 +104,7 @@ const sectionClass = computed(() => {
     <template #doc-top>
       <ReaderNavigation :outline-in-drawer="paperNotebook">
         <template v-if="htmlNotebook && paperAuthor" #actions>
-          <button aria-label="框选批注" title="框选批注" :aria-pressed="paperBoxMode" @click="paperBoxMode=!paperBoxMode">
+          <button aria-label="框选批注" title="框选批注 (B)" :aria-pressed="paperBoxMode" @click="paperBoxMode=!paperBoxMode">
             <ReaderIcon name="box" /><span class="notebook-tool-label">框选</span>
           </button>
         </template>

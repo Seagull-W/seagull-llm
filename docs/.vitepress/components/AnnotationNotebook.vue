@@ -287,7 +287,7 @@ defineExpose({toggleBox,pageRendered})
       <SelectionToolbar v-if="author && selection" :point="toolPoint" :pdf="kind==='pdf'" :image-only="!selection.quote" :highlight-color="penColor" @highlight="createAnnotation(selection,'highlight')" @color="highlightSelection" @comment="createAnnotation(selection,'comment')" @favorite="createAnnotation(selection,'favorite')" @copy="copySelection" @bookmark="bookmarkSelection" @dismiss="clearSelection" />
       <svg v-if="connector" class="annotation-connector" aria-hidden="true"><path :d="connector" /></svg>
       <div v-if="message || boxMode" class="notebook-toast" role="status">
-        <template v-if="boxMode">{{kind==='pdf'?'在 PDF 页内拖动框选区域。':'在正文中拖动框选区域。'}}<button @click="toggleBox">取消框选</button></template>
+        <template v-if="boxMode">{{kind==='pdf'?'在 PDF 页内拖动框选区域（支持跨页滑动，按 B 或 Esc 取消）。':'在正文中拖动框选区域（拖至边缘自动滚动，按 B 或 Esc 取消）。'}}<button @click="toggleBox">取消框选</button></template>
         <template v-else>{{message}}</template>
       </div>
     </Teleport>

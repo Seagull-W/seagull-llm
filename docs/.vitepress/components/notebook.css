@@ -121,9 +121,11 @@ body > .annotation-mark.is-region.is-filled,
 .annotation-drag { position:absolute; z-index:7; pointer-events:none; background:var(--nw-highlight,#2695ad29); border:1px solid var(--nw-paper-ink,#297e91); }
 .annotation-direct-selection { position:fixed; z-index:1090; pointer-events:none; background:var(--nw-highlight,#2695ad24); outline:1px solid var(--nw-paper-ink,#297e91); outline-offset:-1px; }
 .pdf-scroll .textLayerImagePlaceholder { cursor:pointer; }
-.annotation-box-mode .page,.annotation-box-mode .page * { touch-action:none; user-select:none; cursor:crosshair; }
+.annotation-box-mode .page,.annotation-box-mode .page *,.pdf-scroll:has(.annotation-box-mode) { touch-action:none; user-select:none; cursor:crosshair; }
 .annotation-html-box-mode { position:relative; }
-.annotation-html-box-mode,.annotation-html-box-mode * { touch-action:none; user-select:none; cursor:crosshair; }
+.annotation-html-box-mode,.annotation-html-box-mode *,.annotation-html-box-surface > .container,.annotation-html-box-surface > .container * { touch-action:none; user-select:none; cursor:crosshair; }
+.annotation-html-box-surface { cursor:crosshair; user-select:none; }
+.annotation-html-box-surface :is(.reader-navigation,.reader-toc,.annotation-notebook),.annotation-html-box-surface :is(.reader-navigation,.reader-toc,.annotation-notebook) * { cursor:auto; user-select:auto; }
 .annotation-box-mode .annotation-number { pointer-events:none; }
 .annotation-connector { position:fixed; inset:0; width:100vw; height:100dvh; z-index:1100; pointer-events:none; }
 .annotation-connector path { fill:none; stroke:var(--nw-accent); stroke-width:1.2; opacity:.85; }

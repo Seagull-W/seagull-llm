@@ -26,6 +26,12 @@ function chooseColor(color: string | undefined) {
 const excerptOpen = ref(true)
 const writingQuoteOpen = ref(false)
 watch(() => props.mode, () => { writingQuoteOpen.value=false })
+const pagesLabel = computed(() => {
+  const n = props.note
+  if (n.type !== 'annotation' || !n.anchor.boxes.length) return '定位原文'
+  const first = n.anchor.boxes[0].page, last = n.anchor.boxes.at(-1)!.page
+  return last > first ? `第 ${first}–${last} 页` : `第 ${first} 页`
+})
 const previews = computed(() => {
   const n = props.note
   if (n.type !== 'annotation') return []
@@ -50,7 +56,7 @@ function act(name: CardAction,part?:number) {
     <div class="note-card-head">
       <button v-if="note.type==='annotation'" class="note-location" title="定位原文" @click="act('locate')">
         <span class="note-number">{{ number }}</span>
-        {{ note.anchor.boxes.length ? '第 '+note.anchor.boxes[0].page+' 页' : '定位原文' }}
+        {{ pagesLabel }}
         <span v-if="anchorLabel(note.anchor)!=='选文'">· {{anchorLabel(note.anchor)}}</span><ReaderIcon v-if="note.favorite" name="star" />
       </button>
       <time v-else class="note-location" :datetime="note.created">{{ new Date(note.created).toLocaleDateString('zh-CN') }}</time>

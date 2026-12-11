@@ -51,7 +51,10 @@ export function useAnnotationSource(options: {
   const imageStamps = new Map<string,{ id:string; anchor:Anchor; stamp:string }>()
   const ranges = new Map<Anchor, Range>()
   let articleIndex: { root:Element; nodes:Text[]; text:string; offsets:Map<Node,number> } | undefined
-  let drag: { element: HTMLElement; id: number; start: Point; manual:boolean; preview?: HTMLElement } | undefined
+  let drag: {
+    root: HTMLElement; id: number; start: Point; clientX: number; clientY: number
+    manual: boolean; active: boolean; previews: Map<HTMLElement, HTMLElement>; scrollFrame: number
+  } | undefined
 
   function indexedArticle(root:Element) {
     if (articleIndex?.root === root) return articleIndex
@@ -210,10 +213,10 @@ export function useAnnotationSource(options: {
     if (ownedRange()) window.getSelection()?.removeAllRanges()
     resetSelection()
   }
-  function selectVisual(box: Box) {
+  function selectVisual(box: Box | Box[]) {
     clearSelection()
     scroller()?.focus({preventScroll:true})
-    direct = true; selection.value = {quote:'',boxes:[box]}
+    direct = true; selection.value = {quote:'',boxes:Array.isArray(box) ? box : [box]}
     updateLayout()
   }
   function updateImages(n: Annotation, pageNumber?: number) {
@@ -367,11 +370,97 @@ export function useAnnotationSource(options: {
     const p = pageBounds(page), v = scroll.getBoundingClientRect()
     scroll.scrollBy({ left: p.x+p.width*pos.x-v.x-scroll.clientWidth*.5, top: p.y+p.height*pos.y-v.y-scroll.clientHeight*.2, behavior:'instant' })
   }
-  function point(e: PointerEvent, p: DOMRect): Point {
-    return { x: bound((e.clientX-p.x)/p.width,0,1), y: bound((e.clientY-p.y)/p.height,0,1) }
+  function point(clientX: number, clientY: number, p: DOMRect): Point {
+    return { x: bound((clientX-p.x)/p.width,0,1), y: bound((clientY-p.y)/p.height,0,1) }
   }
-  function dragBounds(element: HTMLElement) {
-    return kind === 'pdf' ? pageBounds(element) : element.getBoundingClientRect()
+  function htmlDragBox(d: NonNullable<typeof drag>) {
+    const bounds = d.root.getBoundingClientRect()
+    const end = point(d.clientX, d.clientY, bounds)
+    return { x: Math.min(d.start.x,end.x), y: Math.min(d.start.y,end.y), w: Math.abs(d.start.x-end.x), h: Math.abs(d.start.y-end.y), bounds }
+  }
+  function pdfDragRect(d: NonNullable<typeof drag>) {
+    const r = d.root.getBoundingClientRect()
+    const sx = r.left + d.start.x, sy = r.top + d.start.y
+    return new DOMRect(Math.min(sx,d.clientX), Math.min(sy,d.clientY), Math.abs(d.clientX-sx), Math.abs(d.clientY-sy))
+  }
+  function pdfDragBoxes(root: HTMLElement, rect: DOMRect) {
+    const items: { page: HTMLElement; box: Box }[] = []
+    for (const page of root.querySelectorAll<HTMLElement>('.page')) {
+      const p = pageBounds(page)
+      if (!p.width || !p.height) continue
+      const left = Math.max(rect.left,p.left), top = Math.max(rect.top,p.top)
+      const right = Math.min(rect.right,p.right), bottom = Math.min(rect.bottom,p.bottom)
+      if (right - left <= 4 || bottom - top <= 4) continue
+      items.push({
+        page,
+        box: { page: Number(page.dataset.pageNumber), x: (left-p.x)/p.width, y: (top-p.y)/p.height, w: (right-left)/p.width, h: (bottom-top)/p.height }
+      })
+    }
+    return items
+  }
+  function syncPreview(parent: HTMLElement, b: { x: number; y: number; w: number; h: number }) {
+    let preview = drag!.previews.get(parent)
+    if (!preview) {
+      preview = document.createElement('div')
+      preview.className = 'annotation-drag'
+      parent.append(preview)
+      drag!.previews.set(parent, preview)
+    }
+    Object.assign(preview.style, { left:b.x*100+'%', top:b.y*100+'%', width:b.w*100+'%', height:b.h*100+'%' })
+  }
+  function renderDrag() {
+    if (!drag) return
+    if (kind === 'html') {
+      const b = htmlDragBox(drag)
+      if (!drag.active) {
+        if (b.w*b.bounds.width < 4 && b.h*b.bounds.height < 4) return
+        drag.active = true
+        try { drag.root.setPointerCapture(drag.id) } catch {}
+      }
+      syncPreview(drag.root, b)
+      return
+    }
+    const rect = pdfDragRect(drag)
+    if (!drag.active) {
+      if (rect.width < 4 && rect.height < 4) return
+      drag.active = true
+      try { drag.root.setPointerCapture(drag.id) } catch {}
+    }
+    const items = pdfDragBoxes(drag.root, rect)
+    const activePages = new Set(items.map(i => i.page))
+    for (const [page, preview] of drag.previews) {
+      if (!activePages.has(page)) { preview.remove(); drag.previews.delete(page) }
+    }
+    for (const { page, box } of items) syncPreview(page, box)
+  }
+  function dragScrollDelta(d: NonNullable<typeof drag>) {
+    const view = kind === 'pdf' ? scroller()?.getBoundingClientRect() : visibleArea()
+    if (!view) return { dx: 0, dy: 0 }
+    const top = kind === 'html' ? Math.max(view.top, 64) : view.top
+    const { left, right, bottom } = view
+    const edge = 56, maxSpeed = 18
+    const speed = (dist: number) => Math.ceil(maxSpeed * Math.min(1, Math.max(0, (edge - dist) / edge)))
+    let dx = 0, dy = 0
+    if (d.clientY < top + edge) dy = -speed(d.clientY - top)
+    else if (d.clientY > bottom - edge) dy = speed(bottom - d.clientY)
+    if (d.clientX < left + edge) dx = -speed(d.clientX - left)
+    else if (d.clientX > right - edge) dx = speed(right - d.clientX)
+    return { dx, dy }
+  }
+  function stepDragScroll() {
+    if (!drag?.active) { if (drag) drag.scrollFrame = 0; return }
+    const { dx, dy } = dragScrollDelta(drag)
+    if (!dx && !dy) { drag.scrollFrame = 0; return }
+    const scroll = kind === 'pdf' ? scroller() : undefined
+    if (scroll) scroll.scrollBy(dx, dy)
+    else window.scrollBy(dx, dy)
+    renderDrag()
+    drag.scrollFrame = requestAnimationFrame(stepDragScroll)
+  }
+  function ensureDragScroll() {
+    if (!drag?.active || drag.scrollFrame) return
+    const { dx, dy } = dragScrollDelta(drag)
+    if (dx || dy) drag.scrollFrame = requestAnimationFrame(stepDragScroll)
   }
   function down(e: PointerEvent) {
     if (!options.editable()) return
@@ -379,65 +468,64 @@ export function useAnnotationSource(options: {
     if (el.closest('.selection-actions') || !e.isPrimary || e.button !== 0) return
     suppressClick = false
     const root = target()
-    selecting = !!root?.contains(el)
+    const manual = boxMode.value
+    const pdfSurface = kind === 'pdf' && manual && !!root && !!el.closest('.pdf-scroll')
+    const htmlSurface = kind === 'html' && manual && !!root &&
+      !el.closest('.annotation-notebook,.reader-navigation,.reader-toc,.selection-actions,.notebook-toast,.VPNav') &&
+      !!el.closest('.VPDoc,.VPContent')
+    selecting = !!root?.contains(el) || htmlSurface || pdfSurface
     // Let the browser move its native touch handles. Clearing the range here
     // would dismiss both the handles and the actions before the drag finishes.
     const nativeTouch = e.pointerType === 'touch' && selecting && !boxMode.value
     clearTimeout(collapseTimer)
     if (!e.shiftKey && !nativeTouch) clearSelection()
-    const manual = boxMode.value
-    const element = kind === 'pdf' ? el.closest<HTMLElement>('.page') : manual ? root : undefined
-    if (!selecting || !element) return
+    const onPage = kind === 'pdf' ? el.closest<HTMLElement>('.page') : undefined
+    if (!selecting || !root || (kind === 'pdf' ? (!onPage && !manual) : !manual)) return
     if (!manual && (e.pointerType === 'touch' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
         el.closest('a,button,input,textarea,select,[contenteditable=true],.textLayer span:not(.markedContent)'))) return
     e.preventDefault()
     if (manual) e.stopPropagation()
-    drag = { element, id:e.pointerId, start:point(e,dragBounds(element)), manual }
-  }
-  function boxAt(e: PointerEvent) {
-    const { element, start } = drag!
-    const end = point(e,dragBounds(element))
-    return { x: Math.min(start.x,end.x), y: Math.min(start.y,end.y), w: Math.abs(start.x-end.x), h: Math.abs(start.y-end.y) }
+    const bounds = root.getBoundingClientRect()
+    const start = kind === 'pdf' ? { x: e.clientX - bounds.left, y: e.clientY - bounds.top } : point(e.clientX, e.clientY, bounds)
+    drag = { root, id:e.pointerId, start, clientX:e.clientX, clientY:e.clientY, manual, active:false, previews:new Map(), scrollFrame:0 }
   }
   function move(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return
-    const b = boxAt(e)
-    if (!drag.preview) {
-      const bounds = dragBounds(drag.element)
-      if (b.w*bounds.width < 4 && b.h*bounds.height < 4) return
-      drag.preview = document.createElement('div')
-      drag.preview.className = 'annotation-drag'
-      drag.element.append(drag.preview)
-      drag.element.setPointerCapture(e.pointerId)
-    }
-    Object.assign(drag.preview.style, { left:b.x*100+'%', top:b.y*100+'%', width:b.w*100+'%', height:b.h*100+'%' })
+    drag.clientX = e.clientX
+    drag.clientY = e.clientY
+    renderDrag()
+    ensureDragScroll()
   }
   function cancelDrag() {
     selecting = false
-    if (drag?.element.hasPointerCapture(drag.id)) drag.element.releasePointerCapture(drag.id)
-    drag?.preview?.remove(); drag = undefined
+    if (!drag) return
+    cancelAnimationFrame(drag.scrollFrame)
+    if (drag.root.hasPointerCapture(drag.id)) drag.root.releasePointerCapture(drag.id)
+    for (const preview of drag.previews.values()) preview.remove()
+    drag = undefined
   }
   function up(e: PointerEvent) {
     selecting = false
     if (drag && e.pointerId === drag.id) {
-      const b = boxAt(e), element = drag.element, p = dragBounds(element), manual = drag.manual
-      suppressClick = manual || !!drag.preview
+      drag.clientX = e.clientX
+      drag.clientY = e.clientY
+      const root = drag.root, manual = drag.manual, hadPreview = drag.active
+      const htmlBox = kind === 'html' ? htmlDragBox(drag) : undefined
+      const boxes = kind === 'pdf' ? pdfDragBoxes(root, pdfDragRect(drag)).map(i => i.box) : []
+      suppressClick = manual || hadPreview
       cancelDrag()
       if (manual) boxMode.value = false
-      if (b.w*p.width > 4 && b.h*p.height > 4) {
-        if (kind === 'html') {
-          const { element: source, region } = captureHtmlRegion(element,boundsFor(b,p))
-          let start = 0
-          for (const node of textNodes(element)) {
-            if (source.contains(node) || (source.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) break
-            start += node.length
-          }
-          options.onComment({quote:'',boxes:[],start,region})
-        } else {
-          const box = { ...b, page:Number(element.dataset.pageNumber) }
-          if (manual) options.onComment({quote:'',boxes:[box]})
-          else selectVisual({...box,content:'region'})
+      if (htmlBox && htmlBox.w*htmlBox.bounds.width > 4 && htmlBox.h*htmlBox.bounds.height > 4) {
+        const { element: source, region } = captureHtmlRegion(root,boundsFor(htmlBox,htmlBox.bounds))
+        let start = 0
+        for (const node of textNodes(root)) {
+          if (source.contains(node) || (source.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) break
+          start += node.length
         }
+        options.onComment({quote:'',boxes:[],start,region})
+      } else if (boxes.length) {
+        if (manual) options.onComment({quote:'',boxes})
+        else selectVisual(boxes.map(b => ({...b,content:'region' as const})))
       }
       return
     }
@@ -496,6 +584,15 @@ export function useAnnotationSource(options: {
       e.preventDefault(); e.stopPropagation(); cancelDrag(); boxMode.value = false; clearSelection()
       return
     }
+    if ((e.key === 'b' || e.key === 'B') && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 &&
+        !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      if (el?.closest('input,textarea,select,[role=textbox]') ||
+          (el instanceof HTMLElement && el.isContentEditable) ||
+          document.querySelector('dialog[open]')) return
+      e.preventDefault(); e.stopPropagation()
+      boxMode.value = !boxMode.value
+      return
+    }
     if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.keyCode === 229 ||
         e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     if (e.repeat && consumedEnter) { e.preventDefault(); return }
@@ -535,12 +632,15 @@ export function useAnnotationSource(options: {
   watch(options.active, () => nextTick(layout))
   watch(options.showing, shown => nextTick(shown ? rebuild : layout))
   const boxClass = kind === 'html' ? 'annotation-html-box-mode' : 'annotation-box-mode'
+  const boxSurface = () => kind === 'html' ? target()?.closest<HTMLElement>('.VPDoc,.VPContent') : undefined
   watch(boxMode, v => {
     target()?.classList.toggle(boxClass,v)
+    boxSurface()?.classList.toggle('annotation-html-box-surface',v)
     if (v) clearSelection()
     else cancelDrag()
   })
   function scrollChanged(event: Event) {
+    if (drag?.active) renderDrag()
     if (kind === 'html' && event.target instanceof Element && target()?.contains(event.target)) rebuild()
     else layout()
   }
@@ -568,6 +668,7 @@ export function useAnnotationSource(options: {
     clearTimeout(collapseTimer); cancelAnimationFrame(selectionFrame)
     cancelAnimationFrame(geometryFrame); cancelAnimationFrame(layoutFrame); cancelDrag()
     target()?.classList.remove(boxClass)
+    boxSurface()?.classList.remove('annotation-html-box-surface')
     target()?.querySelectorAll('.notebook-marks').forEach(el => el.remove())
   })
   return { marks, missing, selection, visualRects, toolPoint, clearSelection, boxMode, connector, sourceImages, layout, pageRendered, focusSource, readingPosition, goToPosition }

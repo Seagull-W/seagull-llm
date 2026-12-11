@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
               <a v-if="sourceArchiveHref" :href="sourceArchiveHref" download>下载译本源码（ZIP）</a>
             </div>
           </details>
-          <button v-if="author" aria-label="框选批注" :aria-pressed="areaMode" :disabled="!ready" title="框选批注" @click="notebook?.toggleBox()"><ReaderIcon name="box" /><span class="tool-label">框选</span></button>
+          <button v-if="author" aria-label="框选批注" :aria-pressed="areaMode" :disabled="!ready" title="框选批注 (B)" @click="notebook?.toggleBox()"><ReaderIcon name="box" /><span class="tool-label">框选</span></button>
           <button class="notes-toggle" :aria-controls="notebookId" :aria-expanded="notesOpen" :disabled="!ready" @click="notesOpen=!notesOpen"><ReaderIcon name="notes" />笔记</button>
         </div>
       </div>

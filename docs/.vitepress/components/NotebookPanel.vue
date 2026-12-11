@@ -143,7 +143,7 @@ defineExpose({reveal, finish:() => setMode('','read')})
         <button v-if="editedNote.type==='annotation'" class="sheet-edit-action" @click="locateEdited">定位原文</button>
       </template>
       <button v-if="!author" class="notebook-login" title="使用首选网易邮箱或备用邮箱接收验证码" @click="emit('login')">作者登录</button>
-      <button v-if="author && kind==='html'" class="notebook-box" :aria-pressed="boxMode" aria-label="框选批注" title="框选批注" @click="emit('toggleBox')"><ReaderIcon name="box" /></button>
+      <button v-if="author && kind==='html'" class="notebook-box" :aria-pressed="boxMode" aria-label="框选批注" title="框选批注 (B)" @click="emit('toggleBox')"><ReaderIcon name="box" /></button>
       <details v-if="author" ref="backup" class="notebook-menu"><summary title="备份与导出" aria-label="备份与导出"><ReaderIcon name="more" /></summary>
         <div class="menu-items"><button @click="backupAction('json')">导出 JSON 备份</button><button @click="backupAction('md')">导出 Markdown</button><button @click="backupAction('import')">导入笔记备份</button><button @click="emit('logout')">退出登录</button></div>
       </details>
