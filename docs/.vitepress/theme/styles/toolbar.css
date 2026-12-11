@@ -86,7 +86,7 @@
   .Layout.Layout.has-notebook-tools .reader-pocket-position { display:none; }
 }
 @media (max-width:360px) {
-  .paper-notebook-layout .notebook-tool-label { display:none; }
+  .has-notebook-tools .notebook-tool-label { display:none; }
 }
 @media(prefers-reduced-motion:no-preference) {
   .Layout.Layout :is(.site-search-trigger,.seagull-nav-actions > button,.reader-tools button) {

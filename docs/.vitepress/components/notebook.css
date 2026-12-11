@@ -36,6 +36,7 @@
 .notebook-head>button.notebook-login { width:auto; padding-inline:6px; font-size:12px; color:var(--nw-accent); }
 .notebook-head strong { margin-right:auto; font:600 21px/1.35 var(--nw-serif); }
 .notebook-head>button,.notebook-menu summary { width:29px; height:29px; color:var(--nw-muted); }
+.notebook-head>button[aria-pressed=true] { color:var(--nw-accent); background:var(--nw-tint); }
 .notebook-menu { position:relative; margin:0; padding:0; }
 .notebook-menu summary { list-style:none; padding:0; }
 .notebook-menu summary::-webkit-details-marker { display:none; }

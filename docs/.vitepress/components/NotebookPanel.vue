@@ -6,9 +6,9 @@ import ReaderIcon from './ReaderIcon.vue'
 import type { Annotation, Bookmark, Entry, Kind, PaperNote } from './annotations'
 type Section = Entry['type']
 const props = defineProps<{ shown:boolean; kind:Kind; annotations:Annotation[]; papers:PaperNote[]; bookmarks:Bookmark[]; active:string
-  author:boolean; status:string; conflict:boolean; localCount:number; images:Map<string,string>; missing:string[]; canUndo:boolean }>()
+  author:boolean; boxMode?:boolean; status:string; conflict:boolean; localCount:number; images:Map<string,string>; missing:string[]; canUndo:boolean }>()
 const section = defineModel<Section>('section',{required:true})
-const emit = defineEmits<{ close:[]; retry:[]; login:[]; logout:[]; importLocal:[]; resolve:[]; backup:[format:'json'|'md']; import:[file:File]; undo:[]
+const emit = defineEmits<{ close:[]; toggleBox:[]; retry:[]; login:[]; logout:[]; importLocal:[]; resolve:[]; backup:[format:'json'|'md']; import:[file:File]; undo:[]
   addPaper:[]; addBookmark:[]; bookmark:[entry:Bookmark]; remove:[entry:Entry]; body:[entry:Annotation|PaperNote,body:string]
   action:[entry:Annotation|PaperNote,name:CardAction,part?:number]; color:[entry:Annotation,color:string|undefined]; layout:[] }>()
 const panel = ref<HTMLElement>(), file = ref<HTMLInputElement>(), backup = ref<HTMLDetailsElement>()
@@ -143,6 +143,7 @@ defineExpose({reveal, finish:() => setMode('','read')})
         <button v-if="editedNote.type==='annotation'" class="sheet-edit-action" @click="locateEdited">定位原文</button>
       </template>
       <button v-if="!author" class="notebook-login" title="使用首选网易邮箱或备用邮箱接收验证码" @click="emit('login')">作者登录</button>
+      <button v-if="author && kind==='html'" class="notebook-box" :aria-pressed="boxMode" aria-label="框选批注" title="框选批注" @click="emit('toggleBox')"><ReaderIcon name="box" /></button>
       <details v-if="author" ref="backup" class="notebook-menu"><summary title="备份与导出" aria-label="备份与导出"><ReaderIcon name="more" /></summary>
         <div class="menu-items"><button @click="backupAction('json')">导出 JSON 备份</button><button @click="backupAction('md')">导出 Markdown</button><button @click="backupAction('import')">导入笔记备份</button><button @click="emit('logout')">退出登录</button></div>
       </details>

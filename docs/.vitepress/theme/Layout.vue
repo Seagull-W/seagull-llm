@@ -63,6 +63,7 @@ onUnmounted(() => {
   if (typeof document !== 'undefined') document.documentElement.classList.remove('immersive-home-lock')
 })
 const academicReading = computed(() => usesAcademicReading('/' + page.value.relativePath, frontmatter.value))
+const htmlNotebook = computed(() => supportsHtmlNotebook(frontmatter.value))
 const paperNotebook = computed(() => usesPaperNotebook('/' + page.value.relativePath, frontmatter.value))
 const paperAuthor=ref(false)
 const paperBoxMode = ref(false)
@@ -76,7 +77,7 @@ const sectionClass = computed(() => {
 })
 </script>
 <template>
-  <Layout :data-visual-style="visualStyle.id" :class="[sectionClass, { 'academic-reading': academicReading, 'pixel-mountain-home': pixelHome, 'immersive-home-active': immersiveHome, 'paper-notebook-layout': paperNotebook, 'has-notebook-tools': paperNotebook && paperAuthor }]">
+  <Layout :data-visual-style="visualStyle.id" :class="[sectionClass, { 'academic-reading': academicReading, 'pixel-mountain-home': pixelHome, 'immersive-home-active': immersiveHome, 'paper-notebook-layout': paperNotebook, 'has-notebook-tools': htmlNotebook && paperAuthor }]">
     <template #layout-top>
       <ClientOnly><ImmersiveHomeStage v-if="immersiveHome" /></ClientOnly>
       <picture v-if="!immersiveHome && visualStyle.iconSet === 'pixel'" class="mh-world" aria-hidden="true">
@@ -102,14 +103,14 @@ const sectionClass = computed(() => {
     <template #home-hero-info><HomeHero /></template>
     <template #doc-top>
       <ReaderNavigation :outline-in-drawer="paperNotebook">
-        <template v-if="paperNotebook && paperAuthor" #actions>
+        <template v-if="htmlNotebook && paperAuthor" #actions>
           <button aria-label="框选批注" title="框选批注" :aria-pressed="paperBoxMode" @click="paperBoxMode=!paperBoxMode">
             <ReaderIcon name="box" /><span class="notebook-tool-label">框选</span>
           </button>
         </template>
       </ReaderNavigation>
       <ClientOnly>
-        <HtmlNotebook v-if="supportsHtmlNotebook(frontmatter)" :key="page.relativePath" v-model:box-mode="paperBoxMode"
+        <HtmlNotebook v-if="htmlNotebook" :key="page.relativePath" v-model:box-mode="paperBoxMode"
           :document="'html:'+page.relativePath" :title="page.title" :docked="paperNotebook" @author="paperAuthor=$event" />
       </ClientOnly>
     </template>
