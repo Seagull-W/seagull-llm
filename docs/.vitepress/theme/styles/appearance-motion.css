@@ -73,7 +73,7 @@ html[data-appearance-motion='cinema']::view-transition-new(seagull-film-frame) {
     animation: var(--grace-reveal) var(--grace-sweep-duration) linear both;
   }
   html[data-appearance-motion='paper']::view-transition-new(root) {
-    animation: seagull-paper-edge 540ms cubic-bezier(.37, .09, .22, 1) both;
+    animation: seagull-fractal-iris 520ms cubic-bezier(.22, 1, .36, 1) both;
   }
   html[data-appearance-motion='pixel']::view-transition-new(root) {
     animation: seagull-paper-edge 440ms cubic-bezier(.22, 1, .36, 1) both;
@@ -105,6 +105,10 @@ html[data-appearance-motion='cinema']::view-transition-new(seagull-film-frame) {
 @keyframes seagull-grace-arch {
   from { clip-path: ellipse(0% 0% at 50% 100%); }
   to { clip-path: ellipse(100% 138% at 50% 100%); }
+}
+@keyframes seagull-fractal-iris {
+  from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); }
+  to   { clip-path: polygon(50% -60%, 160% 50%, 50% 160%, -60% 50%); }
 }
 @keyframes seagull-paper-edge {
   from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 116% 100%); }

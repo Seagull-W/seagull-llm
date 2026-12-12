@@ -31,19 +31,20 @@ export function styleImageGroups(style: VisualStyle): Record<string, string | un
 // A style is a coordinated asset set, not a light/dark theme. Add complete sets here.
 export const visualStyles = {
   'paper-coast': {
-    id: 'paper-coast', name: '剪纸', version: 1.2, iconSet: 'paper',
-    description: '纸页、海风与留白', collectionTitle: '分册目录', closingTitle: '卷尾',
+    id: 'paper-coast', name: '分形', version: 2.0, iconSet: 'paper',
+    description: '复平面、反演与无限嵌套', collectionTitle: '专栏目录', closingTitle: '卷尾',
     assets: {
-      logo: '/logo-paper-coast.svg',
-      heroLight: '/images/home/immersive/mist-gull-day.webp',
-      heroDark: '/images/home/immersive/mist-gull-night.webp',
-      mobile: '/images/home/gull-mobile.webp',
-      coverLight: '/images/home/cover-paper-day.webp',
-      coverDark: '/images/home/cover-paper-night.webp',
-      closing: '/images/home/closing/paper-tide-day.webp',
-      closingDark: '/images/home/closing/paper-tide-night.webp',
-      closingMobile: '/images/home/closing/paper-tide-day-small.webp',
-      closingMobileDark: '/images/home/closing/paper-tide-night-small.webp',
+      logo: '/logo-fractal.svg',
+      heroLight: '/images/fractal/fractal-hero-day.webp',
+      heroDark: '/images/fractal/fractal-hero-night.webp',
+      mobile: '/images/fractal/fractal-mobile-day.webp',
+      mobileDark: '/images/fractal/fractal-mobile-night.webp',
+      coverLight: '/images/fractal/fractal-cover-day.webp',
+      coverDark: '/images/fractal/fractal-cover-night.webp',
+      closing: '/images/fractal/fractal-closing-day.webp',
+      closingDark: '/images/fractal/fractal-closing-night.webp',
+      closingMobile: '/images/fractal/fractal-closing-day-small.webp',
+      closingMobileDark: '/images/fractal/fractal-closing-night-small.webp',
     },
   },
   'pixel-voyage': {

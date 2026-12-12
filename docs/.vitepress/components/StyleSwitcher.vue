@@ -110,8 +110,8 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
 </template>
 
 <style scoped>
-.style-switcher { --preview-paper:#eef3f2; --preview-ink:#285865; }
-.style-switcher.is-night { --preview-paper:#203b44; --preview-ink:#d9e9e9; }
+.style-switcher { --preview-paper:#f4f3ee; --preview-ink:#1a1d2e; }
+.style-switcher.is-night { --preview-paper:#12101f; --preview-ink:#eceaf4; }
 .style-trigger {
   display:flex; align-items:center; gap:9px; min-height:36px; padding:0 12px 0 8px;
   border:1px solid var(--ui-edge); border-radius:var(--ui-radius-pill);
@@ -165,9 +165,9 @@ onUnmounted(() => { cancelPicturePreview(); dialog.value?.close(); if (scrollLoc
 .style-cover[data-style='grace-archive'] .cover-scene::after { inset:6px 7px 6px 9px; width:auto; z-index:2; border:1px solid #dbc28b8c; background:none; box-shadow:inset 3px 0 #292a2399; }
 .style-cover[data-style='grace-archive'] .cover-brand { inset:auto 12px 18px; z-index:2; color:#f0dab1; font:small-caps 19px/1 Georgia,serif; letter-spacing:.09em; text-align:center; }
 .style-cover[data-style='grace-archive'] .cover-horizon { display:none; }
-.style-cover[data-style='paper-coast'] .cover-art { object-position:center 46%; }
-.is-night .style-cover[data-style='paper-coast'] .cover-brand { color:#e8f5f6; text-shadow:0 1px 10px #06181ec0; }
-.is-night .style-cover[data-style='paper-coast'] .cover-horizon { background:#a8dbe0; }
+.style-cover[data-style='paper-coast'] .cover-art { object-position:center center; }
+.is-night .style-cover[data-style='paper-coast'] .cover-brand { color:#eef2fb; text-shadow:0 1px 8px #080614c0; }
+.is-night .style-cover[data-style='paper-coast'] .cover-horizon { background:#72e6ec; }
 .style-cover[data-style='pixel-voyage'] .cover-scene { background:#1a1316; border-radius:2px 4px 4px 2px; transform:rotate(2deg); }
 .style-cover[data-style='pixel-voyage'] .cover-art { object-position:center 42%; }
 .style-cover[data-style='pixel-voyage'] .cover-scene::before { content:''; position:absolute; z-index:1; inset:0; background:linear-gradient(0deg,#181113e6,transparent 62%); }

@@ -466,6 +466,7 @@ export class ImmersiveStageEngine {
   private pulseY = 0.5
   private pulseTime = -10
   private reducedMotion = false
+  private paused = false
   private destroyed = false
 
   private particles: Particle[] = []
@@ -496,7 +497,7 @@ export class ImmersiveStageEngine {
       if (document.hidden) {
         cancelAnimationFrame(this.rafId)
         this.rafId = 0
-      } else if (!this.destroyed && !this.rafId) {
+      } else if (!this.destroyed && !this.paused && !this.rafId) {
         this.lastTs = performance.now()
         this.rafId = requestAnimationFrame(ts => this.tick(ts))
       }
@@ -1156,6 +1157,18 @@ export class ImmersiveStageEngine {
 
     this.renderParticles(dt)
     this.rafId = requestAnimationFrame(nextTs => this.tick(nextTs))
+  }
+
+  public setPaused(paused: boolean) {
+    if (this.paused === paused) return
+    this.paused = paused
+    if (paused) {
+      cancelAnimationFrame(this.rafId)
+      this.rafId = 0
+    } else if (!this.destroyed && !document.hidden && !this.rafId) {
+      this.lastTs = performance.now()
+      this.rafId = requestAnimationFrame(ts => this.tick(ts))
+    }
   }
 
   public destroy() {

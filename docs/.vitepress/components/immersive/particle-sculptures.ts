@@ -5,8 +5,8 @@ export interface SculptureAssets {
   ranniUrl: string
   fatalisUrl: string
   zinogreUrl: string
-  paperDayUrl: string
-  paperNightUrl: string
+  paperDayUrl?: string
+  paperNightUrl?: string
 }
 
 const PARTICLE_COUNT = 42000
@@ -681,10 +681,9 @@ export class ParticleSculptureRenderer {
   }
 
   private async buildPaperMistSculpture(dark: boolean, rev: number) {
-    const pts = await loadPaperSceneSamples(
-      dark ? this.assets.paperNightUrl : this.assets.paperDayUrl,
-      dark,
-    )
+    const url = dark ? this.assets.paperNightUrl : this.assets.paperDayUrl
+    if (!url) return
+    const pts = await loadPaperSceneSamples(url, dark)
     if (rev !== this.buildRevision) return
 
     let i = 0

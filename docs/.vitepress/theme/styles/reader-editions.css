@@ -13,10 +13,11 @@
     transform: translateY(-50%);
   }
   .academic-reading[data-visual-style='paper-coast'] .vp-doc h2[id]::after {
-    width: 3px;
-    height: .85em;
-    border-radius: 2px;
-    background: var(--vp-c-brand-1);
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    transform: translateY(-50%) rotate(45deg);
+    background: linear-gradient(135deg, var(--vp-c-brand-1), var(--illustration-accent));
   }
   .academic-reading[data-visual-style='pixel-voyage'] .vp-doc h2[id] {
     font-family: var(--mh-serif);

@@ -20,6 +20,8 @@ import {
 import { changeAppearance, warmAppearancePicture } from '../theme/appearance-motion'
 import { graceCharacterFor, portraitPath } from './grace-characters'
 import { ImmersiveStageEngine } from './immersive/immersive-engine'
+import FractalCanvas from './immersive/FractalCanvas.vue'
+import SectionArtwork from './SectionArtwork.vue'
 
 const { isDark, frontmatter } = useData()
 const style = useVisualStyle()
@@ -28,15 +30,20 @@ const homeMode = useHomeModeControls()
 
 const glCanvas = ref<HTMLCanvasElement>()
 const fxCanvas = ref<HTMLCanvasElement>()
+const fractalStage = ref<InstanceType<typeof FractalCanvas>>()
 const drawerOpen = ref(false)
 const styleMenuOpen = ref(false)
 const hoveredScene = ref<ImmersiveScene | null>(null)
 const hoveredTool = ref('')
 const hoveredOrb = ref<VisualStyleId | null>(null)
+const fractalReady = ref(false)
+const fractalMag = ref('× 1.00')
+const fractalMoved = ref(false)
 
 let engine: ImmersiveStageEngine | undefined
 
 const styleId = computed(() => style.value.id as VisualStyleId)
+const isFractalStyle = computed(() => styleId.value === 'paper-coast')
 const scenes = computed(() => immersiveScenes[styleId.value] || immersiveScenes['paper-coast'])
 const activeScene = computed<ImmersiveScene>(() => {
   if (homeMode) return homeMode.activeSceneFor(styleId.value)
@@ -78,9 +85,8 @@ const styleOrbList = computed(() => {
     let fit: 'cover' | 'contain' = 'cover'
     let bg = '#15181c'
     if (id === 'paper-coast') {
-      thumb = withBase(themeImagePath('/images/home/gull-mobile.webp'))
-      fit = 'contain'
-      bg = 'radial-gradient(circle at 38% 35%, #faf6ec, #d4e6e8)'
+      thumb = withBase(themeImagePath('/images/fractal/fractal-orb.webp'))
+      bg = '#100e1c'
     } else if (id === 'pixel-voyage') {
       thumb = withBase(themeImagePath('/images/monster-hunter/immersive/fatalis-schrade.webp'))
       bg = '#1b0d0e'
@@ -110,7 +116,18 @@ const activeOrbThumb = computed(() => styleOrbList.value.find(o => o.id === styl
 
 function syncEngine() {
   if (!engine) return
+  if (isFractalStyle.value) {
+    engine.setPaused(true)
+    return
+  }
+  fractalReady.value = false
+  engine.setPaused(false)
   engine.setScene(activeScene.value, activeImageUrl.value, isDark.value, activeVideo.value)
+}
+
+function onFractalTelemetry(payload: { magnification: string; moved: boolean }) {
+  fractalMag.value = payload.magnification
+  fractalMoved.value = payload.moved
 }
 
 function enterStandardHome() {
@@ -180,6 +197,10 @@ function closePopovers() {
 }
 
 function onStagePointerMove(event: PointerEvent) {
+  if (isFractalStyle.value) {
+    fractalStage.value?.onPointerMove(event)
+    return
+  }
   engine?.setPointer(event.clientX, event.clientY)
 }
 
@@ -190,6 +211,11 @@ function onStagePointerDown(event: PointerEvent) {
     return
   }
   closePopovers()
+  if (isFractalStyle.value) {
+    touchSwipeStart = null
+    fractalStage.value?.onPointerDown(event)
+    return
+  }
   if (event.pointerType === 'touch') {
     touchSwipeStart = { x: event.clientX, y: event.clientY }
   } else {
@@ -199,6 +225,10 @@ function onStagePointerDown(event: PointerEvent) {
 }
 
 function onStagePointerUp(event: PointerEvent) {
+  if (isFractalStyle.value) {
+    fractalStage.value?.onPointerUp(event)
+    return
+  }
   if (!touchSwipeStart || event.pointerType !== 'touch') return
   const dx = event.clientX - touchSwipeStart.x
   const dy = event.clientY - touchSwipeStart.y
@@ -210,6 +240,13 @@ function onStagePointerUp(event: PointerEvent) {
   }
 }
 
+function onStageWheel(event: WheelEvent) {
+  if (!isFractalStyle.value) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('.im-gallery, .im-compass')) return
+  fractalStage.value?.onWheel(event)
+}
+
 function onKeydown(event: KeyboardEvent) {
   if ((event.target as HTMLElement | null)?.matches('input, textarea')) return
   if (event.key === 'Escape') {
@@ -217,6 +254,8 @@ function onKeydown(event: KeyboardEvent) {
     else closePopovers()
   } else if (event.key === ']' && !drawerOpen.value) {
     nextScene()
+  } else if (isFractalStyle.value && (event.key === 'r' || event.key === 'R') && !drawerOpen.value) {
+    fractalStage.value?.resetView()
   }
 }
 
@@ -256,8 +295,6 @@ onMounted(() => {
       ranniUrl: withBase(themeImagePath('/images/grace-archive/reading-figures/ranni-moon.webp')),
       fatalisUrl: withBase(themeImagePath('/images/monster-hunter/immersive/fatalis-cutout.webp')),
       zinogreUrl: withBase(themeImagePath('/images/monster-hunter/immersive/zinogre-cutout.webp')),
-      paperDayUrl: withBase(themeImagePath('/images/home/immersive/mist-gull-day.webp')),
-      paperNightUrl: withBase(themeImagePath('/images/home/immersive/mist-gull-night.webp')),
     })
     syncEngine()
     warmSiblingScenes()
@@ -279,16 +316,19 @@ onUnmounted(() => {
     :data-tone="effectiveTone"
     :data-accent="(isDark && activeScene.accentDark) || activeScene.accent"
     :data-scene-kind="activeScene.kind"
+    :style="{ touchAction: isFractalStyle ? 'none' : 'auto' }"
     :aria-label="`${style.name} 全画幅动态首页`"
     @pointermove="onStagePointerMove"
     @pointerdown="onStagePointerDown"
     @pointerup="onStagePointerUp"
+    @pointercancel="onStagePointerUp"
+    @wheel="onStageWheel"
   >
     <!-- Instant HD CSS backdrop so first frame never flashes black -->
     <div
       v-if="activeImageUrl"
       class="im-poster"
-      :class="{ 'is-pixel': activeScene.pixelated }"
+      :class="{ 'is-pixel': activeScene.pixelated, 'is-hidden': isFractalStyle && fractalReady }"
       :style="{
         backgroundImage: `url(${JSON.stringify(activeImageUrl)})`,
         backgroundPosition: `${resolvedSceneFocal(activeScene, isDark)[0] * 100}% ${resolvedSceneFocal(activeScene, isDark)[1] * 100}%`,
@@ -296,9 +336,19 @@ onUnmounted(() => {
       aria-hidden="true"
     />
 
-    <!-- Live WebGL2 & Canvas2D physical layers -->
-    <canvas ref="glCanvas" class="im-gl" aria-hidden="true" />
-    <canvas ref="fxCanvas" class="im-fx" aria-hidden="true" />
+    <!-- Live Fractal FBO Engine or WebGL2/Canvas2D physical layers -->
+    <FractalCanvas
+      v-if="isFractalStyle"
+      ref="fractalStage"
+      class="im-fractal"
+      :fractal-id="activeScene.fractalId || 'mandelbrot'"
+      :is-dark="isDark"
+      :wheel-zoom="true"
+      @ready="fractalReady = true"
+      @telemetry="onFractalTelemetry"
+    />
+    <canvas v-show="!isFractalStyle" ref="glCanvas" class="im-gl" aria-hidden="true" />
+    <canvas v-show="!isFractalStyle" ref="fxCanvas" class="im-fx" aria-hidden="true" />
     <div class="im-scrim" aria-hidden="true" />
 
     <!-- Top-Left Whisper Brand (bare logo mark, name floats on hover) -->
@@ -484,6 +534,12 @@ onUnmounted(() => {
         <strong>{{ sceneTitle }}</strong>
         <span>{{ sceneSubtitle }}</span>
       </div>
+      <div v-if="isFractalStyle" class="im-fractal-hud">
+        <span class="im-fractal-readout">{{ sceneTitle }} · {{ fractalMag }}</span>
+        <button v-if="fractalMoved" type="button" class="im-fractal-reset" title="重置当前分形视角 (R)" @click="fractalStage?.resetView()">
+          重置
+        </button>
+      </div>
       <div class="im-scene-dots" role="tablist" aria-label="切换本风格剧目" @mouseleave="hoveredScene = null" @pointerleave="hoveredScene = null">
         <button
           v-for="item in scenes"
@@ -526,6 +582,7 @@ onUnmounted(() => {
           >
             <span class="im-gal-orb" :class="{ 'is-pixel': style.iconSet === 'pixel' }">
               <img v-if="sectionPreviewSrc(sec.id)" :src="sectionPreviewSrc(sec.id)" alt="" loading="lazy" />
+              <SectionArtwork v-else-if="style.iconSet === 'paper'" :section="sec.id" class="im-gal-fractal" />
               <span v-else>{{ String(idx + 1).padStart(2, '0') }}</span>
             </span>
             <span class="im-gal-copy">
@@ -634,6 +691,16 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   --im-panel: rgba(14, 30, 36, 0.82);
   --im-panel-edge: rgba(132, 190, 198, 0.36);
 }
+.immersive-stage[data-accent='fractal'] {
+  --im-ink: #f4f2fc;
+  --im-muted: rgba(224, 220, 240, 0.80);
+  --im-accent: #72e6ec;
+  --im-accent-soft: rgba(114, 230, 236, 0.22);
+  --im-accent-line: rgba(114, 230, 236, 0.44);
+  --im-panel: rgba(12, 11, 22, 0.80);
+  --im-panel-edge: rgba(126, 212, 226, 0.34);
+  --im-shadow: 0 1px 8px rgba(4, 3, 10, 0.65);
+}
 .immersive-stage[data-tone='light'] {
   --im-ink: #17333c;
   --im-muted: #49646d;
@@ -645,17 +712,30 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   --im-shadow: 0 1px 12px rgba(249, 246, 238, 0.90);
   background: #f5f2e8;
 }
+.immersive-stage[data-style='paper-coast'][data-tone='light'] {
+  --im-ink: #171a2b;
+  --im-muted: #454c66;
+  --im-accent: #16697a;
+  --im-accent-soft: rgba(22, 105, 122, 0.14);
+  --im-accent-line: rgba(22, 105, 122, 0.44);
+  --im-panel: rgba(244, 243, 238, 0.88);
+  --im-panel-edge: rgba(23, 26, 43, 0.20);
+  --im-shadow: none;
+  background: #f4f3ee;
+}
 
 /* ===== RENDER LAYERS ===== */
-.im-poster, .im-gl, .im-fx, .im-scrim {
+.im-poster, .im-gl, .im-fx, .im-scrim, .im-fractal {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
 }
-.im-poster { z-index: 0; background-position: center; background-size: cover; background-repeat: no-repeat; }
+.im-poster { z-index: 0; background-position: center; background-size: cover; background-repeat: no-repeat; transition: opacity 0.28s ease; }
+.im-poster.is-hidden { opacity: 0; pointer-events: none; }
 .im-poster.is-pixel { image-rendering: pixelated; }
+.im-fractal { z-index: 1; }
 .im-gl { z-index: 1; transition: opacity 0.24s ease; }
 .im-fx { z-index: 2; pointer-events: none; }
 .im-scrim {
@@ -664,6 +744,9 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   background:
     radial-gradient(ellipse 56% 80% at 14% 56%, rgba(10, 12, 10, 0.60) 0%, rgba(10, 12, 10, 0.24) 54%, transparent 100%),
     linear-gradient(180deg, rgba(10, 12, 10, 0.20) 0%, transparent 18%, transparent 78%, rgba(10, 12, 10, 0.42) 100%);
+}
+.immersive-stage[data-style='paper-coast'] .im-scrim {
+  display: none;
 }
 .immersive-stage[data-tone='light'] .im-scrim {
   background: radial-gradient(ellipse 56% 78% at 15% 54%, rgba(248, 245, 236, 0.72) 0%, rgba(248, 245, 236, 0.24) 55%, transparent 100%);
@@ -1066,16 +1149,42 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
 .im-action:hover .im-action-hint, .im-action:focus-visible .im-action-hint { opacity: 1; transform: translateX(2px); }
 
 .immersive-stage[data-style='paper-coast'] .im-action::before {
-  border-top: 0; border-bottom: 0; border-left: 3px solid var(--im-accent); border-radius: 0 6px 6px 0;
+  border-top: 0; border-bottom: 0; border-left: 2px solid var(--im-accent); border-radius: 0 6px 6px 0;
   mask-image: none; -webkit-mask-image: none;
   background: linear-gradient(90deg, var(--im-accent-soft), transparent 95%);
 }
 .immersive-stage[data-style='paper-coast'] .im-sigil {
-  width: 6px; height: 14px; border-radius: 1px; transform: none; border: 0; background: var(--im-accent-line);
+  width: 7px; height: 7px; transform: rotate(45deg) scale(0.84); border: 1.5px solid var(--im-accent-line); background: transparent;
 }
 .immersive-stage[data-style='paper-coast'] .im-action:hover .im-sigil,
 .immersive-stage[data-style='paper-coast'] .im-action:focus-visible .im-sigil {
-  transform: scaleY(1.15); background: var(--im-accent);
+  transform: rotate(45deg) scale(1.2); background: var(--im-accent); border-color: var(--im-accent);
+}
+.im-fractal-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  font: 400 11.5px/1.2 var(--im-mono);
+  letter-spacing: 0.06em;
+  color: var(--im-muted);
+  text-shadow: var(--im-shadow);
+}
+.im-fractal-reset {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--im-accent-line);
+  background: color-mix(in srgb, var(--im-panel) 72%, transparent);
+  color: var(--im-accent);
+  font: inherit;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.im-fractal-reset:hover { border-color: var(--im-accent); }
+.im-gal-orb :deep(.im-gal-fractal) {
+  width: 28px;
+  height: 22px;
 }
 .immersive-stage[data-style='pixel-voyage'] .im-sigil {
   width: 7px; height: 7px; transform: rotate(45deg); border: 1.5px solid var(--im-accent-line);
@@ -1290,6 +1399,8 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
       linear-gradient(0deg, rgba(12, 10, 14, 0.82) 0%, rgba(12, 10, 14, 0.44) 34%, transparent 60%, rgba(10, 10, 14, 0.20) 100%);
   }
   .im-foreground { align-items: flex-end; padding: 16px 20px 68px; }
+  .immersive-stage[data-style='paper-coast'] .im-foreground { padding-bottom: 86px; }
+  .im-fractal-hud { font-size: 11px; }
   .im-entry-cluster { max-width: 100%; }
   .im-title { font-size: clamp(38px, 11vw, 52px); }
   .im-tagline { margin-top: 8px; font-size: 13px; }

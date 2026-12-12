@@ -11,7 +11,8 @@ import sharp from 'sharp'
 import { closingImageFor, gracePortraitMedia, hasHomeSearch, heroImageFor, heroMediaFor, pageArtPreload, visualStyles, resolveVisualStyle, visualStyleBoot } from '../docs/.vitepress/theme/visual-styles.ts'
 import { homeModeBoot, immersiveSceneImages, immersiveScenes, resolveHomeMode } from '../docs/.vitepress/theme/immersive-home.ts'
 import { pixelArtPalettes, pixelDaylightMatrix } from '../docs/.vitepress/theme/pixel-daylight.ts'
-import { pixelSectionArtwork } from '../docs/.vitepress/components/section-artwork.ts'
+import { paperSectionArtwork, pixelSectionArtwork } from '../docs/.vitepress/components/section-artwork.ts'
+import { FRACTAL_DEFS, createCamera, formatMagnification, panCamera, phaseAt, zoomCameraAt } from '../docs/.vitepress/components/immersive/fractal-engine.ts'
 import { graceParties, graceCharacterFor, graceReadingPortraits, readingPortraitFor, portraitPath } from '../docs/.vitepress/components/grace-characters.ts'
 import { monsterReadingPortraits, monsterReadingPortraitFor } from '../docs/.vitepress/components/monster-characters.ts'
 import { huntSheetPath, sheets } from '../docs/.vitepress/components/pixel-hunt/choreography.ts'
@@ -298,12 +299,20 @@ test('all pixel fallback bitmaps use the four supported source pigments', async 
   }
 })
 
-test('every visual style has deployable multi-scene immersive homepresets including hybrid and generative modes', () => {
+test('every visual style has deployable multi-scene immersive homepresets including fractal, hybrid and generative modes', () => {
   for (const id of Object.keys(visualStyles)) {
     const list = immersiveScenes[id]
     assert.ok(Array.isArray(list) && list.length >= 3, id)
-    assert.ok(list.some(scene => scene.kind === 'hybrid'), `${id}: hybrid scene`)
-    assert.ok(list.some(scene => scene.kind === 'shader' || scene.kind === 'sculpture'), `${id}: generative/sculpture scene`)
+    if (id === 'paper-coast') {
+      assert.equal(list.length, 6, 'paper-coast has 6 fractal scenes')
+      assert.ok(list.every(scene => scene.kind === 'fractal' && scene.fractalId), 'paper-coast scenes use fractal mode')
+      const defIds = FRACTAL_DEFS.map(def => def.id)
+      const sceneIds = list.map(scene => scene.fractalId)
+      assert.deepEqual(new Set(sceneIds), new Set(defIds), 'fractal scenes cover all FRACTAL_DEFS')
+    } else {
+      assert.ok(list.some(scene => scene.kind === 'hybrid'), `${id}: hybrid scene`)
+      assert.ok(list.some(scene => scene.kind === 'shader' || scene.kind === 'sculpture'), `${id}: generative/sculpture scene`)
+    }
   }
   const images = immersiveSceneImages()
   assert.ok(images.length >= 8)
@@ -318,4 +327,70 @@ test('every visual style has deployable multi-scene immersive homepresets includ
   const blockedDoc = { documentElement: { dataset: {} } }
   runInNewContext(homeModeBoot, { document: blockedDoc, localStorage: { getItem() { throw new Error('blocked') } } })
   assert.equal(blockedDoc.documentElement.dataset.homeMode, 'immersive')
+})
+
+test('paper-coast fractal style registers 2K hero, 6 distinct fractals, Base-3 infinite camera, and 8 fractal SVG artworks', async () => {
+  const fractalStyle = visualStyles['paper-coast']
+  assert.equal(fractalStyle.name, '分形')
+  assert.equal(fractalStyle.iconSet, 'paper')
+  assert.equal(fractalStyle.assets.heroLight, '/images/fractal/fractal-hero-day.webp')
+  const heroMeta = await sharp(fileURLToPath(new URL('../docs/public' + fractalStyle.assets.heroLight, import.meta.url))).metadata()
+  assert.ok((heroMeta.width ?? 0) >= 1920 && (heroMeta.height ?? 0) >= 1080, 'desktop fractal hero must be at least 1920x1080')
+
+  const fractalScenes = immersiveScenes['paper-coast']
+  for (const scene of fractalScenes) {
+    assert.ok(scene.image && scene.imageDark, `${scene.id} defines day/night posters`)
+    assert.notEqual(scene.image, scene.imageDark, `${scene.id} has distinct day/night posters`)
+    assert.ok(existsSync(new URL('../docs/public' + scene.image, import.meta.url)), scene.image)
+    assert.ok(existsSync(new URL('../docs/public' + scene.imageDark, import.meta.url)), scene.imageDark)
+  }
+
+  const cam = createCamera(0, 0)
+  for (let i = 0; i < 210; i++) {
+    zoomCameraAt(cam, 0.42, -0.31, 0.25)
+  }
+  assert.ok(Number.isFinite(cam.level) && cam.level >= 50, 'base-3 camera zooms beyond e+20 without overflow')
+  assert.ok(formatMagnification(cam).includes('e+'), 'scientific magnification label after deep zoom')
+  const pxPhase = phaseAt(cam.digitsX, cam.level)
+  const pyPhase = phaseAt(cam.digitsY, cam.level)
+  assert.ok(pxPhase >= 0 && pxPhase < 1 && pyPhase >= 0 && pyPhase < 1, 'mantissa phase stays bounded in [0, 1)')
+  for (let i = 0; i < 210; i++) {
+    zoomCameraAt(cam, 0.42, -0.31, -0.25)
+  }
+  panCamera(cam, 0.25, -0.15)
+  assert.ok(Number.isFinite(cam.level) && Number.isFinite(cam.frac), 'camera stays finite after pan and zoom-out')
+
+  const sectionKeys = Object.keys(paperSectionArtwork)
+  assert.equal(sectionKeys.length, 8, '8 fractal section artworks')
+  const signatures = new Set()
+  for (const key of sectionKeys) {
+    const layers = paperSectionArtwork[key]
+    assert.ok(Array.isArray(layers) && layers.length >= 1, key)
+    const body = layers.map((layer) => {
+      if (layer.tone === 'line') {
+        return `<path d="${layer.d}" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`
+      }
+      return `<path d="${layer.d}" fill="#000"/>`
+    }).join('')
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 88">${body}</svg>`
+    const { data, info } = await sharp(Buffer.from(svg))
+      .resize(48, 36)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    let ink = 0
+    const bits = []
+    for (let i = 0; i < data.length; i += info.channels) {
+      const a = data[i + 3]
+      if (a > 32) {
+        ink++
+        bits.push('1')
+      } else {
+        bits.push('0')
+      }
+    }
+    assert.ok(ink > 15, `${key} fractal silhouette renders non-empty ink`)
+    signatures.add(bits.join(''))
+  }
+  assert.equal(signatures.size, 8, 'all 8 fractal section artworks are visually distinct')
 })

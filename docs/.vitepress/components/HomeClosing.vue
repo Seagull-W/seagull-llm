@@ -20,10 +20,17 @@ function enterImmersive() {
   <footer class="home-colophon" :data-index="style.iconSet" aria-label="首页结尾">
     <FilmClosingScene v-if="style.iconSet === 'cinema'" />
 
-    <picture v-else-if="style.iconSet === 'paper'" class="closing-panorama paper-closing-scene">
-      <source :media="heroMobileMedia" :srcset="withBase(closingImageFor(style, isDark, true))" width="720" height="295" />
-      <img :src="withBase(closingImageFor(style, isDark))" width="1440" height="480" loading="lazy" decoding="async" fetchpriority="low" alt="剪纸海鸥掠过翻开的书，层叠的纸浪延伸到远处的灯塔。" />
-    </picture>
+    <div v-else-if="style.iconSet === 'paper'" class="closing-panorama paper-closing-scene">
+      <picture>
+        <source :media="heroMobileMedia" :srcset="withBase(closingImageFor(style, isDark, true))" width="720" height="295" />
+        <img :src="withBase(closingImageFor(style, isDark))" width="1680" height="520" loading="lazy" decoding="async" fetchpriority="low" alt="" />
+      </picture>
+      <div class="closing-overlay fractal-closing-overlay">
+        <img class="closing-crest" :src="withBase(style.assets.logo)" width="34" height="34" alt="" />
+        <p class="closing-motto">自由探索、坚韧前行、始终热爱</p>
+        <small>Explore Freely · Persevere · Stay Passionate</small>
+      </div>
+    </div>
 
     <div v-else-if="style.iconSet === 'pixel'" class="closing-panorama mh-closing-scene">
       <img :src="withBase(closingImageFor(style, isDark))" loading="lazy" decoding="async" fetchpriority="low" alt="" />
@@ -66,12 +73,24 @@ function enterImmersive() {
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--vp-c-divider) 78%, transparent);
 }
-.closing-panorama > img {
+.closing-panorama > img,
+.closing-panorama picture,
+.closing-panorama picture > img {
   display: block;
   width: 100%;
   height: auto;
 }
 html[data-visual-style]:not([data-visual-style='paper-coast']) .paper-closing-scene { display: none; }
+.paper-closing-scene { height: clamp(190px, 24vw, 260px); }
+.paper-closing-scene picture, .paper-closing-scene picture > img { height: 100%; object-fit: cover; }
+.fractal-closing-overlay {
+  color: var(--vp-c-text-1);
+  text-shadow: none;
+}
+.dark .fractal-closing-overlay {
+  color: #f3f1fb;
+  text-shadow: 0 2px 12px rgba(4, 3, 12, 0.72);
+}
 
 .mh-closing-scene {
   width: 100%;

@@ -1,32 +1,32 @@
-/* Paper Coast v1: decoration stays outside scientific figures and reading text. */
+/* Fractal v2.0: Bismuth/Mineral palette with clean reading contrast. */
 :root[data-visual-style='paper-coast'],
 :root:not([data-visual-style]) .Layout[data-visual-style='paper-coast'] {
-  --vp-c-bg:#f7f9f9; --vp-c-bg-alt:#fff; --vp-c-bg-soft:#e8f0f1;
-  --vp-c-text-1:#17323b; --vp-c-text-2:#536a73; --vp-c-text-3:#647c84;
-  --vp-c-brand-1:#126b78; --vp-c-brand-2:#105a66; --vp-c-brand-3:#267d89;
-  --vp-c-divider:#cfdddf; --vp-c-border:var(--vp-c-divider); --vp-c-border-hover:#8bafb6;
+  --vp-c-bg:#f4f3ee; --vp-c-bg-alt:#fbfaf6; --vp-c-bg-soft:#e9e8e1;
+  --vp-c-text-1:#1a1d2e; --vp-c-text-2:#4c526a; --vp-c-text-3:#656c84;
+  --vp-c-brand-1:#16697a; --vp-c-brand-2:#135766; --vp-c-brand-3:#288394;
+  --vp-c-divider:#d3d1c8; --vp-c-border:var(--vp-c-divider); --vp-c-border-hover:#8d96ab;
   --paper-reading-line:color-mix(in srgb,var(--vp-c-divider) 65%,transparent);
   --vp-button-brand-text:#fff; --vp-button-brand-hover-text:var(--vp-button-brand-text);
-  --illustration-paper:#d3e3e6;
-  --illustration-mist:#e9eff0;
-  --illustration-ink:#397580;
-  --illustration-light:#f9fcfc;
-  --illustration-shade:#8db4bc;
-  --illustration-accent:#c18b62;
+  --illustration-paper:#d8e2e8;
+  --illustration-mist:#ebe9e2;
+  --illustration-ink:#243554;
+  --illustration-light:#f8f7f2;
+  --illustration-shade:#7b94ad;
+  --illustration-accent:#9a5a3a;
 }
 :root.dark[data-visual-style='paper-coast'],
 :root.dark:not([data-visual-style]) .Layout[data-visual-style='paper-coast'] {
-  --vp-c-bg:#14262d; --vp-c-bg-alt:#1a3038; --vp-c-bg-soft:#223c45;
-  --vp-c-text-1:#e4eff0; --vp-c-text-2:#b0c4c9; --vp-c-text-3:#9bb3ba;
-  --vp-c-brand-1:#85cbd1; --vp-c-brand-2:#a0dce1; --vp-c-brand-3:#64aeb8;
-  --vp-c-divider:#37525c; --vp-c-border-hover:#668e99;
+  --vp-c-bg:#0d0c14; --vp-c-bg-alt:#141220; --vp-c-bg-soft:#1d1a2e;
+  --vp-c-text-1:#eceaf4; --vp-c-text-2:#b6b4cb; --vp-c-text-3:#9492ae;
+  --vp-c-brand-1:#5ce1e6; --vp-c-brand-2:#82ecf0; --vp-c-brand-3:#40b8c4;
+  --vp-c-divider:#2d2a44; --vp-c-border-hover:#59557d;
   --vp-button-brand-text:var(--vp-c-bg);
-  --illustration-paper:#31535e;
-  --illustration-mist:#203b44;
-  --illustration-ink:#9acbd0;
-  --illustration-light:#d5e4df;
-  --illustration-shade:#527d88;
-  --illustration-accent:#ddb588;
+  --illustration-paper:#26233d;
+  --illustration-mist:#181629;
+  --illustration-ink:#8ee8ed;
+  --illustration-light:#dfe4f2;
+  --illustration-shade:#5a6194;
+  --illustration-accent:#e6bd73;
 }
 .Layout.chapter-index .vp-doc .illustrated-directory-intro {
   position:relative;
@@ -44,7 +44,7 @@
   .Layout.chapter-index .vp-doc .illustrated-directory-intro h1 { padding-right:60px; }
 }
 
-/* Soft misty-gull / night-sea coastal backdrop peeking delicately along wide reading margins. */
+/* Soft fractal lattice peeking delicately along wide reading margins. */
 .Layout.Layout[data-visual-style='paper-coast']:has(.paper-world) {
   isolation: isolate;
   background: transparent;
@@ -62,17 +62,17 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 78% 42%;
-  opacity: 0.46;
+  object-position: center center;
+  opacity: 0.30;
 }
 .dark .paper-world img {
-  opacity: 0.56;
+  opacity: 0.40;
 }
 .paper-world::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--vp-c-bg) 72%, transparent), color-mix(in srgb, var(--vp-c-bg) 28%, transparent) 24%, color-mix(in srgb, var(--vp-c-bg) 22%, transparent) 78%, color-mix(in srgb, var(--vp-c-bg) 56%, transparent));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vp-c-bg) 68%, transparent), color-mix(in srgb, var(--vp-c-bg) 28%, transparent) 24%, color-mix(in srgb, var(--vp-c-bg) 24%, transparent) 78%, color-mix(in srgb, var(--vp-c-bg) 52%, transparent));
 }
 .Layout:not(.chapter-index)[data-visual-style='paper-coast']:has(.paper-world) .VPDoc .content-container {
   background: color-mix(in srgb, var(--vp-c-bg-alt) 95%, transparent);

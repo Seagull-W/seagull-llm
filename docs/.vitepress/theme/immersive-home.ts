@@ -3,7 +3,15 @@ import { themeImagePath, type VisualStyleId } from './visual-styles.ts'
 
 export type HomeMode = 'immersive' | 'standard'
 
-export type SceneKind = 'hybrid' | 'shader' | 'video' | 'sculpture'
+export type SceneKind = 'hybrid' | 'shader' | 'video' | 'sculpture' | 'fractal'
+
+export type FractalId =
+  | 'mandelbrot'
+  | 'julia'
+  | 'burning-ship'
+  | 'newton'
+  | 'apollonian'
+  | 'mandelbox'
 
 export type ShaderWorld =
   | 'grace-scadutree'
@@ -41,7 +49,7 @@ export type ParticlePreset =
 
 export type SceneTone = 'dark' | 'light' | 'auto'
 
-export type SceneAccent = 'gold' | 'ember' | 'crimson' | 'astral' | 'teal' | 'cobalt' | 'warm'
+export type SceneAccent = 'gold' | 'ember' | 'crimson' | 'astral' | 'teal' | 'cobalt' | 'warm' | 'fractal'
 
 export interface ImmersiveScene {
   id: string
@@ -54,6 +62,7 @@ export interface ImmersiveScene {
   subtitleDark?: string
   badge: string
   kind: SceneKind
+  fractalId?: FractalId
   shaderWorld: ShaderWorld
   particlePreset: ParticlePreset
   particlePresetDark?: ParticlePreset
@@ -197,58 +206,100 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
 
   'paper-coast': [
     {
-      id: 'paper-mist-sculpture',
+      id: 'fractal-mandelbrot',
       styleId: 'paper-coast',
-      title: '雾海白鸥 · 3D 粒子浪潮',
-      titleDark: '夜海白鸥 · 3D 粒子海潮',
-      eyebrow: 'PAPER COAST · 体积粒子海潮',
-      eyebrowDark: 'PAPER COAST · 夜潮星轨粒子',
-      subtitle: '42,000 颗体积粒子重塑白鸥羽翼与海玻璃浪涌 · 实时波浪起伏',
-      subtitleDark: '42,000 颗体积粒子重塑夜海白鸥、微光潮网与知识星珠',
-      badge: '3D 粒子',
-      kind: 'sculpture',
-      shaderWorld: 'paper-mist-sculpture',
+      title: '曼德博集',
+      eyebrow: 'MANDELBROT SET',
+      subtitle: 'z_{n+1} = z_n² + c · 滚轮/双指无限放缩，拖拽无限平移',
+      badge: '实时分形',
+      kind: 'fractal',
+      fractalId: 'mandelbrot',
+      shaderWorld: 'paper-generative',
       particlePreset: 'none',
       tone: 'auto',
-      accent: 'teal',
+      accent: 'fractal',
+      image: '/images/fractal/fractal-scene-mandelbrot-day.webp',
+      imageDark: '/images/fractal/fractal-scene-mandelbrot-night.webp',
     },
     {
-      id: 'paper-gull',
+      id: 'fractal-julia',
       styleId: 'paper-coast',
-      title: '纸页双翼 · 极简留白',
-      titleDark: '深蓝纸艺 · 夜海轨迹',
-      eyebrow: 'PAPER COAST · 经典剪纸',
-      eyebrowDark: 'PAPER COAST · 深纸留白',
-      subtitle: '暖白棉纸留白 · 立体折纸片随海风轻旋',
-      subtitleDark: '青墨深纸与漂浮书页 · 静谧阅读氛围',
-      badge: '纸艺活画',
-      kind: 'hybrid',
-      shaderWorld: 'paper-gull',
-      particlePreset: 'paper-petals',
-      tone: 'auto',
-      accent: 'teal',
-      image: '/images/home/immersive/paper-classic-day.webp',
-      imageDark: '/images/home/immersive/paper-classic-night.webp',
-      lightOrigin: [0.80, 0.36],
-      lightOriginDark: [0.80, 0.36],
-      focalPoint: [0.74, 0.36],
-      focalPointDark: [0.74, 0.36],
-    },
-    {
-      id: 'paper-generative',
-      styleId: 'paper-coast',
-      title: '纸海流岚 · 立体叠纸海浪',
-      titleDark: '月潮叠纸 · 深青夜海',
-      eyebrow: 'GENERATIVE GLSL · 纸海流岚',
-      eyebrowDark: 'GENERATIVE GLSL · 月潮叠纸',
-      subtitle: '纯 WebGL2 实时渲染六层剪纸海浪、纸边落影与折纸飞鸥',
-      subtitleDark: '纯 WebGL2 深青叠纸波峰、弦月光晕与折纸微风',
-      badge: '纯 WebGL',
-      kind: 'shader',
+      title: '朱利亚集',
+      eyebrow: 'JULIA SET',
+      subtitle: 'z_{n+1} = z_n² + c + k / z_n · 极点原像嵌套环网',
+      badge: '实时分形',
+      kind: 'fractal',
+      fractalId: 'julia',
       shaderWorld: 'paper-generative',
-      particlePreset: 'paper-petals',
+      particlePreset: 'none',
       tone: 'auto',
-      accent: 'teal',
+      accent: 'fractal',
+      image: '/images/fractal/fractal-scene-julia-day.webp',
+      imageDark: '/images/fractal/fractal-scene-julia-night.webp',
+    },
+    {
+      id: 'fractal-burning-ship',
+      styleId: 'paper-coast',
+      title: '燃烧船分形',
+      eyebrow: 'BURNING SHIP',
+      subtitle: 'z_{n+1} = (x_n² - y_n² + c_x) + i(2|x_n y_n| + c_y) · 非解析折痕',
+      badge: '实时分形',
+      kind: 'fractal',
+      fractalId: 'burning-ship',
+      shaderWorld: 'paper-generative',
+      particlePreset: 'none',
+      tone: 'auto',
+      accent: 'fractal',
+      image: '/images/fractal/fractal-scene-burning-ship-day.webp',
+      imageDark: '/images/fractal/fractal-scene-burning-ship-night.webp',
+    },
+    {
+      id: 'fractal-newton',
+      styleId: 'paper-coast',
+      title: '牛顿分形',
+      eyebrow: 'NEWTON FRACTAL',
+      subtitle: 'z_{n+1} = z_n - R (z_n⁴ - 1)/(4 z_n³) + c · 瓦达求根盆地',
+      badge: '实时分形',
+      kind: 'fractal',
+      fractalId: 'newton',
+      shaderWorld: 'paper-generative',
+      particlePreset: 'none',
+      tone: 'auto',
+      accent: 'fractal',
+      image: '/images/fractal/fractal-scene-newton-day.webp',
+      imageDark: '/images/fractal/fractal-scene-newton-night.webp',
+    },
+    {
+      id: 'fractal-apollonian',
+      styleId: 'paper-coast',
+      title: '阿波罗尼斯垫片',
+      eyebrow: 'APOLLONIAN GASKET',
+      subtitle: 'p ← max(1.05/|p|², 1) (2 clamp(p, -C, C) - p) · 莫比乌斯圆反演',
+      badge: '实时分形',
+      kind: 'fractal',
+      fractalId: 'apollonian',
+      shaderWorld: 'paper-generative',
+      particlePreset: 'none',
+      tone: 'auto',
+      accent: 'fractal',
+      image: '/images/fractal/fractal-scene-apollonian-day.webp',
+      imageDark: '/images/fractal/fractal-scene-apollonian-night.webp',
+    },
+    {
+      id: 'fractal-mandelbox',
+      styleId: 'paper-coast',
+      title: '曼德盒',
+      eyebrow: 'MANDELBOX',
+      subtitle: 'p ← -1.82 · ballFold(boxFold(p)) + p_0 · 负尺度仿射折叠',
+      badge: '实时分形',
+      kind: 'fractal',
+      fractalId: 'mandelbox',
+      shaderWorld: 'paper-generative',
+      particlePreset: 'none',
+      tone: 'auto',
+      accent: 'fractal',
+      image: '/images/fractal/fractal-scene-mandelbox-day.webp',
+      imageDark: '/images/fractal/fractal-scene-mandelbox-night.webp',
     },
   ],
 
@@ -444,8 +495,6 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
 }
 
 export const immersiveSculptureCutouts = [
-  '/images/home/immersive/mist-gull-day.webp',
-  '/images/home/immersive/mist-gull-night.webp',
   '/images/monster-hunter/immersive/fatalis-cutout.webp',
   '/images/monster-hunter/immersive/zinogre-cutout.webp',
 ] as const

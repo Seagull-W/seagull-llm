@@ -211,16 +211,16 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
     radial-gradient(ellipse 88% 82% at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.32) 100%);
 }
 
-/* Paper Coast (Day & Night) */
+/* Fractal · Bismuth Abyss (Day & Night) */
 .home-star-atlas[data-style='paper-coast'][data-dark='0'] .galaxy-aero-frame {
-  border-color: rgba(154, 218, 224, 0.42);
-  background: linear-gradient(148deg, rgba(16, 44, 54, 0.78) 0%, rgba(12, 32, 41, 0.83) 52%, rgba(24, 52, 60, 0.76) 100%);
-  box-shadow: inset 0 1px 0 rgba(236, 253, 253, 0.30), 0 20px 48px rgba(14, 52, 62, 0.22);
+  border-color: rgba(88, 124, 168, 0.38);
+  background: linear-gradient(148deg, rgba(16, 20, 40, 0.80) 0%, rgba(12, 16, 32, 0.85) 52%, rgba(28, 22, 46, 0.78) 100%);
+  box-shadow: inset 0 1px 0 rgba(226, 242, 255, 0.28), 0 20px 48px rgba(18, 22, 48, 0.22);
 }
 .home-star-atlas[data-style='paper-coast'][data-dark='1'] .galaxy-aero-frame {
-  border-color: rgba(154, 222, 226, 0.26);
-  background: linear-gradient(148deg, rgba(8, 26, 33, 0.78) 0%, rgba(6, 18, 24, 0.84) 52%, rgba(15, 36, 42, 0.76) 100%);
-  box-shadow: inset 0 1px 0 rgba(208, 248, 250, 0.20), 0 24px 60px rgba(2, 12, 16, 0.56);
+  border-color: rgba(114, 230, 236, 0.28);
+  background: linear-gradient(148deg, rgba(10, 9, 22, 0.82) 0%, rgba(7, 6, 16, 0.88) 52%, rgba(18, 14, 32, 0.80) 100%);
+  box-shadow: inset 0 1px 0 rgba(196, 246, 252, 0.22), 0 24px 60px rgba(3, 2, 12, 0.58);
 }
 
 /* Grace Archive · Elden Ring (Day & Night) */

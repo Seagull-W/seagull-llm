@@ -22,10 +22,11 @@ const hasStudy = computed(() => Object.hasOwn(paperSectionArtwork, props.section
     <img v-else-if="mhScene" class="mh-directory-scene" :src="withBase(mhScene)" alt="" width="360" height="180" loading="lazy" decoding="async" fetchpriority="low" />
     <SectionArtwork v-else-if="hasStudy" :section="section" />
     <svg v-else class="paper-landscape" viewBox="0 0 200 130" fill="none">
-      <path d="M10 100Q60 56 105 88T195 80L186 125H14Z" fill="var(--illustration-mist)" />
-      <path d="M25 104Q79 116 130 73T194 64" stroke="var(--illustration-ink)" stroke-width="1" stroke-dasharray="3 6" opacity=".5" />
-      <path d="m143 19 28-7-12 24-23 3Z" fill="var(--illustration-paper)" />
-      <circle cx="34" cy="54" r="3" fill="var(--illustration-ink)" opacity=".55" />
+      <circle cx="118" cy="65" r="46" stroke="var(--illustration-ink)" stroke-width="1" opacity=".42" />
+      <circle cx="95" cy="65" r="23" fill="var(--illustration-mist)" stroke="var(--illustration-ink)" stroke-width="1" opacity=".65" />
+      <circle cx="141" cy="65" r="23" stroke="var(--illustration-shade)" stroke-width="1" opacity=".65" />
+      <circle cx="118" cy="34.3" r="15.3" stroke="var(--illustration-accent)" stroke-width="1" opacity=".7" />
+      <circle cx="118" cy="95.7" r="15.3" stroke="var(--illustration-ink)" stroke-width="1" opacity=".55" />
     </svg>
     <SectionIcon v-if="style.iconSet === 'paper' && !hasStudy" :section="section" />
   </div>
