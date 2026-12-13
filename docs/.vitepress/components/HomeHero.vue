@@ -83,7 +83,7 @@ const paperSources = {
     <div
       v-else
       class="home-illustrated-hero"
-      :class="{ 'is-fractal': isFractalHero }"
+      :class="{ 'is-fractal': isFractalHero, 'is-dark': isDark, 'is-light': !isDark }"
       @pointerdown="forwardHeroPointer($event, 'down')"
       @pointermove="forwardHeroPointer($event, 'move')"
       @pointerup="forwardHeroPointer($event, 'up')"
@@ -142,28 +142,28 @@ html:not([data-visual-style]) .paper-first-paint,
 html[data-visual-style='paper-coast'] .paper-first-paint { background-image:var(--paper-poster); }
 .hero-copy { width:57%; padding:48px 0 56px 40px; pointer-events:none; }
 .home-illustrated-hero.is-fractal .hero-copy { width:62%; padding:24px 0 36px 0; }
-:global(html:not(.dark)) .home-illustrated-hero.is-fractal .seagull-hero-wordmark {
+.home-illustrated-hero.is-fractal.is-light .seagull-hero-wordmark {
   color:#0c1020;
   -webkit-text-stroke:4.5px rgba(247, 246, 241, 0.94);
   paint-order:stroke fill;
 }
-:global(html:not(.dark)) .home-illustrated-hero.is-fractal .seagull-hero-title {
+.home-illustrated-hero.is-fractal.is-light .seagull-hero-title {
   color:#0c1020;
   font-weight:500;
   -webkit-text-stroke:3.4px rgba(247, 246, 241, 0.94);
   paint-order:stroke fill;
 }
-:global(html:not(.dark)) .home-illustrated-hero.is-fractal .seagull-hero-tagline {
+.home-illustrated-hero.is-fractal.is-light .seagull-hero-tagline {
   color:#1b2238;
   font-weight:500;
   -webkit-text-stroke:2.6px rgba(247, 246, 241, 0.92);
   paint-order:stroke fill;
 }
-:global(html.dark) .home-illustrated-hero.is-fractal :is(.seagull-hero-wordmark, .seagull-hero-title) {
+.home-illustrated-hero.is-fractal.is-dark :is(.seagull-hero-wordmark, .seagull-hero-title) {
   color:#f4f2fc;
   text-shadow:0 2px 14px rgba(5, 4, 14, 0.86), 0 1px 3px rgba(5, 4, 14, 0.94);
 }
-:global(html.dark) .home-illustrated-hero.is-fractal .seagull-hero-tagline {
+.home-illustrated-hero.is-fractal.is-dark .seagull-hero-tagline {
   color:rgba(232, 229, 246, 0.88);
   text-shadow:0 1px 10px rgba(5, 4, 14, 0.88);
 }
