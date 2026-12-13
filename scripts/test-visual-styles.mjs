@@ -381,6 +381,20 @@ test('paper-coast fractal style registers 2K hero, 6 distinct fractals, Base-3 i
   panCamera(cam, 0.25, -0.15)
   assert.ok(Number.isFinite(cam.level) && Number.isFinite(cam.frac), 'camera stays finite after pan and zoom-out')
 
+  for (const def of FRACTAL_DEFS) {
+    for (const [px, py] of [[0.0, 0.0], [0.21, -0.17]]) {
+      const fCam = createCamera(def.initX, def.initY, def.id, def.initScale)
+      for (let step = 0; step < 500; step++) {
+        zoomCameraAt(fCam, px, py, 0.35)
+        const chartSc = Math.hypot(fCam.chartJ[0], fCam.chartJ[2])
+        assert.ok(
+          Number.isFinite(chartSc) && chartSc >= 5e-13,
+          `${def.id} chartScale stays above df64 ceiling (${chartSc}) at step ${step} focus (${px}, ${py})`,
+        )
+      }
+    }
+  }
+
   const sectionKeys = Object.keys(paperSectionArtwork)
   assert.equal(sectionKeys.length, 8, '8 fractal section artworks')
   const signatures = new Set()

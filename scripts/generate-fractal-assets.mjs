@@ -357,7 +357,7 @@ function stepGen(id, wx, wy, wPx, out) {
   const scaleP0 = 2.45
   const p0x = scaleP0 * wx, p0y = scaleP0 * wy
   let px = p0x, py = p0y, dr = scaleP0, trap = 1e6, axisTrap = 1e6, edge = 0, minWallDpx = 1e6
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 8; i++) {
     const lod = smoothstep(0.08, 0.015, dr * wPx)
     const wallBox = Math.min(Math.abs(Math.abs(px) - 1), Math.abs(Math.abs(py) - 1))
     px = 2 * clamp(px, -1, 1) - px
@@ -427,7 +427,7 @@ async function renderFractalWebp(filename, { id, width, height, isLight, colorSh
       let wPx = wPx0
       let vx = 0, vy = 0, wSq = 0, wSum = 0, accGlow = 0, edgeU = 0, basinGate = 1.0
 
-      for (let gen = 0; gen < 4; gen++) {
+      for (let gen = 0; gen < 3; gen++) {
         const genLod = gen === 0 ? 1.0 : smoothstep(0.068, 0.014, wPx)
         if (genLod <= 0.002 || basinGate <= 0.002) break
         stepGen(id, wx, wy, wPx, res)
@@ -507,7 +507,12 @@ const tasks = [
   ['fractal-scene-mandelbox-night.webp', { id: 'mandelbox', width: 1280, height: 720, isLight: false, colorShift: 0.84, initX: 0.22, initY: 0.18, scale: 0.95 }],
 ]
 
-for (const [name, opts] of tasks) {
+const filters = process.argv.slice(2)
+const selectedTasks = filters.length
+  ? tasks.filter(([name, opts]) => filters.some(f => name.includes(f) || opts.id === f))
+  : tasks
+
+for (const [name, opts] of selectedTasks) {
   await renderFractalWebp(name, opts)
 }
-console.log(`All ${tasks.length} fractal WebP assets generated in ${outDir}`)
+console.log(`Generated ${selectedTasks.length} fractal WebP asset(s) in ${outDir}`)

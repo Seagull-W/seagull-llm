@@ -49,8 +49,8 @@ export const FRACTAL_DEFS: readonly FractalDef[] = [
     name: '牛顿分形',
     en: 'Newton Fractal',
     formula: 'z_{n+1} = z_n - (z_n^4 - 1)/(4 z_n^3)',
-    initX: 0.0,
-    initY: 0.0,
+    initX: 0.028,
+    initY: 0.019,
     initScale: 1.25,
   },
   {
@@ -216,7 +216,30 @@ interface CpuStepResult {
   childScale: number
 }
 
-function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuStepResult {
+function triFoldDist(t: number): number {
+  const p = fract((t + 1.0) * 0.25)
+  return Math.min(p, 1.0 - p, Math.abs(p - 0.5))
+}
+
+function isTriViewportSafe(u: number, v: number, nextSc: number): boolean {
+  const margin = 0.36 * nextSc + 1e-13
+  return triFoldDist(u) > margin && triFoldDist(v) > margin
+}
+
+function isFold01ViewportSafe(u: number, v: number, nextSc: number, sc: number): boolean {
+  const vpUv = 0.36 * nextSc + 1e-13
+  const bandPad = sc >= 1.5e-12 ? 0.09 : 0.0
+  return (
+    u > bandPad + vpUv
+    && u < 1.0 - bandPad - vpUv
+    && Math.abs(u - 0.5) > vpUv
+    && v > vpUv
+    && v < 1.0 - vpUv
+    && Math.abs(v - 0.5) > vpUv
+  )
+}
+
+function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = wPx * 900): CpuStepResult {
   const hp = HOME_POCKETS[id]
 
   if (id === 'mandelbrot') {
@@ -242,12 +265,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     if (!escaped) {
       const u = (wx - hp.wx) / hp.r
       const v = (wy - hp.wy) / hp.r
+      const childScale = 1 / hp.r
       return {
-        dpx: 1e6,
+        dpx: isTriViewportSafe(u, v, sc * childScale) ? 1e6 : 0,
         nextWx: tri(u),
         nextWy: tri(v),
         J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale: 1 / hp.r,
+        childScale,
       }
     }
     const r2 = zx * zx + zy * zy
@@ -262,13 +286,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     const v = fract(Math.atan2(zy, zx) / TAU)
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    const childScale = (4 * span * (dLen / r)) / TAU
     return {
-      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 ? 0 : dpx,
+      dpx: isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
       nextWx: fold01(u),
       nextWy: fold01(v),
       J: [fu * ax, -fu * ay, fv * ay, fv * ax],
-      childScale: (4 * span * (dLen / r)) / TAU,
+      childScale,
     }
   }
 
@@ -301,12 +325,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     if (!escaped) {
       const u = (wx - hp.wx) / hp.r
       const v = (wy - hp.wy) / hp.r
+      const childScale = 1 / hp.r
       return {
-        dpx: 1e6,
+        dpx: isTriViewportSafe(u, v, sc * childScale) ? 1e6 : 0,
         nextWx: tri(u),
         nextWy: tri(v),
         J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale: 1 / hp.r,
+        childScale,
       }
     }
     const r2 = zx * zx + zy * zy
@@ -321,13 +346,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     const v = fract(Math.atan2(zy, zx) / TAU)
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    const childScale = (4 * span * (dLen / r)) / TAU
     return {
-      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 ? 0 : dpx,
+      dpx: isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
       nextWx: fold01(u),
       nextWy: fold01(v),
       J: [fu * ax, -fu * ay, fv * ay, fv * ax],
-      childScale: (4 * span * (dLen / r)) / TAU,
+      childScale,
     }
   }
 
@@ -348,7 +373,7 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
       j10 = nj10
       j11 = nj11
       const dLen = Math.max(Math.hypot(j00, j10) / span, 1)
-      if (i >= 2) {
+      if (i >= 2 && dLen * cPx < 0.08) {
         const ma = Math.min(Math.abs(zx), Math.abs(zy))
         if (ma / (dLen * cPx) < 12.0) creaseHit = true
       }
@@ -364,12 +389,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     if (!escaped) {
       const u = (wx - hp.wx) / hp.r
       const v = (wy - hp.wy) / hp.r
+      const childScale = 1 / hp.r
       return {
-        dpx: 1e6,
+        dpx: isTriViewportSafe(u, v, sc * childScale) ? 1e6 : 0,
         nextWx: tri(u),
         nextWy: tri(v),
         J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale: 1 / hp.r,
+        childScale,
       }
     }
     const r2 = zx * zx + zy * zy
@@ -386,13 +412,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     const v = fract(Math.atan2(zy, zx) / Math.PI)
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    const childScale = (4 * span * (dLen / r)) / Math.PI
     return {
-      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 || creaseHit ? 0 : dpx,
+      dpx: !creaseHit && isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
       nextWx: fold01(u),
       nextWy: fold01(v),
       J: [fu * ux, fu * uy, fv * vx, fv * vy],
-      childScale: (4 * span * (dLen / r)) / Math.PI,
+      childScale,
     }
   }
 
@@ -414,43 +440,60 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     if (minD0 <= 0.11) {
       const u = (wx - roots[nearM][0] / span) / hp.r
       const v = (wy - roots[nearM][1] / span) / hp.r
+      const childScale = 1 / hp.r
       return {
-        dpx: (0.11 - minD0) / Math.max(zPx, 1e-30),
+        dpx: isTriViewportSafe(u, v, sc * childScale) ? (0.11 - minD0) / Math.max(zPx, 1e-30) : 0,
         nextWx: tri(u),
         nextWy: tri(v),
         J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale: 1 / hp.r,
+        childScale,
       }
     }
     let zx = z0x, zy = z0y, dzx = 1, dzy = 0, hitRoot = -1, iter = 0
     const convEps = 2 / (3 * BAIL_R)
     const convEps2 = convEps * convEps
+    const ln075Inv = 1 / Math.log(4 / 3)
     for (let i = 0; i < 64; i++) {
       for (let m = 0; m < 4; m++) {
         const dx = zx - roots[m][0]
         const dy = zy - roots[m][1]
         if (dx * dx + dy * dy < convEps2) {
           hitRoot = m
-          iter = i
           break
         }
       }
       if (hitRoot >= 0) break
-      const z2x = zx * zx - zy * zy, z2y = 2 * zx * zy
-      const z3x = z2x * zx - z2y * zy, z3y = z2x * zy + z2y * zx
-      const z4x = z2x * z2x - z2y * z2y, z4y = 2 * z2x * z2y
-      const invD = Math.max(z4x * z4x + z4y * z4y, 1e-18)
-      const invZ4x = z4x / invD, invZ4y = -z4y / invD
-      const dfx = 0.75 * (1 - invZ4x), dfy = -0.75 * invZ4y
+      const lz2 = zx * zx + zy * zy
+      if (lz2 > 36.0) {
+        const lz = Math.sqrt(lz2)
+        const kJump = Math.floor(Math.log(lz / 6.0) * ln075Inv)
+        if (kJump > 0) {
+          const shrink = Math.pow(0.75, kJump)
+          zx *= shrink
+          zy *= shrink
+          dzx *= shrink
+          dzy *= shrink
+          iter += kJump
+        }
+      }
+      const lz = Math.sqrt(zx * zx + zy * zy)
+      if (lz < 1e-12) break
+      const ux = zx / lz, uy = zy / lz
+      const u2x = ux * ux - uy * uy, u2y = 2 * ux * uy
+      const u3x = u2x * ux - u2y * uy, u3y = u2x * uy + u2y * ux
+      const u4x = u2x * u2x - u2y * u2y, u4y = 2 * u2x * u2y
+      const invL3 = 1 / Math.max(lz * lz * lz, 1e-30)
+      const invL4 = invL3 / Math.max(lz, 1e-12)
+      const dfx = 0.75 * (1 - u4x * invL4), dfy = 0.75 * u4y * invL4
       const ndzx = dfx * dzx - dfy * dzy, ndzy = dfx * dzy + dfy * dzx
       dzx = ndzx
       dzy = ndzy
-      const numx = 3 * z4x + 1, numy = 3 * z4y, denx = 4 * z3x, deny = 4 * z3y
-      const dd = Math.max(denx * denx + deny * deny, 1e-18)
-      zx = (numx * denx + numy * deny) / dd
-      zy = (numy * denx - numx * deny) / dd
+      zx = 0.75 * zx + 0.25 * u3x * invL3
+      zy = 0.75 * zy - 0.25 * u3y * invL3
+      iter += 1
     }
-    if (hitRoot < 0 || minD0 < 0.28) {
+    const minD0Gate = sc >= 1.5e-12 ? 0.28 + 1.4 * 1.35 * sc : 0.11 + 1.4 * 1.35 * sc
+    if (hitRoot < 0 || minD0 <= minD0Gate) {
       return { dpx: 0, nextWx: 0, nextWy: 0, J: [1, 0, 0, 1], childScale: 1 }
     }
     const rx = roots[hitRoot][0], ry = roots[hitRoot][1]
@@ -468,13 +511,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
     const ay = (dzy * dx - dzx * dy) * kFactor
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    const childScale = (4 * span * (dLen / dist)) / TAU
     return {
-      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 ? 0 : dpx,
+      dpx: isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
       nextWx: fold01(u),
       nextWy: fold01(v),
       J: [fu * ax, -fu * ay, fv * ay, fv * ax],
-      childScale: (4 * span * (dLen / dist)) / TAU,
+      childScale,
     }
   }
 
@@ -508,12 +551,13 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
         const v = qy / hp.r
         const du = (triDeriv(u) / hp.r) * sqx
         const dv = (triDeriv(v) / hp.r) * sqy
+        const childScale = dr / hp.r
         return {
-          dpx: hitCrease ? 0 : rimDpx,
+          dpx: !hitCrease && isTriViewportSafe(u, v, sc * childScale) ? rimDpx : 0,
           nextWx: tri(u),
           nextWy: tri(v),
           J: [du * m00, du * m01, dv * m10, dv * m11],
-          childScale: dr / hp.r,
+          childScale,
         }
       }
       const k = 1.30 / r2
@@ -542,7 +586,7 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
   const p0x = scaleP0 * wx
   const p0y = scaleP0 * wy
   let px = p0x, py = p0y, dr = scaleP0, minWallDpx = 1e6
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 8; i++) {
     const wallBox = Math.min(Math.abs(Math.abs(px) - 1), Math.abs(Math.abs(py) - 1))
     px = 2 * clamp(px, -1, 1) - px
     py = 2 * clamp(py, -1, 1) - py
@@ -567,13 +611,43 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuS
   }
   const u = (wx - hp.wx) / hp.r
   const v = (wy - hp.wy) / hp.r
+  const childScale = 1 / hp.r
   return {
-    dpx: minWallDpx,
+    dpx: isTriViewportSafe(u, v, sc * childScale) ? minWallDpx : 0,
     nextWx: tri(u),
     nextWy: tri(v),
     J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-    childScale: 1 / hp.r,
+    childScale,
   }
+}
+
+function nextChartJac(
+  cam: FractalCamera,
+  step: CpuStepResult,
+  x: number,
+  y: number,
+): [number, number, number, number] {
+  const peelM = mulMat2(step.J, [triDeriv(x), 0, 0, triDeriv(y)])
+  return mulMat2(peelM, cam.chartJ)
+}
+
+function jacDetRatio(J: readonly [number, number, number, number]): number {
+  return Math.abs(J[0] * J[3] - J[1] * J[2]) / Math.max(J[0] * J[0] + J[2] * J[2], 1e-30)
+}
+
+function tryPeelAt(cam: FractalCamera, id: FractalId, x: number, y: number, sc: number, minDpx: number): boolean {
+  const step = stepOneGenCpu(id, tri(x), tri(y), sc / 900, sc)
+  const nextSc = sc * step.childScale
+  if (Number.isFinite(nextSc) && step.dpx > minDpx && nextSc <= 1.25 && nextSc > sc * 1.05) {
+    const nextJ = nextChartJac(cam, step, x, y)
+    if (jacDetRatio(nextJ) < (sc < 1e-12 ? 0.01 : 0.12)) return false
+    cam.chartX = wrapMod4(step.nextWx)
+    cam.chartY = wrapMod4(step.nextWy)
+    cam.chartJ = nextJ
+    cam.genOffset += 1
+    return true
+  }
+  return false
 }
 
 function rebalanceCameraChart(cam: FractalCamera, id: FractalId = cam.fractalId): void {
@@ -595,36 +669,49 @@ function rebalanceCameraChart(cam: FractalCamera, id: FractalId = cam.fractalId)
     cam.genOffset -= 1
   }
 
-  // Peel when zooming IN deep inside any smooth basin/bulb/circle (`dpx > 3200`)
+  // Peel when zooming IN inside any smooth basin/bulb/circle or approach df64 precision ceiling
   for (let guard = 0; guard < 12; guard++) {
     const sc = chartScaleOf(cam.chartJ)
     if (sc >= 0.04) break
-    const sx = triDeriv(cam.chartX)
-    const sy = triDeriv(cam.chartY)
-    const wx = tri(cam.chartX)
-    const wy = tri(cam.chartY)
-    const step = stepOneGenCpu(id, wx, wy, sc / 900)
-    const nextSc = sc * step.childScale
-    if (step.dpx > 3200 && nextSc <= 1.25 && nextSc > 1e-10) {
-      const peelM = mulMat2(step.J, [sx, 0, 0, sy])
-      cam.chartX = wrapMod4(step.nextWx)
-      cam.chartY = wrapMod4(step.nextWy)
-      cam.chartJ = mulMat2(peelM, cam.chartJ)
-      cam.genOffset += 1
+    const peelThresh = sc < 9e-13 ? 120 : 1050
+    if (tryPeelAt(cam, id, cam.chartX, cam.chartY, sc, peelThresh)) {
       continue
     }
-    // If right on a boundary filament past double precision (< 4e-13), sidestep by 2px into adjacent Böttcher cell so deep zoom never stalls
-    if (sc < 4e-13) {
-      cam.chartX = wrapMod4(cam.chartX + 2.2 * sc)
-      const nudge = stepOneGenCpu(id, tri(cam.chartX), tri(cam.chartY), sc / 900)
-      if (nudge.dpx > 20 && sc * nudge.childScale <= 1.25) {
-        const peelM = mulMat2(nudge.J, [triDeriv(cam.chartX), 0, 0, triDeriv(cam.chartY)])
-        cam.chartX = wrapMod4(nudge.nextWx)
-        cam.chartY = wrapMod4(nudge.nextWy)
-        cam.chartJ = mulMat2(peelM, cam.chartJ)
-        cam.genOffset += 1
-        continue
+    // Near the df64 precision floor (< 3.5e-12), guide chart smoothly uphill in 2D into the deepest peelable pocket
+    if (sc < 3.5e-12) {
+      const radii = sc < 6.5e-13 ? [1.6, 4, 16, 64, 256, 1024, 4096] : sc < 9e-13 ? [1.6, 4] : [0.18]
+      let peeled = false
+      for (const mult of radii) {
+        const rProbe = mult * sc
+        let bestScore = -1
+        let bestX = cam.chartX
+        let bestY = cam.chartY
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4
+          const tx = wrapMod4(cam.chartX + Math.cos(ang) * rProbe)
+          const ty = wrapMod4(cam.chartY + Math.sin(ang) * rProbe)
+          const probe = stepOneGenCpu(id, tri(tx), tri(ty), sc / 900, sc)
+          const pNextSc = sc * probe.childScale
+          const thresh = mult > 2 ? 20 : peelThresh
+          if (
+            Number.isFinite(pNextSc)
+            && probe.dpx > thresh
+            && pNextSc <= 1.25
+            && pNextSc > sc * 1.05
+            && jacDetRatio(nextChartJac(cam, probe, tx, ty)) >= (sc < 1e-12 ? 0.01 : 0.12)
+            && probe.dpx > bestScore
+          ) {
+            bestScore = probe.dpx
+            bestX = tx
+            bestY = ty
+          }
+        }
+        if (bestScore > 0 && tryPeelAt(cam, id, bestX, bestY, sc, mult > 2 ? 20 : peelThresh)) {
+          peeled = true
+          break
+        }
       }
+      if (peeled) continue
     }
     break
   }
@@ -666,6 +753,39 @@ export function panCamera(cam: FractalCamera, du: number, dv: number): void {
   rebalanceCameraChart(cam)
 }
 
+function relaxChartConformal(
+  J: readonly [number, number, number, number],
+  alpha: number,
+): [number, number, number, number] {
+  const [a, b, c, d] = J
+  const det = a * d - b * c
+  const targetNorm = Math.sqrt(0.5 * (a * a + b * b + c * c + d * d))
+  let sa: number, sb: number, sc: number, sd: number
+  if (det >= 0) {
+    sa = 0.5 * (a + d)
+    sb = 0.5 * (b - c)
+    sc = -sb
+    sd = sa
+  } else {
+    sa = 0.5 * (a - d)
+    sb = 0.5 * (b + c)
+    sc = sb
+    sd = -sa
+  }
+  const sNorm = Math.hypot(sa, sc)
+  const k = sNorm > 1e-30 ? targetNorm / sNorm : 0
+  sa *= k
+  sb *= k
+  sc *= k
+  sd *= k
+  return [
+    a + (sa - a) * alpha,
+    b + (sb - b) * alpha,
+    c + (sc - c) * alpha,
+    d + (sd - d) * alpha,
+  ]
+}
+
 export function zoomCameraAt(cam: FractalCamera, px: number, py: number, deltaZ: number): void {
   if (!deltaZ || !Number.isFinite(deltaZ)) return
   const s = Math.pow(SQRT13, -deltaZ)
@@ -679,6 +799,9 @@ export function zoomCameraAt(cam: FractalCamera, px: number, py: number, deltaZ:
   cam.chartX = wrapMod4(cam.chartX + dx)
   cam.chartY = wrapMod4(cam.chartY + dy)
   cam.chartJ = [cam.chartJ[0] * s, cam.chartJ[1] * s, cam.chartJ[2] * s, cam.chartJ[3] * s]
+  if (cam.fractalId === 'burning-ship') {
+    cam.chartJ = relaxChartConformal(cam.chartJ, 1 - Math.exp(-0.28 * Math.abs(deltaZ)))
+  }
 
   const f = cam.frac + deltaZ
   const step = Math.floor(f)
@@ -726,12 +849,8 @@ const BAKE_COMMON = `
   uniform vec2 uRes;
   uniform float uCssH;
   uniform vec2 uCenter;
-  uniform vec2 uCenterX;
-  uniform vec2 uCenterY;
   uniform vec4 uChartJ;
   uniform float uGenOffset;
-  uniform float uUseDf64;
-  uniform float uZero;
 
   const float TAU = 6.28318530718;
   const float PI = 3.14159265359;
@@ -751,6 +870,12 @@ const BAKE_COMMON = `
   vec2 fold01_2(vec2 t) {
     return 1.0 - 2.0 * abs(2.0 * fract(t) - 1.0);
   }
+`
+
+const BAKE_DEEP_COMMON = `
+  uniform vec2 uCenterX;
+  uniform vec2 uCenterY;
+  uniform float uZero;
 
   vec2 df_set(float a) {
     return vec2(a, 0.0);
@@ -783,47 +908,57 @@ const BAKE_COMMON = `
     float lo = t - ((hi + uZero) - p);
     return vec2(hi, lo);
   }
+  vec2 df_abs(vec2 a) {
+    return (a.x + a.y) < 0.0 ? vec2(-a.x, -a.y) : a;
+  }
+  vec2 df_div(vec2 a, vec2 b) {
+    float bx = abs(b.x) < 1e-30 ? (b.x < 0.0 ? -1e-30 : 1e-30) : b.x;
+    float q1 = a.x / bx;
+    vec2 r = df_sub(a, df_mul(df_set(q1), b));
+    float q2 = (r.x + r.y) / bx;
+    return df_add(df_set(q1), df_set(q2));
+  }
+  vec2 df_boxFold(vec2 a) {
+    float v = a.x + a.y;
+    if (v > 1.0) return df_sub(df_set(2.0), a);
+    if (v < -1.0) return df_sub(df_set(-2.0), a);
+    return a;
+  }
+  vec2 df_tri(vec2 u) {
+    float k = floor(((u.x + u.y) + 1.0) * 0.25);
+    vec2 t = df_sub(u, df_set(4.0 * k + 1.0));
+    return df_sub(df_set(1.0), df_abs(t));
+  }
 `
 
 const BAKE_BODIES: Record<FractalId, string> = {
   mandelbrot: `
     vec4 stepGen(
-      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+      vec2 w, float wPx, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
     ) {
       float span = 1.35;
       float cPx = span * wPx;
+      vec2 c = vec2(-0.65, 0.0) + span * w;
       vec2 z = vec2(0.0);
       vec2 dz = vec2(0.0);
+      vec2 zOld = vec2(1e9);
+      int pCheck = 8;
+      int pCnt = 0;
       float trap = 1e6;
       float ringTrap = 1e6;
       float escaped = 0.0;
       float iter = 0.0;
-      if (useDf) {
-        vec2 cx = df_add(df_set(-0.65), df_mul(df_set(span), df_add(uCenterX, df_set(dW.x))));
-        vec2 cy = df_mul(df_set(span), df_add(uCenterY, df_set(dW.y)));
-        vec2 zx = vec2(0.0), zy = vec2(0.0);
-        for (int i = 0; i < 220; i++) {
-          vec2 zf = vec2(zx.x + zx.y, zy.x + zy.y);
-          dz = 2.0 * cmul(zf, dz) + vec2(1.0, 0.0);
-          vec2 zx2 = df_mul(zx, zx);
-          vec2 zy2 = df_mul(zy, zy);
-          vec2 nzx = df_add(df_sub(zx2, zy2), cx);
-          vec2 nzy = df_add(df_mul(df_set(2.0), df_mul(zx, zy)), cy);
-          zx = nzx;
-          zy = nzy;
-          z = vec2(zx.x + zx.y, zy.x + zy.y);
-          trap = min(trap, min(abs(z.x), abs(z.y)));
-          ringTrap = min(ringTrap, abs(dot(z, z) - 0.35));
-          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
-        }
-      } else {
-        vec2 c = vec2(-0.65, 0.0) + span * w;
-        for (int i = 0; i < 220; i++) {
-          dz = 2.0 * cmul(z, dz) + vec2(1.0, 0.0);
-          z = cmul(z, z) + c;
-          trap = min(trap, min(abs(z.x), abs(z.y)));
-          ringTrap = min(ringTrap, abs(dot(z, z) - 0.35));
-          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+      for (int i = 0; i < 220; i++) {
+        dz = 2.0 * cmul(z, dz) + vec2(1.0, 0.0);
+        z = cmul(z, z) + c;
+        trap = min(trap, min(abs(z.x), abs(z.y)));
+        ringTrap = min(ringTrap, abs(dot(z, z) - 0.35));
+        if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        if (i >= 8) {
+          vec2 zd = z - zOld;
+          if (dot(zd, zd) < 1e-9) break;
+          pCnt++;
+          if (pCnt >= pCheck) { zOld = z; pCnt = 0; if (pCheck < 64) pCheck = pCheck * 2; }
         }
       }
       float relief = clamp(exp(-ringTrap * 6.5) * 0.60 + exp(-trap * 14.0) * 0.45, 0.0, 1.0);
@@ -859,67 +994,17 @@ const BAKE_BODIES: Record<FractalId, string> = {
   `,
   julia: `
     vec4 stepGen(
-      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+      vec2 w, float wPx, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
     ) {
       float span = 1.45;
       float zPx = span * wPx;
       vec2 c = vec2(-0.24, 0.655);
       vec2 k = vec2(0.046, 0.019);
       vec2 z = span * w;
-      if (useDf) {
-        vec2 wx = df_mul(df_set(span), df_add(uCenterX, df_set(dW.x)));
-        vec2 wy = df_mul(df_set(span), df_add(uCenterY, df_set(dW.y)));
-        vec2 zx = wx, zy = wy;
-        vec2 dz = vec2(1.0, 0.0);
-        float poleTrap = 1e6;
-        float eyeTrap = 1e6;
-        float escaped = 0.0;
-        float iter = 0.0;
-        for (int i = 0; i < 140; i++) {
-          float r2 = max(dot(z, z), 1e-10);
-          vec2 invZ = vec2(z.x, -z.y) / r2;
-          vec2 invZ2 = cmul(invZ, invZ);
-          dz = cmul(2.0 * z - cmul(k, invZ2), dz);
-          vec2 kInv = cmul(k, invZ);
-          vec2 zx2 = df_mul(zx, zx);
-          vec2 zy2 = df_mul(zy, zy);
-          vec2 nzx = df_add(df_sub(zx2, zy2), df_set(c.x + kInv.x));
-          vec2 nzy = df_add(df_mul(df_set(2.0), df_mul(zx, zy)), df_set(c.y + kInv.y));
-          zx = nzx;
-          zy = nzy;
-          z = vec2(zx.x + zx.y, zy.x + zy.y);
-          float lz = length(z);
-          poleTrap = min(poleTrap, lz);
-          eyeTrap = min(eyeTrap, abs(lz - 0.52));
-          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
-        }
-        float iris = exp(-eyeTrap * 12.0);
-        if (escaped < 0.5) {
-          nextW = tri2((w - vec2(-0.19, 0.22)) / 0.16);
-          childScale = 6.25;
-          outEdge = 0.0;
-          outOpen = 1.0;
-          return vec4(fract(0.18 + iris * 0.42), 0.10 + 0.30 * iris, 0.0, 0.0);
-        }
-        float r2 = dot(z, z);
-        float r = sqrt(max(r2, 1.0001));
-        float dLen = max(safeLen(dz), 1e-28);
-        float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
-        float dpx = de / max(zPx, 1e-28);
-        float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
-        float bBlend = smoothstep(137.5, 139.8, sm);
-        outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx));
-        float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
-        float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
-        float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
-        outOpen = mix(smoothstep(18.0, 56.0, dpx) * bandMask, 1.0, bBlend);
-        float extGlow = clamp(exp(-poleTrap * 8.0) * 0.40 + exp(-eyeTrap * 12.0) * 0.32 + 0.30 * exp(-dpx * 0.18), 0.0, 0.82);
-        float extPhase = fract(sm * 0.048 + extGlow * 0.22);
-        nextW = mix(fold01_2(vec2(u, v)), tri2((w - vec2(-0.19, 0.22)) / 0.16), bBlend);
-        childScale = mix(4.0 * span * (dLen / r) / TAU, 6.25, bBlend);
-        return vec4(mix(extPhase, fract(0.18 + iris * 0.42), bBlend), mix(extGlow, 0.10 + 0.30 * iris, bBlend), 0.0, 0.0);
-      }
       vec2 dz = vec2(1.0, 0.0);
+      vec2 zOld = vec2(1e9);
+      int pCheck = 8;
+      int pCnt = 0;
       float poleTrap = 1e6;
       float eyeTrap = 1e6;
       float escaped = 0.0;
@@ -934,6 +1019,12 @@ const BAKE_BODIES: Record<FractalId, string> = {
         poleTrap = min(poleTrap, lz);
         eyeTrap = min(eyeTrap, abs(lz - 0.52));
         if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        if (i >= 8) {
+          vec2 zd = z - zOld;
+          if (dot(zd, zd) < 1e-9) break;
+          pCnt++;
+          if (pCnt >= pCheck) { zOld = z; pCnt = 0; if (pCheck < 64) pCheck = pCheck * 2; }
+        }
       }
       float iris = exp(-eyeTrap * 12.0);
       if (escaped < 0.5) {
@@ -957,8 +1048,6 @@ const BAKE_BODIES: Record<FractalId, string> = {
       outOpen = mix(smoothstep(18.0, 56.0, dpx) * bandMask, 1.0, bBlend);
       float extGlow = clamp(exp(-poleTrap * 8.0) * 0.40 + exp(-eyeTrap * 12.0) * 0.32 + 0.30 * exp(-dpx * 0.18), 0.0, 0.82);
       float extPhase = fract(sm * 0.048 + extGlow * 0.22);
-      float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
-      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
       nextW = mix(fold01_2(vec2(u, v)), tri2((w - vec2(-0.19, 0.22)) / 0.16), bBlend);
       childScale = mix(4.0 * span * (dLen / r) / TAU, 6.25, bBlend);
       return vec4(mix(extPhase, fract(0.18 + iris * 0.42), bBlend), mix(extGlow, 0.10 + 0.30 * iris, bBlend), 0.0, 0.0);
@@ -966,69 +1055,46 @@ const BAKE_BODIES: Record<FractalId, string> = {
   `,
   'burning-ship': `
     vec4 stepGen(
-      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+      vec2 w, float wPx, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
     ) {
       float span = 0.088;
       float cPx = span * wPx;
+      vec2 c = vec2(-1.758, -0.028) + span * vec2(w.x, -w.y);
       vec2 z = vec2(0.0);
       vec2 j0 = vec2(0.0);
       vec2 j1 = vec2(0.0);
+      vec2 zOld = vec2(1e9);
+      int pCheck = 8;
+      int pCnt = 0;
       float foldGlow = 0.0;
       float minAxis = 1e6;
       float creaseEdge = 0.0;
       float escaped = 0.0;
       float iter = 0.0;
-      if (useDf) {
-        vec2 cx = df_add(df_set(-1.758), df_mul(df_set(span), df_add(uCenterX, df_set(dW.x))));
-        vec2 cy = df_sub(df_set(-0.028), df_mul(df_set(span), df_add(uCenterY, df_set(dW.y))));
-        vec2 zx = vec2(0.0), zy = vec2(0.0);
-        for (int i = 0; i < 160; i++) {
-          float sxy = (z.x * z.y) >= 0.0 ? 1.0 : -1.0;
-          vec2 nj0 = vec2(2.0 * (z.x * j0.x - z.y * j1.x) + span, 2.0 * (z.x * j0.y - z.y * j1.y));
-          vec2 nj1 = vec2(2.0 * sxy * (z.y * j0.x + z.x * j1.x), 2.0 * sxy * (z.y * j0.y + z.x * j1.y) - span);
-          j0 = nj0;
-          j1 = nj1;
-          float ma = min(abs(z.x), abs(z.y));
-          float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1.0);
-          if (i >= 2) {
-            minAxis = min(minAxis, ma);
-            foldGlow += exp(-14.0 * ma);
-            float lod = smoothstep(0.08, 0.02, dLen * cPx);
-            if (lod > 0.005) {
-              float cpx = (ma / dLen) / max(cPx, 1e-28);
-              creaseEdge = max(creaseEdge, 0.42 * lod * (1.0 - smoothstep(0.08, 0.78, cpx)));
-            }
+      for (int i = 0; i < 160; i++) {
+        float sxy = (z.x * z.y) >= 0.0 ? 1.0 : -1.0;
+        vec2 nj0 = vec2(2.0 * (z.x * j0.x - z.y * j1.x) + span, 2.0 * (z.x * j0.y - z.y * j1.y));
+        vec2 nj1 = vec2(2.0 * sxy * (z.y * j0.x + z.x * j1.x), 2.0 * sxy * (z.y * j0.y + z.x * j1.y) - span);
+        j0 = nj0;
+        j1 = nj1;
+        float ma = min(abs(z.x), abs(z.y));
+        float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1.0);
+        if (i >= 2) {
+          minAxis = min(minAxis, ma);
+          foldGlow += exp(-14.0 * ma);
+          float lod = smoothstep(0.08, 0.02, dLen * cPx);
+          if (lod > 0.005) {
+            float cpx = (ma / dLen) / max(cPx, 1e-28);
+            creaseEdge = max(creaseEdge, 0.42 * lod * (1.0 - smoothstep(0.08, 0.78, cpx)));
           }
-          vec2 zx2 = df_mul(zx, zx);
-          vec2 zy2 = df_mul(zy, zy);
-          vec2 prod = df_mul(zx, zy);
-          if (prod.x + prod.y < 0.0) prod = vec2(-prod.x, -prod.y);
-          zx = df_add(df_sub(zx2, zy2), cx);
-          zy = df_add(df_mul(df_set(2.0), prod), cy);
-          z = vec2(zx.x + zx.y, zy.x + zy.y);
-          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
         }
-      } else {
-        vec2 c = vec2(-1.758, -0.028) + span * vec2(w.x, -w.y);
-        for (int i = 0; i < 160; i++) {
-          float sxy = (z.x * z.y) >= 0.0 ? 1.0 : -1.0;
-          vec2 nj0 = vec2(2.0 * (z.x * j0.x - z.y * j1.x) + span, 2.0 * (z.x * j0.y - z.y * j1.y));
-          vec2 nj1 = vec2(2.0 * sxy * (z.y * j0.x + z.x * j1.x), 2.0 * sxy * (z.y * j0.y + z.x * j1.y) - span);
-          j0 = nj0;
-          j1 = nj1;
-          float ma = min(abs(z.x), abs(z.y));
-          float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1.0);
-          if (i >= 2) {
-            minAxis = min(minAxis, ma);
-            foldGlow += exp(-14.0 * ma);
-            float lod = smoothstep(0.08, 0.02, dLen * cPx);
-            if (lod > 0.005) {
-              float cpx = (ma / dLen) / max(cPx, 1e-28);
-              creaseEdge = max(creaseEdge, 0.42 * lod * (1.0 - smoothstep(0.08, 0.78, cpx)));
-            }
-          }
-          z = vec2(z.x * z.x - z.y * z.y + c.x, 2.0 * abs(z.x * z.y) + c.y);
-          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        z = vec2(z.x * z.x - z.y * z.y + c.x, 2.0 * abs(z.x * z.y) + c.y);
+        if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        if (i >= 8) {
+          vec2 zd = z - zOld;
+          if (dot(zd, zd) < 1e-9) break;
+          pCnt++;
+          if (pCnt >= pCheck) { zOld = z; pCnt = 0; if (pCheck < 64) pCheck = pCheck * 2; }
         }
       }
       float sky = clamp(foldGlow * 0.036, 0.0, 0.62);
@@ -1062,7 +1128,7 @@ const BAKE_BODIES: Record<FractalId, string> = {
   `,
   newton: `
     vec4 stepGen(
-      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+      vec2 w, float wPx, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
     ) {
       float span = 1.35;
       float zPx = span * wPx;
@@ -1095,11 +1161,6 @@ const BAKE_BODIES: Record<FractalId, string> = {
       float iter = 0.0;
       float convEps = 0.00124497;
       float convEps2 = convEps * convEps;
-      if (useDf) {
-        vec2 zx0 = df_mul(df_set(span), df_add(uCenterX, df_set(dW.x)));
-        vec2 zy0 = df_mul(df_set(span), df_add(uCenterY, df_set(dW.y)));
-        z = vec2(zx0.x + zx0.y, zy0.x + zy0.y);
-      }
       for (int i = 0; i < 56; i++) {
         vec2 r0 = z - vec2(1.0, 0.0);
         vec2 r1 = z - vec2(0.0, 1.0);
@@ -1158,7 +1219,7 @@ const BAKE_BODIES: Record<FractalId, string> = {
   `,
   apollonian: `
     vec4 stepGen(
-      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+      vec2 w, float wPx, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
     ) {
       vec2 p = tri2(w + 1.0);
       float dr = 1.0;
@@ -1197,7 +1258,7 @@ const BAKE_BODIES: Record<FractalId, string> = {
   `,
   mandelbox: `
     vec4 stepGen(
-      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+      vec2 w, float wPx, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
     ) {
       float scaleP0 = 2.45;
       vec2 p0 = scaleP0 * w;
@@ -1207,7 +1268,7 @@ const BAKE_BODIES: Record<FractalId, string> = {
       float axisTrap = 1e6;
       float edge = 0.0;
       float minWallDpx = 1e6;
-      for (int i = 0; i < 14; i++) {
+      for (int i = 0; i < 8; i++) {
         float lod = smoothstep(0.08, 0.015, dr * wPx);
         float wallBox = min(abs(abs(p.x) - 1.0), abs(abs(p.y) - 1.0));
         p = 2.0 * clamp(p, -1.0, 1.0) - p;
@@ -1243,6 +1304,462 @@ const BAKE_BODIES: Record<FractalId, string> = {
   `,
 }
 
+const BAKE_DEEP_BODIES: Record<FractalId, string> = {
+  mandelbrot: `
+    vec4 stepGenDf(
+      float wPx, vec2 dW, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 1.35;
+      float cPx = span * wPx;
+      vec2 wxDf = df_tri(df_add(uCenterX, df_set(dW.x)));
+      vec2 wyDf = df_tri(df_add(uCenterY, df_set(dW.y)));
+      vec2 w = vec2(wxDf.x + wxDf.y, wyDf.x + wyDf.y);
+      vec2 cx = df_add(df_set(-0.65), df_mul(df_set(span), wxDf));
+      vec2 cy = df_mul(df_set(span), wyDf);
+      vec2 zx = vec2(0.0);
+      vec2 zy = vec2(0.0);
+      vec2 z = vec2(0.0);
+      vec2 dz = vec2(0.0);
+      vec2 zOld = vec2(1e9);
+      int pCheck = 8;
+      int pCnt = 0;
+      float trap = 1e6;
+      float ringTrap = 1e6;
+      float escaped = 0.0;
+      float iter = 0.0;
+      for (int i = 0; i < 220; i++) {
+        vec2 zf = vec2(zx.x + zx.y, zy.x + zy.y);
+        dz = 2.0 * cmul(zf, dz) + vec2(1.0, 0.0);
+        vec2 zx2 = df_mul(zx, zx);
+        vec2 zy2 = df_mul(zy, zy);
+        vec2 nzx = df_add(df_sub(zx2, zy2), cx);
+        vec2 nzy = df_add(df_mul(df_set(2.0), df_mul(zx, zy)), cy);
+        zx = nzx;
+        zy = nzy;
+        z = vec2(zx.x + zx.y, zy.x + zy.y);
+        trap = min(trap, min(abs(z.x), abs(z.y)));
+        ringTrap = min(ringTrap, abs(dot(z, z) - 0.35));
+        if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        if (i >= 8) {
+          vec2 zd = z - zOld;
+          if (dot(zd, zd) < 1e-9) break;
+          pCnt++;
+          if (pCnt >= pCheck) { zOld = z; pCnt = 0; if (pCheck < 64) pCheck = pCheck * 2; }
+        }
+      }
+      float relief = clamp(exp(-ringTrap * 6.5) * 0.60 + exp(-trap * 14.0) * 0.45, 0.0, 1.0);
+      if (escaped < 0.5) {
+        float inner = exp(-trap * 7.5);
+        nextW = tri2((w - vec2(0.35, 0.0)) / 0.16);
+        childScale = 6.25;
+        outEdge = 0.0;
+        outOpen = 1.0;
+        return vec4(fract(0.68 + inner * 0.20), 0.10 + 0.24 * inner, 0.0, 0.0);
+      }
+      float r2 = dot(z, z);
+      float r = sqrt(max(r2, 1.0001));
+      float dLen = max(safeLen(dz), 1e-28);
+      float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
+      float dpx = de / max(cPx, 1e-28);
+      float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
+      float bBlend = smoothstep(217.5, 219.8, sm);
+      float inner = exp(-trap * 7.5);
+      outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.92, dpx));
+      float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
+      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      outOpen = mix(smoothstep(18.0, 56.0, dpx) * bandMask, 1.0, bBlend);
+      float extPhase = fract(sm * 0.036 + relief * 0.10);
+      float extGlow = clamp(0.32 * relief * exp(-dpx * 0.04) + 0.34 * exp(-trap * 9.0) + 0.36 * exp(-dpx * 0.18), 0.0, 0.86);
+      vec2 extNext = fold01_2(vec2(u, v));
+      vec2 intNext = tri2((w - vec2(0.35, 0.0)) / 0.16);
+      nextW = mix(extNext, intNext, bBlend);
+      childScale = mix(4.0 * span * (dLen / r) / TAU, 6.25, bBlend);
+      return vec4(mix(extPhase, fract(0.68 + inner * 0.20), bBlend), mix(extGlow, 0.10 + 0.24 * inner, bBlend), 0.0, 0.0);
+    }
+  `,
+  julia: `
+    vec4 stepGenDf(
+      float wPx, vec2 dW, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 1.45;
+      float zPx = span * wPx;
+      vec2 c = vec2(-0.24, 0.655);
+      vec2 k = vec2(0.046, 0.019);
+      vec2 wxDf = df_tri(df_add(uCenterX, df_set(dW.x)));
+      vec2 wyDf = df_tri(df_add(uCenterY, df_set(dW.y)));
+      vec2 w = vec2(wxDf.x + wxDf.y, wyDf.x + wyDf.y);
+      vec2 zx = df_mul(df_set(span), wxDf);
+      vec2 zy = df_mul(df_set(span), wyDf);
+      vec2 z = vec2(zx.x + zx.y, zy.x + zy.y);
+      vec2 dz = vec2(1.0, 0.0);
+      vec2 zOld = vec2(1e9);
+      int pCheck = 8;
+      int pCnt = 0;
+      float poleTrap = 1e6;
+      float eyeTrap = 1e6;
+      float escaped = 0.0;
+      float iter = 0.0;
+      for (int i = 0; i < 140; i++) {
+        vec2 r2d = df_add(df_mul(zx, zx), df_mul(zy, zy));
+        if (r2d.x + r2d.y < 1e-10) r2d = df_set(1e-10);
+        vec2 invZx = df_div(zx, r2d);
+        vec2 invZy = df_div(vec2(-zy.x, -zy.y), r2d);
+        vec2 invZ = vec2(invZx.x + invZx.y, invZy.x + invZy.y);
+        vec2 invZ2 = cmul(invZ, invZ);
+        dz = cmul(2.0 * z - cmul(k, invZ2), dz);
+        vec2 kInvX = df_sub(df_mul(df_set(k.x), invZx), df_mul(df_set(k.y), invZy));
+        vec2 kInvY = df_add(df_mul(df_set(k.x), invZy), df_mul(df_set(k.y), invZx));
+        vec2 zx2 = df_mul(zx, zx);
+        vec2 zy2 = df_mul(zy, zy);
+        vec2 nzx = df_add(df_sub(zx2, zy2), df_add(df_set(c.x), kInvX));
+        vec2 nzy = df_add(df_mul(df_set(2.0), df_mul(zx, zy)), df_add(df_set(c.y), kInvY));
+        zx = nzx;
+        zy = nzy;
+        z = vec2(zx.x + zx.y, zy.x + zy.y);
+        float lz = length(z);
+        poleTrap = min(poleTrap, lz);
+        eyeTrap = min(eyeTrap, abs(lz - 0.52));
+        if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        if (i >= 8) {
+          vec2 zd = z - zOld;
+          if (dot(zd, zd) < 1e-9) break;
+          pCnt++;
+          if (pCnt >= pCheck) { zOld = z; pCnt = 0; if (pCheck < 64) pCheck = pCheck * 2; }
+        }
+      }
+      float iris = exp(-eyeTrap * 12.0);
+      if (escaped < 0.5) {
+        nextW = tri2((w - vec2(-0.19, 0.22)) / 0.16);
+        childScale = 6.25;
+        outEdge = 0.0;
+        outOpen = 1.0;
+        return vec4(fract(0.18 + iris * 0.42), 0.10 + 0.30 * iris, 0.0, 0.0);
+      }
+      float r2 = dot(z, z);
+      float r = sqrt(max(r2, 1.0001));
+      float dLen = max(safeLen(dz), 1e-28);
+      float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
+      float dpx = de / max(zPx, 1e-28);
+      float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
+      float bBlend = smoothstep(137.5, 139.8, sm);
+      outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx));
+      float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
+      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      outOpen = mix(smoothstep(18.0, 56.0, dpx) * bandMask, 1.0, bBlend);
+      float extGlow = clamp(exp(-poleTrap * 8.0) * 0.40 + exp(-eyeTrap * 12.0) * 0.32 + 0.30 * exp(-dpx * 0.18), 0.0, 0.82);
+      float extPhase = fract(sm * 0.048 + extGlow * 0.22);
+      nextW = mix(fold01_2(vec2(u, v)), tri2((w - vec2(-0.19, 0.22)) / 0.16), bBlend);
+      childScale = mix(4.0 * span * (dLen / r) / TAU, 6.25, bBlend);
+      return vec4(mix(extPhase, fract(0.18 + iris * 0.42), bBlend), mix(extGlow, 0.10 + 0.30 * iris, bBlend), 0.0, 0.0);
+    }
+  `,
+  'burning-ship': `
+    vec4 stepGenDf(
+      float wPx, vec2 dW, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 0.088;
+      float cPx = span * wPx;
+      vec2 wxDf = df_tri(df_add(uCenterX, df_set(dW.x)));
+      vec2 wyDf = df_tri(df_add(uCenterY, df_set(dW.y)));
+      vec2 w = vec2(wxDf.x + wxDf.y, wyDf.x + wyDf.y);
+      vec2 cx = df_add(df_set(-1.758), df_mul(df_set(span), wxDf));
+      vec2 cy = df_sub(df_set(-0.028), df_mul(df_set(span), wyDf));
+      vec2 zx = vec2(0.0);
+      vec2 zy = vec2(0.0);
+      vec2 z = vec2(0.0);
+      vec2 j0 = vec2(0.0);
+      vec2 j1 = vec2(0.0);
+      vec2 zOld = vec2(1e9);
+      int pCheck = 8;
+      int pCnt = 0;
+      float foldGlow = 0.0;
+      float minAxis = 1e6;
+      float creaseEdge = 0.0;
+      float escaped = 0.0;
+      float iter = 0.0;
+      for (int i = 0; i < 160; i++) {
+        float sxy = (z.x * z.y) >= 0.0 ? 1.0 : -1.0;
+        vec2 nj0 = vec2(2.0 * (z.x * j0.x - z.y * j1.x) + span, 2.0 * (z.x * j0.y - z.y * j1.y));
+        vec2 nj1 = vec2(2.0 * sxy * (z.y * j0.x + z.x * j1.x), 2.0 * sxy * (z.y * j0.y + z.x * j1.y) - span);
+        j0 = nj0;
+        j1 = nj1;
+        float ma = min(abs(z.x), abs(z.y));
+        float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1.0);
+        if (i >= 2) {
+          minAxis = min(minAxis, ma);
+          foldGlow += exp(-14.0 * ma);
+          float lod = smoothstep(0.08, 0.02, dLen * cPx);
+          if (lod > 0.005) {
+            float cpx = (ma / dLen) / max(cPx, 1e-28);
+            creaseEdge = max(creaseEdge, 0.42 * lod * (1.0 - smoothstep(0.08, 0.78, cpx)));
+          }
+        }
+        vec2 zx2 = df_mul(zx, zx);
+        vec2 zy2 = df_mul(zy, zy);
+        vec2 prod = df_abs(df_mul(zx, zy));
+        zx = df_add(df_sub(zx2, zy2), cx);
+        zy = df_add(df_mul(df_set(2.0), prod), cy);
+        z = vec2(zx.x + zx.y, zy.x + zy.y);
+        if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        if (i >= 8) {
+          vec2 zd = z - zOld;
+          if (dot(zd, zd) < 1e-9) break;
+          pCnt++;
+          if (pCnt >= pCheck) { zOld = z; pCnt = 0; if (pCheck < 64) pCheck = pCheck * 2; }
+        }
+      }
+      float sky = clamp(foldGlow * 0.036, 0.0, 0.62);
+      float hull = exp(-minAxis * 20.0);
+      if (escaped < 0.5) {
+        nextW = tri2((w - vec2(-0.09, -0.21)) / 0.075);
+        childScale = 13.333333;
+        outEdge = 0.0;
+        outOpen = 1.0;
+        return vec4(fract(0.08 + hull * 0.25), 0.10 + hull * 0.28, 0.0, 0.0);
+      }
+      float r2 = dot(z, z);
+      float r = sqrt(max(r2, 1.0001));
+      float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1e-28);
+      float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
+      float dpx = de / max(cPx, 1e-28);
+      float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
+      float bBlend = smoothstep(157.5, 159.8, sm);
+      float hullLine = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx));
+      outEdge = clamp(max(hullLine, creaseEdge * (1.0 - bBlend)), 0.0, 1.0);
+      float u = fract(log(max(r, 1.0001)) / PI);
+      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / PI);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      outOpen = mix(smoothstep(18.0, 56.0, dpx) * (1.0 - creaseEdge) * bandMask, 1.0, bBlend);
+      float extPhase = fract(sm * 0.052 + sky * 0.15);
+      float extGlow = clamp(sky + 0.30 * exp(-dpx * 0.18), 0.0, 0.80);
+      nextW = mix(fold01_2(vec2(u, v)), tri2((w - vec2(-0.09, -0.21)) / 0.075), bBlend);
+      childScale = mix(4.0 * span * (dLen / r) / PI, 13.333333, bBlend);
+      return vec4(mix(extPhase, fract(0.08 + hull * 0.25), bBlend), mix(extGlow, 0.10 + hull * 0.28, bBlend), 0.0, 0.0);
+    }
+  `,
+  newton: `
+    vec4 stepGenDf(
+      float wPx, vec2 dW, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 1.35;
+      float zPx = span * wPx;
+      vec2 wxDf = df_tri(df_add(uCenterX, df_set(dW.x)));
+      vec2 wyDf = df_tri(df_add(uCenterY, df_set(dW.y)));
+      vec2 z0x = df_mul(df_set(span), wxDf);
+      vec2 z0y = df_mul(df_set(span), wyDf);
+      vec2 z0 = vec2(z0x.x + z0x.y, z0y.x + z0y.y);
+
+      float d0 = length(z0 - vec2(1.0, 0.0));
+      float d1 = length(z0 - vec2(0.0, 1.0));
+      float d2 = length(z0 - vec2(-1.0, 0.0));
+      float d3 = length(z0 - vec2(0.0, -1.0));
+      vec2 nearRoot = vec2(1.0, 0.0);
+      float nearM = 0.0;
+      float minD0 = d0;
+      if (d1 < minD0) { minD0 = d1; nearRoot = vec2(0.0, 1.0); nearM = 1.0; }
+      if (d2 < minD0) { minD0 = d2; nearRoot = vec2(-1.0, 0.0); nearM = 2.0; }
+      if (d3 < minD0) { minD0 = d3; nearRoot = vec2(0.0, -1.0); nearM = 3.0; }
+
+      if (minD0 <= 0.11) {
+        vec2 dxDf = df_sub(z0x, df_set(nearRoot.x));
+        vec2 dyDf = df_sub(z0y, df_set(nearRoot.y));
+        float minD0Df = length(vec2(dxDf.x + dxDf.y, dyDf.x + dyDf.y));
+        vec2 nxDf = df_tri(df_div(dxDf, df_set(span * 0.055)));
+        vec2 nyDf = df_tri(df_div(dyDf, df_set(span * 0.055)));
+        nextW = vec2(nxDf.x + nxDf.y, nyDf.x + nyDf.y);
+        childScale = 18.181818;
+        outEdge = 0.0;
+        outOpen = smoothstep(0.11, 0.075, minD0Df);
+        return vec4(fract(nearM * 0.25 + 0.10), 0.16, 0.0, 0.0);
+      }
+
+      vec2 zx = z0x;
+      vec2 zy = z0y;
+      vec2 z = z0;
+      vec2 dz = vec2(1.0, 0.0);
+      float crossTrap = 1e6;
+      float hitRoot = -1.0;
+      vec2 hitRootVec = nearRoot;
+      float iter = 0.0;
+      float convEps = 0.00124497;
+      float convEps2 = convEps * convEps;
+      for (int i = 0; i < 56; i++) {
+        vec2 r0 = z - vec2(1.0, 0.0);
+        vec2 r1 = z - vec2(0.0, 1.0);
+        vec2 r2v = z - vec2(-1.0, 0.0);
+        vec2 r3 = z - vec2(0.0, -1.0);
+        if (dot(r0, r0) < convEps2) { hitRoot = 0.0; hitRootVec = vec2(1.0, 0.0); iter = float(i); break; }
+        if (dot(r1, r1) < convEps2) { hitRoot = 1.0; hitRootVec = vec2(0.0, 1.0); iter = float(i); break; }
+        if (dot(r2v, r2v) < convEps2) { hitRoot = 2.0; hitRootVec = vec2(-1.0, 0.0); iter = float(i); break; }
+        if (dot(r3, r3) < convEps2) { hitRoot = 3.0; hitRootVec = vec2(0.0, -1.0); iter = float(i); break; }
+
+        vec2 z2f = cmul(z, z);
+        vec2 z4f = cmul(z2f, z2f);
+        float invD = max(dot(z4f, z4f), 1e-18);
+        vec2 invZ4 = vec2(z4f.x, -z4f.y) / invD;
+        vec2 df = vec2(0.75 * (1.0 - invZ4.x), -0.75 * invZ4.y);
+        dz = cmul(df, dz);
+
+        vec2 z2x = df_sub(df_mul(zx, zx), df_mul(zy, zy));
+        vec2 z2y = df_mul(df_set(2.0), df_mul(zx, zy));
+        vec2 z3x = df_sub(df_mul(z2x, zx), df_mul(z2y, zy));
+        vec2 z3y = df_add(df_mul(z2x, zy), df_mul(z2y, zx));
+        vec2 r2z3 = df_add(df_mul(z3x, z3x), df_mul(z3y, z3y));
+        if (r2z3.x + r2z3.y < 1e-18) r2z3 = df_set(1e-18);
+        vec2 invZ3x = df_div(z3x, r2z3);
+        vec2 invZ3y = df_div(vec2(-z3y.x, -z3y.y), r2z3);
+        zx = df_add(df_mul(df_set(0.75), zx), df_mul(df_set(0.25), invZ3x));
+        zy = df_add(df_mul(df_set(0.75), zy), df_mul(df_set(0.25), invZ3y));
+        z = vec2(zx.x + zx.y, zy.x + zy.y);
+        crossTrap = min(crossTrap, min(abs(z.x), abs(z.y)));
+      }
+      if (hitRoot < 0.0) {
+        nextW = vec2(0.0);
+        childScale = 1.0;
+        outEdge = 0.92;
+        outOpen = 0.0;
+        return vec4(0.5, 0.48, 0.0, 0.0);
+      }
+      vec2 dxDf = df_sub(zx, df_set(hitRootVec.x));
+      vec2 dyDf = df_sub(zy, df_set(hitRootVec.y));
+      vec2 dVec = vec2(dxDf.x + dxDf.y, dyDf.x + dyDf.y);
+      float dist2 = max(dot(dVec, dVec), 1e-36);
+      float dist = sqrt(dist2);
+      float rStar = 2.0 / (3.0 * dist);
+      float dLen = max(safeLen(dz), 1e-28);
+      float de = iter < 0.5 ? 0.55 : (0.5 * dist * log(max(rStar, 1.0001)) / dLen);
+      float dpx = de / max(zPx, 1e-28);
+      float collar = smoothstep(0.11, 0.28, minD0);
+      float sm = iter + 1.0 - log(max(log(max(rStar, 1.0001)) / TAU, 1e-6)) / log(2.0);
+      float u = fract(log(max(rStar, 1.0001)) / TAU);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      float petalRib = collar * 0.22 * exp(-pow((fract(sm * 0.5) - 0.5) * 5.5, 2.0)) * smoothstep(2.0, 12.0, dpx);
+      outEdge = collar * clamp(max(1.0 - smoothstep(0.05, 0.92, dpx), petalRib), 0.0, 1.0);
+      outOpen = smoothstep(8.0, 26.0, dpx) * collar * bandMask;
+      float extGlow = clamp(exp(-crossTrap * 10.0) * 0.30 + exp(-dpx * 0.20) * 0.28, 0.0, 0.72);
+      float glow = mix(0.16, extGlow, collar);
+      float rootAng = hitRoot * 1.57079632679;
+      float dAng = dist2 > 1e-18 ? atan(dVec.y, dVec.x) : 0.0;
+      float v = fract((rootAng - dAng) / TAU);
+      nextW = fold01_2(vec2(u, v));
+      childScale = 4.0 * span * (dLen / dist) / TAU;
+      float ph = fract(hitRoot * 0.25 + mix(0.10, fract(sm * 0.042) * 0.35 + 0.10, collar));
+      return vec4(ph, glow, 0.0, 0.0);
+    }
+  `,
+  apollonian: `
+    vec4 stepGenDf(
+      float wPx, vec2 dW, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      vec2 wxDf = df_tri(df_add(uCenterX, df_set(dW.x)));
+      vec2 wyDf = df_tri(df_add(uCenterY, df_set(dW.y)));
+      vec2 px = df_tri(df_add(wxDf, df_set(1.0)));
+      vec2 py = df_tri(df_add(wyDf, df_set(1.0)));
+      float dr = 1.0;
+      float trap = 1e6;
+      float edge = 0.0;
+      float rimDpx = 1e6;
+      float hitStep = 0.0;
+      float stopped = 0.0;
+      for (int i = 0; i < 24; i++) {
+        px = df_boxFold(px);
+        py = df_boxFold(py);
+        vec2 r2d = df_add(df_mul(px, px), df_mul(py, py));
+        if (r2d.x + r2d.y < 1e-12) r2d = df_set(1e-12);
+        float r2 = r2d.x + r2d.y;
+        float r = sqrt(r2);
+        float lod = smoothstep(0.08, 0.015, dr * wPx);
+        float stepPx = abs(r - 1.140175425) / max(dr * wPx, 1e-24);
+        if (lod > 0.002) {
+          edge = max(edge, lod * (1.0 - smoothstep(0.05, 0.90, stepPx)));
+        }
+        trap = min(trap, r2);
+        if (r2 >= 1.30) {
+          rimDpx = (r - 1.140175425) / max(dr * wPx, 1e-24);
+          hitStep = float(i);
+          stopped = 1.0;
+          break;
+        }
+        vec2 kd = df_div(df_set(1.30), r2d);
+        px = df_mul(px, kd);
+        py = df_mul(py, kd);
+        dr *= (1.30 / r2);
+      }
+      outEdge = edge;
+      outOpen = stopped > 0.5 ? (smoothstep(6.0, 20.0, rimDpx) * (1.0 - edge)) : 0.0;
+      vec2 qx = df_tri(df_sub(px, df_set(1.0)));
+      vec2 qy = df_tri(df_sub(py, df_set(1.0)));
+      vec2 nxDf = df_tri(df_div(qx, df_set(0.16)));
+      vec2 nyDf = df_tri(df_div(qy, df_set(0.16)));
+      nextW = vec2(nxDf.x + nxDf.y, nyDf.x + nyDf.y);
+      childScale = dr * 6.25;
+      float glow = clamp(exp(-trap * 2.0) * 0.44, 0.0, 0.66);
+      return vec4(fract(trap * 0.55 + hitStep * 0.13), glow, 0.0, 0.0);
+    }
+  `,
+  mandelbox: `
+    vec4 stepGenDf(
+      float wPx, vec2 dW, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      vec2 wxDf = df_tri(df_add(uCenterX, df_set(dW.x)));
+      vec2 wyDf = df_tri(df_add(uCenterY, df_set(dW.y)));
+      float scaleP0 = 2.45;
+      vec2 p0x = df_mul(df_set(scaleP0), wxDf);
+      vec2 p0y = df_mul(df_set(scaleP0), wyDf);
+      vec2 px = p0x;
+      vec2 py = p0y;
+      float dr = scaleP0;
+      float trap = 1e6;
+      float axisTrap = 1e6;
+      float edge = 0.0;
+      float minWallDpx = 1e6;
+      for (int i = 0; i < 8; i++) {
+        float lod = smoothstep(0.08, 0.015, dr * wPx);
+        vec2 pf = vec2(px.x + px.y, py.x + py.y);
+        float wallBox = min(abs(abs(pf.x) - 1.0), abs(abs(pf.y) - 1.0));
+        px = df_boxFold(px);
+        py = df_boxFold(py);
+        vec2 r2d = df_add(df_mul(px, px), df_mul(py, py));
+        float r2 = max(r2d.x + r2d.y, 1e-12);
+        float r = sqrt(r2);
+        float wallBall = min(abs(r - 0.5), abs(r - 1.0));
+        float stepDpx = min(wallBox, wallBall) / max(dr * wPx, 1e-24);
+        minWallDpx = min(minWallDpx, stepDpx);
+        if (lod > 0.002) {
+          edge = max(edge, lod * (1.0 - smoothstep(0.05, 0.88, stepDpx)));
+        }
+        if (r2 < 0.25) {
+          px = df_mul(px, df_set(4.0));
+          py = df_mul(py, df_set(4.0));
+          dr *= 4.0;
+        } else if (r2 < 1.0) {
+          vec2 invd = df_div(df_set(1.0), r2d);
+          px = df_mul(px, invd);
+          py = df_mul(py, invd);
+          dr /= r2;
+        }
+        px = df_add(df_mul(px, df_set(-1.82)), p0x);
+        py = df_add(df_mul(py, df_set(-1.82)), p0y);
+        dr = dr * 1.82 + scaleP0;
+        pf = vec2(px.x + px.y, py.x + py.y);
+        trap = min(trap, dot(pf, pf));
+        axisTrap = min(axisTrap, min(abs(pf.x), abs(pf.y)));
+        if (dot(pf, pf) > 256.0) break;
+      }
+      outEdge = edge;
+      outOpen = smoothstep(8.0, 24.0, minWallDpx) * (1.0 - edge);
+      vec2 nxDf = df_tri(df_div(df_sub(wxDf, df_set(0.90)), df_set(0.06)));
+      vec2 nyDf = df_tri(df_div(df_sub(wyDf, df_set(0.90)), df_set(0.06)));
+      nextW = vec2(nxDf.x + nxDf.y, nyDf.x + nyDf.y);
+      childScale = 16.666667;
+      float glow = clamp(exp(-abs(trap - 0.34) * 9.0) * 0.42 + exp(-axisTrap * 12.0) * 0.28, 0.0, 0.74);
+      return vec4(fract(trap * 0.48 + axisTrap * 0.18), glow, 0.0, 0.0);
+    }
+  `,
+}
+
 const BAKE_MAIN = `
   void main() {
     float aspect = uRes.x / max(uRes.y, 1.0);
@@ -1253,7 +1770,6 @@ const BAKE_MAIN = `
     );
     vec2 wx = tri2(uCenter + dW);
     float wPx = length(uChartJ.xz) / max(uCssH, 1.0);
-    bool dfActive = uUseDf64 > 0.5;
 
     vec2 phaseVec = vec2(0.0);
     float wSq = 0.0;
@@ -1262,14 +1778,71 @@ const BAKE_MAIN = `
     float edgeU = 0.0;
     float basinGate = 1.0;
 
-    for (int gen = 0; gen < 4; gen++) {
+    for (int gen = 0; gen < 3; gen++) {
       float genLod = (gen == 0) ? 1.0 : smoothstep(0.068, 0.014, wPx);
       if (genLod <= 0.002 || basinGate <= 0.002) break;
       vec2 nextW = vec2(0.0);
       float childScale = 1.0;
       float gEdge = 0.0;
       float gOpen = 0.0;
-      vec4 res = stepGen(wx, wPx, dW, (gen == 0) && dfActive, nextW, childScale, gEdge, gOpen);
+      vec4 res = stepGen(wx, wPx, nextW, childScale, gEdge, gOpen);
+      float nextWpx = wPx * childScale;
+      float nextLod = smoothstep(0.068, 0.014, nextWpx);
+      float handoff = 1.0 - nextLod * gOpen;
+      float effColorW = genLod * basinGate * max(handoff, gEdge);
+      float effEdge = genLod * basinGate * gEdge;
+
+      float a = TAU * fract(res.x + (float(gen) + uGenOffset) * 0.17);
+      phaseVec += effColorW * vec2(cos(a), sin(a));
+      wSq += effColorW * effColorW;
+      wSum += effColorW;
+      accGlow += effColorW * res.y;
+      edgeU = 1.0 - (1.0 - edgeU) * (1.0 - clamp(effEdge, 0.0, 0.96));
+
+      basinGate *= gOpen;
+      wx = nextW;
+      wPx = nextWpx;
+    }
+
+    float invL2 = 1.0 / max(sqrt(wSq), 1e-4);
+    float invL1 = 1.0 / max(wSum, 1e-4);
+    vec2 pNorm = clamp(phaseVec * invL2 * 0.78, -1.0, 1.0);
+    accGlow = clamp(accGlow * invL1, 0.0, 0.88);
+
+    float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+    vec2 rg = clamp(pNorm * 0.5 + 0.5 + dither, 0.0, 1.0);
+    gl_FragColor = vec4(rg, clamp(edgeU, 0.0, 0.96), accGlow);
+  }
+`
+
+const BAKE_MAIN_DEEP = `
+  void main() {
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    vec2 pScreen = vec2((vUv.x - 0.5) * aspect, vUv.y - 0.5);
+    vec2 dW = vec2(
+      uChartJ.x * pScreen.x + uChartJ.y * pScreen.y,
+      uChartJ.z * pScreen.x + uChartJ.w * pScreen.y
+    );
+    vec2 wx = vec2(0.0);
+    float wPx = length(uChartJ.xz) / max(uCssH, 1.0);
+
+    vec2 phaseVec = vec2(0.0);
+    float wSq = 0.0;
+    float wSum = 0.0;
+    float accGlow = 0.0;
+    float edgeU = 0.0;
+    float basinGate = 1.0;
+
+    for (int gen = 0; gen < 3; gen++) {
+      float genLod = (gen == 0) ? 1.0 : smoothstep(0.068, 0.014, wPx);
+      if (genLod <= 0.002 || basinGate <= 0.002) break;
+      vec2 nextW = vec2(0.0);
+      float childScale = 1.0;
+      float gEdge = 0.0;
+      float gOpen = 0.0;
+      vec4 res = (gen == 0)
+        ? stepGenDf(wPx, dW, nextW, childScale, gEdge, gOpen)
+        : stepGen(wx, wPx, nextW, childScale, gEdge, gOpen);
       float nextWpx = wPx * childScale;
       float nextLod = smoothstep(0.068, 0.014, nextWpx);
       float handoff = 1.0 - nextLod * gOpen;
@@ -1305,6 +1878,8 @@ const SCREEN_FRAG = `
   uniform sampler2D uField;
   uniform float uColorShift;
   uniform float uIsLight;
+  uniform vec2 uUvScale;
+  uniform vec2 uUvMax;
 
   vec3 oklabToSrgb(float L, float a, float b) {
     float l_ = L + 0.3963377774 * a + 0.2158037573 * b;
@@ -1322,7 +1897,8 @@ const SCREEN_FRAG = `
   }
 
   void main() {
-    vec4 f = texture2D(uField, vUv);
+    vec2 uvMax = min(vUv * uUvScale, uUvMax);
+    vec4 f = texture2D(uField, uvMax);
     vec2 pVec = f.rg * 2.0 - 1.0;
     float coherence = clamp(length(pVec), 0.0, 1.0);
     float edge = f.b;
@@ -1356,7 +1932,6 @@ interface BakeProgramEntry {
   uCenterY: WebGLUniformLocation | null
   uChartJ: WebGLUniformLocation | null
   uGenOffset: WebGLUniformLocation | null
-  uUseDf64: WebGLUniformLocation | null
   uZero: WebGLUniformLocation | null
 }
 
@@ -1366,6 +1941,8 @@ interface ScreenProgramEntry {
   uField: WebGLUniformLocation | null
   uColorShift: WebGLUniformLocation | null
   uIsLight: WebGLUniformLocation | null
+  uUvScale: WebGLUniformLocation | null
+  uUvMax: WebGLUniformLocation | null
 }
 
 export interface FractalEngineCallbacks {
@@ -1378,12 +1955,15 @@ export class FractalStageEngine {
   private callbacks: FractalEngineCallbacks
   private gl: WebGLRenderingContext | null
   private bakeCache: Partial<Record<FractalId, BakeProgramEntry>> = {}
+  private deepBakeCache: Partial<Record<FractalId, BakeProgramEntry>> = {}
   private screenProg: ScreenProgramEntry | null = null
   private quadBuf: WebGLBuffer | null = null
   private fbo: WebGLFramebuffer | null = null
   private fboTex: WebGLTexture | null = null
   private fboW = 0
   private fboH = 0
+  private bakeW = 0
+  private bakeH = 0
 
   private cameras: Record<FractalId, FractalCamera>
   private activeId: FractalId = 'mandelbrot'
@@ -1406,7 +1986,10 @@ export class FractalStageEngine {
 
   private rafId = 0
   private lastTs = 0
+  private lastScreenTs = 0
+  private wasDirtyLastFrame = false
   private settleTimer: number | undefined
+  private prewarmTimer: number | undefined
   private destroyed = false
   private motionMedia: MediaQueryList | undefined
   private onMotionChangeBound: () => void
@@ -1466,6 +2049,7 @@ export class FractalStageEngine {
     gl.shaderSource(sh, src)
     gl.compileShader(sh)
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error('[FractalEngine] Shader compile error:', gl.getShaderInfoLog(sh))
       gl.deleteShader(sh)
       return null
     }
@@ -1477,7 +2061,11 @@ export class FractalStageEngine {
     if (!gl) return null
     const vs = this.compileShader(gl.VERTEX_SHADER, QUAD_VERT)
     const fs = this.compileShader(gl.FRAGMENT_SHADER, fsSrc)
-    if (!vs || !fs) return null
+    if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs)
+      if (fs) gl.deleteShader(fs)
+      return null
+    }
     const prog = gl.createProgram()
     if (!prog) return null
     gl.attachShader(prog, vs)
@@ -1486,19 +2074,25 @@ export class FractalStageEngine {
     gl.deleteShader(vs)
     gl.deleteShader(fs)
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.error('[FractalEngine] Program link error:', gl.getProgramInfoLog(prog))
       gl.deleteProgram(prog)
       return null
     }
     return prog
   }
 
-  private getBakeProgram(id: FractalId): BakeProgramEntry | null {
-    const cached = this.bakeCache[id]
+  private getBakeProgram(id: FractalId, useDf = false): BakeProgramEntry | null {
+    const cache = useDf ? this.deepBakeCache : this.bakeCache
+    const cached = cache[id]
     if (cached) return cached
     const gl = this.gl
     const body = BAKE_BODIES[id]
-    if (!gl || !body) return null
-    const prog = this.linkProgram(BAKE_COMMON + body + BAKE_MAIN)
+    const deepBody = BAKE_DEEP_BODIES[id]
+    if (!gl || !body || (useDf && !deepBody)) return null
+    const src = useDf
+      ? BAKE_COMMON + body + BAKE_DEEP_COMMON + deepBody + BAKE_MAIN_DEEP
+      : BAKE_COMMON + body + BAKE_MAIN
+    const prog = this.linkProgram(src)
     if (!prog) return null
     const entry: BakeProgramEntry = {
       prog,
@@ -1510,10 +2104,9 @@ export class FractalStageEngine {
       uCenterY: gl.getUniformLocation(prog, 'uCenterY'),
       uChartJ: gl.getUniformLocation(prog, 'uChartJ'),
       uGenOffset: gl.getUniformLocation(prog, 'uGenOffset'),
-      uUseDf64: gl.getUniformLocation(prog, 'uUseDf64'),
       uZero: gl.getUniformLocation(prog, 'uZero'),
     }
-    this.bakeCache[id] = entry
+    cache[id] = entry
     return entry
   }
 
@@ -1529,8 +2122,24 @@ export class FractalStageEngine {
       uField: gl.getUniformLocation(prog, 'uField'),
       uColorShift: gl.getUniformLocation(prog, 'uColorShift'),
       uIsLight: gl.getUniformLocation(prog, 'uIsLight'),
+      uUvScale: gl.getUniformLocation(prog, 'uUvScale'),
+      uUvMax: gl.getUniformLocation(prog, 'uUvMax'),
     }
     return this.screenProg
+  }
+
+  private schedulePrewarm() {
+    window.clearTimeout(this.prewarmTimer)
+    if (this.destroyed || this.paused) return
+    const nextDef = FRACTAL_DEFS.find(def => !this.bakeCache[def.id])
+    if (!nextDef) return
+    this.prewarmTimer = window.setTimeout(() => {
+      if (this.destroyed || this.paused) return
+      if (!this.isMoving && !this.dirty) {
+        this.getBakeProgram(nextDef.id, false)
+      }
+      this.schedulePrewarm()
+    }, 110)
   }
 
   private ensureFboSize(w: number, h: number) {
@@ -1667,71 +2276,63 @@ export class FractalStageEngine {
     this.callbacks.onTelemetry?.(this.getTelemetry())
   }
 
+  private isCoarseOrMobile(): boolean {
+    if (typeof window === 'undefined') return false
+    return window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  }
+
   private bakeField() {
     const gl = this.gl
     if (!gl || !this.quadBuf || !this.fbo) return
     const rect = this.canvas.getBoundingClientRect()
     const cssW = Math.max(rect.width, this.canvas.clientWidth, 2)
     const cssH = Math.max(rect.height, this.canvas.clientHeight, 2)
-    const isMobile = (typeof window !== 'undefined' && window.innerWidth < 640) || ('ontouchstart' in window)
+    const isMobile = this.isCoarseOrMobile()
     const devDpr = (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1
-    const fullDpr = Math.min(devDpr, isMobile ? 1.75 : 2.0)
-    const targetDpr = this.isMoving && isMobile
-      ? Math.min(devDpr, 1.0) * this.adaptiveScale
-      : fullDpr
+    const fullDpr = Math.min(devDpr, isMobile ? 1.65 : 2.0)
 
-    const w = Math.max(2, Math.round(cssW * targetDpr))
-    const h = Math.max(2, Math.round(cssH * targetDpr))
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w
-      this.canvas.height = h
+    const fullW = Math.max(2, Math.round(cssW * fullDpr))
+    const fullH = Math.max(2, Math.round(cssH * fullDpr))
+    if (this.canvas.width !== fullW || this.canvas.height !== fullH) {
+      this.canvas.width = fullW
+      this.canvas.height = fullH
     }
-    this.ensureFboSize(w, h)
+    this.ensureFboSize(fullW, fullH)
 
-    const entry = this.getBakeProgram(this.activeId)
-    if (!entry) return
+    const moveRatio = this.isMoving ? (isMobile ? 0.58 : 0.72) * this.adaptiveScale : 1.0
+    const bw = Math.max(2, Math.min(fullW, Math.round(fullW * moveRatio)))
+    const bh = Math.max(2, Math.min(fullH, Math.round(fullH * moveRatio)))
+    this.bakeW = bw
+    this.bakeH = bh
+
     const cam = this.cameras[this.activeId]
-    const t0 = performance.now()
     const sc = chartScaleOf(cam.chartJ)
-    const useDf = sc < 1.5e-4
-    const wxCenter = tri(cam.chartX)
-    const wyCenter = tri(cam.chartY)
-    const sx = useDf ? triDeriv(cam.chartX) : 1.0
-    const sy = useDf ? triDeriv(cam.chartY) : 1.0
-    const [cxHi, cxLo] = splitDf64(wxCenter)
-    const [cyHi, cyLo] = splitDf64(wyCenter)
+    const useDf = sc < 2.5e-4
+    const entry = this.getBakeProgram(this.activeId, useDf)
+    if (!entry) return
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
-    gl.viewport(0, 0, w, h)
+    gl.viewport(0, 0, bw, bh)
     gl.useProgram(entry.prog)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf)
     gl.enableVertexAttribArray(entry.aPos)
     gl.vertexAttribPointer(entry.aPos, 2, gl.FLOAT, false, 0, 0)
 
-    gl.uniform2f(entry.uRes, w, h)
+    gl.uniform2f(entry.uRes, bw, bh)
     gl.uniform1f(entry.uCssH, cssH)
-    gl.uniform2f(entry.uCenter, cam.chartX, cam.chartY)
-    gl.uniform2f(entry.uCenterX, cxHi, cxLo)
-    gl.uniform2f(entry.uCenterY, cyHi, cyLo)
-    gl.uniform4f(
-      entry.uChartJ,
-      sx * cam.chartJ[0],
-      sx * cam.chartJ[1],
-      sy * cam.chartJ[2],
-      sy * cam.chartJ[3],
-    )
+    if (entry.uCenter) gl.uniform2f(entry.uCenter, cam.chartX, cam.chartY)
+    if (useDf) {
+      const [cxHi, cxLo] = splitDf64(cam.chartX)
+      const [cyHi, cyLo] = splitDf64(cam.chartY)
+      if (entry.uCenterX) gl.uniform2f(entry.uCenterX, cxHi, cxLo)
+      if (entry.uCenterY) gl.uniform2f(entry.uCenterY, cyHi, cyLo)
+      if (entry.uZero) gl.uniform1f(entry.uZero, 0.0)
+    }
+    gl.uniform4f(entry.uChartJ, cam.chartJ[0], cam.chartJ[1], cam.chartJ[2], cam.chartJ[3])
     gl.uniform1f(entry.uGenOffset, cam.genOffset)
-    gl.uniform1f(entry.uUseDf64, useDf ? 1.0 : 0.0)
-    gl.uniform1f(entry.uZero, 0.0)
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-
-    const dtMs = performance.now() - t0
-    if (this.isMoving && isMobile) {
-      if (dtMs > 20) this.adaptiveScale = Math.max(0.68, this.adaptiveScale * 0.88)
-      else if (dtMs < 9) this.adaptiveScale = Math.min(1.0, this.adaptiveScale * 1.05)
-    }
     this.dirty = false
   }
 
@@ -1750,14 +2351,27 @@ export class FractalStageEngine {
     gl.uniform1i(scr.uField, 0)
     gl.uniform1f(scr.uColorShift, this.colorShift)
     gl.uniform1f(scr.uIsLight, this.isLight ? 1.0 : 0.0)
+    const sx = this.fboW > 0 ? this.bakeW / this.fboW : 1.0
+    const sy = this.fboH > 0 ? this.bakeH / this.fboH : 1.0
+    const mx = this.bakeW < this.fboW && this.fboW > 0 ? Math.max(0.0, (this.bakeW - 0.6) / this.fboW) : 1.0
+    const my = this.bakeH < this.fboH && this.fboH > 0 ? Math.max(0.0, (this.bakeH - 0.6) / this.fboH) : 1.0
+    if (scr.uUvScale) gl.uniform2f(scr.uUvScale, sx, sy)
+    if (scr.uUvMax) gl.uniform2f(scr.uUvMax, mx, my)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    this.lastScreenTs = performance.now()
   }
 
   private startLoop() {
     const tick = (now: number) => {
       if (this.destroyed || this.paused) return
-      const dt = Math.min(0.05, (now - this.lastTs) / 1000)
+      const rawMs = now - this.lastTs
+      const dt = Math.min(0.05, rawMs / 1000)
       this.lastTs = now
+
+      if (this.wasDirtyLastFrame && this.isMoving && this.isCoarseOrMobile() && rawMs > 0 && rawMs < 250) {
+        if (rawMs > 22) this.adaptiveScale = Math.max(0.60, this.adaptiveScale * 0.90)
+        else if (rawMs < 14.5) this.adaptiveScale = Math.min(1.0, this.adaptiveScale * 1.04)
+      }
 
       if (!this.reducedMotion && !document.hidden) {
         this.colorShift += dt * 0.030
@@ -1790,12 +2404,18 @@ export class FractalStageEngine {
       }
 
       if (this.gl) {
+        const wasDirty = this.dirty
         if (this.dirty) this.bakeField()
-        this.renderScreen()
+        const isAnimating = Boolean(this.zoomAnim) || this.velX !== 0 || this.velY !== 0 || !this.hasEmittedReady
+        if (wasDirty || isAnimating || (now - this.lastScreenTs) >= 40) {
+          this.renderScreen()
+        }
+        this.wasDirtyLastFrame = wasDirty
         if (!this.hasEmittedReady) {
           this.hasEmittedReady = true
           this.emitTelemetry()
           this.callbacks.onReady?.()
+          this.schedulePrewarm()
         }
       }
       this.rafId = requestAnimationFrame(tick)
@@ -1807,6 +2427,7 @@ export class FractalStageEngine {
     this.destroyed = true
     cancelAnimationFrame(this.rafId)
     window.clearTimeout(this.settleTimer)
+    window.clearTimeout(this.prewarmTimer)
     this.motionMedia?.removeEventListener?.('change', this.onMotionChangeBound)
     window.removeEventListener('resize', this.onResizeBound)
     document.removeEventListener('visibilitychange', this.onVisibilityBound)
@@ -1817,6 +2438,9 @@ export class FractalStageEngine {
       if (this.fboTex) gl.deleteTexture(this.fboTex)
       if (this.screenProg) gl.deleteProgram(this.screenProg.prog)
       for (const entry of Object.values(this.bakeCache)) {
+        if (entry) gl.deleteProgram(entry.prog)
+      }
+      for (const entry of Object.values(this.deepBakeCache)) {
         if (entry) gl.deleteProgram(entry.prog)
       }
     }

@@ -30,6 +30,11 @@ let lastMoveTs = 0
 let smoothVx = 0
 let smoothVy = 0
 let lastHandledEvent: Event | null = null
+let activeRect: DOMRect | null = null
+
+function invalidateRect() {
+  activeRect = null
+}
 
 function markEventHandled(event: Event): boolean {
   if (lastHandledEvent === event) return false
@@ -40,10 +45,13 @@ function markEventHandled(event: Event): boolean {
 function onPointerDown(event: PointerEvent) {
   if (!markEventHandled(event) || !engine || !canvas.value) return
   if (event.pointerType === 'mouse' && event.button !== 0) return
-  const captureEl = (event.currentTarget as HTMLElement | null) || canvas.value
-  try {
-    captureEl.setPointerCapture(event.pointerId)
-  } catch { /* Pointer capture may be unavailable when delegated. */ }
+  if (props.wheelZoom || event.pointerType === 'mouse') {
+    const captureEl = (event.currentTarget as HTMLElement | null) || canvas.value
+    try {
+      captureEl.setPointerCapture(event.pointerId)
+    } catch { /* Pointer capture may be unavailable when delegated. */ }
+  }
+  activeRect = canvas.value.getBoundingClientRect()
 
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   engine.setVelocity(0, 0)
@@ -70,7 +78,7 @@ function onPointerDown(event: PointerEvent) {
 function onPointerMove(event: PointerEvent) {
   if (!markEventHandled(event) || !engine || !canvas.value || !pointers.has(event.pointerId)) return
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-  const rect = canvas.value.getBoundingClientRect()
+  const rect = activeRect || (activeRect = canvas.value.getBoundingClientRect())
   const h = Math.max(rect.height, 1)
 
   if (touchGesture && Math.hypot(event.clientX - touchGesture.x, event.clientY - touchGesture.y) > 8) {
@@ -123,6 +131,7 @@ function onPointerUp(event: PointerEvent) {
     prevCentroid = null
     prevPinchDist = null
     touchGesture = null
+    activeRect = null
 
     if (wasSingleTouchTap && engine && canvas.value) {
       const now = performance.now()
@@ -188,6 +197,7 @@ watch(() => props.paused, paused => {
 
 onMounted(() => {
   if (!canvas.value) return
+  window.addEventListener('resize', invalidateRect)
   engine = new FractalStageEngine(canvas.value, {
     onReady: () => emit('ready'),
     onTelemetry: payload => emit('telemetry', payload),
@@ -198,6 +208,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', invalidateRect)
   engine?.destroy()
   engine = undefined
 })
