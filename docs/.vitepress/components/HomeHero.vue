@@ -38,10 +38,17 @@ function onHeroTelemetry(payload: { magnification: string; moved: boolean }) {
 
 function forwardHeroPointer(event: PointerEvent, phase: 'down' | 'move' | 'up') {
   if (!isFractalHero.value) return
-  if (phase === 'down' && (event.target as HTMLElement | null)?.closest('.hero-fractal-bar, button, a')) return
-  if (phase === 'down') heroFractal.value?.onPointerDown(event)
-  else if (phase === 'move') heroFractal.value?.onPointerMove(event)
-  else heroFractal.value?.onPointerUp(event)
+  if (phase === 'down') {
+    if ((event.target as HTMLElement | null)?.closest('.hero-fractal-bar, button, a')) return
+    try {
+      ;(event.currentTarget as HTMLElement | null)?.setPointerCapture(event.pointerId)
+    } catch { /* Ignore capture failures on synthetic events. */ }
+    heroFractal.value?.onPointerDown(event)
+  } else if (phase === 'move') {
+    heroFractal.value?.onPointerMove(event)
+  } else {
+    heroFractal.value?.onPointerUp(event)
+  }
 }
 
 // Keep the current image when scrolling away. A new edition gets its full

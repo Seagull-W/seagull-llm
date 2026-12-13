@@ -213,6 +213,9 @@ function onStagePointerDown(event: PointerEvent) {
   closePopovers()
   if (isFractalStyle.value) {
     touchSwipeStart = null
+    try {
+      ;(event.currentTarget as HTMLElement | null)?.setPointerCapture(event.pointerId)
+    } catch { /* Ignore capture failures on synthetic events. */ }
     fractalStage.value?.onPointerDown(event)
     return
   }
@@ -768,7 +771,7 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
 .im-poster { z-index: 0; background-position: center; background-size: cover; background-repeat: no-repeat; transition: opacity 0.28s ease; }
 .im-poster.is-hidden { opacity: 0; pointer-events: none; }
 .im-poster.is-pixel { image-rendering: pixelated; }
-.im-fractal { z-index: 1; }
+.im-fractal { z-index: 1; pointer-events: none; }
 .im-gl { z-index: 1; transition: opacity 0.24s ease; }
 .im-fx { z-index: 2; pointer-events: none; }
 .im-scrim {

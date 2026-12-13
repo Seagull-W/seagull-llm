@@ -13,9 +13,7 @@ export interface FractalDef {
   formula: string
   initX: number
   initY: number
-  focalX: number
-  focalY: number
-  span: number
+  initScale: number
 }
 
 export const FRACTAL_DEFS: readonly FractalDef[] = [
@@ -24,66 +22,54 @@ export const FRACTAL_DEFS: readonly FractalDef[] = [
     name: '曼德博集',
     en: 'Mandelbrot Set',
     formula: 'z_{n+1} = z_n^2 + c',
-    initX: 0,
-    initY: 0,
-    focalX: -0.7477764280711366,
-    focalY: 0.21008987894317868,
-    span: 0.085,
+    initX: -0.06935,
+    initY: 0.09765,
+    initScale: 0.018,
   },
   {
     id: 'julia',
     name: '朱利亚集',
     en: 'Julia Set',
     formula: 'z_{n+1} = z_n^2 + c + k / z_n',
-    initX: 0,
-    initY: 0,
-    focalX: -0.1480460591266669,
-    focalY: 0.004986708606102394,
-    span: 3.10,
+    initX: -0.06,
+    initY: 0.04,
+    initScale: 0.92,
   },
   {
     id: 'burning-ship',
     name: '燃烧船分形',
     en: 'Burning Ship',
     formula: 'z_{n+1} = (x_n^2 - y_n^2 + c_x) + i(2|x_n y_n| + c_y)',
-    initX: 0,
-    initY: 0,
-    focalX: -1.756,
-    focalY: -0.0238,
-    span: 0.18,
+    initX: -0.04,
+    initY: -0.06,
+    initScale: 0.88,
   },
   {
     id: 'newton',
     name: '牛顿分形',
     en: 'Newton Fractal',
-    formula: 'z_{n+1} = z_n - R (z_n^4 - 1)/(4 z_n^3) + c',
-    initX: 0,
-    initY: 0,
-    focalX: 0.432313557656285,
-    focalY: 0.4526178596893024,
-    span: 3.40,
+    formula: 'z_{n+1} = z_n - (z_n^4 - 1)/(4 z_n^3)',
+    initX: 0.0,
+    initY: 0.0,
+    initScale: 1.25,
   },
   {
     id: 'apollonian',
     name: '阿波罗尼斯垫片',
     en: 'Apollonian Gasket',
-    formula: 'p ← max(1.05/|p|^2, 1) (2 clamp(p, -C, C) - p)',
-    initX: 0.3279701269918465,
-    initY: 0.32661999492272365,
-    focalX: 0.35866258416249386,
-    focalY: 0.3524519766445288,
-    span: 1.15,
+    formula: 'p ← max(1.30/|p|^2, 1) (2 clamp(p, -1, 1) - p)',
+    initX: 0.46,
+    initY: 0.38,
+    initScale: 1.15,
   },
   {
     id: 'mandelbox',
     name: '曼德盒',
     en: 'Mandelbox',
     formula: 'p ← -1.82 · ballFold(boxFold(p)) + p_0',
-    initX: 0.30513984497008346,
-    initY: 0.2975609756097561,
-    focalX: 0.4521467287546843,
-    focalY: 0.39,
-    span: 2.05,
+    initX: 0.22,
+    initY: 0.18,
+    initScale: 0.95,
   },
 ]
 
@@ -91,33 +77,101 @@ export const FRACTAL_DEF_MAP: Record<FractalId, FractalDef> = Object.fromEntries
   FRACTAL_DEFS.map(def => [def.id, def]),
 ) as Record<FractalId, FractalDef>
 
+const TAU = Math.PI * 2
+const BAIL_R = Math.exp(TAU)
+const BAIL_R2 = BAIL_R * BAIL_R
+const SQRT13 = Math.sqrt(13)
+const LOG10_SQRT13 = 0.5 * Math.log10(13)
+const INIT_CHART_SCALE = 1.55
+
+const HOME_POCKETS: Record<FractalId, { wx: number; wy: number; r: number }> = {
+  mandelbrot: { wx: 0.35, wy: 0.0, r: 0.16 },
+  julia: { wx: -0.19, wy: 0.22, r: 0.16 },
+  'burning-ship': { wx: -0.09, wy: -0.21, r: 0.075 },
+  newton: { wx: 1.0 / 1.35, wy: 0.0, r: 0.055 },
+  apollonian: { wx: 0.0, wy: 0.0, r: 0.16 },
+  mandelbox: { wx: 0.90, wy: 0.90, r: 0.06 },
+}
+
 export interface FractalCamera {
+  fractalId: FractalId
   level: number
   frac: number
   digitsX: Map<number, number>
   digitsY: Map<number, number>
   initX: number
   initY: number
-  u: number
-  v: number
+  chartX: number
+  chartY: number
+  // 2x2 conformal chart Jacobian D(chart)/D(pScreen): [j00, j01, j10, j11]
+  chartJ: [number, number, number, number]
+  genOffset: number
 }
 
-const LOG10_3 = Math.log10(3)
-const TAU = Math.PI * 2
-const INTERACTIVE_MIN_Z = -1.15
-const INTERACTIVE_MAX_Z = 24.5
-const DEEP_PRECISION_SCALE = 1.25e-4
+function clamp(x: number, a: number, b: number): number {
+  return x < a ? a : x > b ? b : x
+}
 
-function wrap01(x: number): number {
+function fract(x: number): number {
   return x - Math.floor(x)
 }
 
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+// Period-4 symmetric triangle wave equal to identity on [-1, 1]
+function tri(u: number): number {
+  return 1.0 - 4.0 * Math.abs(fract((u + 1.0) * 0.25) - 0.5)
+}
+
+function triDeriv(u: number): number {
+  return fract((u + 1.0) * 0.25) < 0.5 ? 1.0 : -1.0
+}
+
+function fold01(t: number): number {
+  return 1.0 - 2.0 * Math.abs(2.0 * fract(t) - 1.0)
+}
+
+function fold01Deriv(t: number): number {
+  return fract(t) < 0.5 ? 4.0 : -4.0
+}
+
+function wrapMod4(u: number): number {
+  const m = u - 4.0 * Math.floor((u + 2.0) * 0.25)
+  return clamp(m, -2.0, 2.0)
+}
+
+function splitDf64(val: number): [number, number] {
+  const hi = Math.fround(val)
+  const lo = Math.fround(val - hi)
+  return [hi, lo]
+}
+
+function chartScaleOf(J: readonly [number, number, number, number]): number {
+  return Math.hypot(J[0], J[2])
+}
+
+function mulMat2(
+  a: readonly [number, number, number, number],
+  b: readonly [number, number, number, number],
+): [number, number, number, number] {
+  return [
+    a[0] * b[0] + a[1] * b[2],
+    a[0] * b[1] + a[1] * b[3],
+    a[2] * b[0] + a[3] * b[2],
+    a[2] * b[1] + a[3] * b[3],
+  ]
+}
+
+// Balanced Base-3 mantissa tracking kept for telemetry compatibility
 function addScaledBalanced(digits: Map<number, number>, baseLevel: number, delta: number) {
   if (!delta || !Number.isFinite(delta)) return
   const sign = delta < 0 ? -1 : 1
   const rem = Math.abs(delta)
-  const topOffset = Math.max(0, Math.floor(Math.log(rem) / Math.log(3)) + 1)
-  let val = rem * Math.pow(3, -topOffset)
+  const topOffset = Math.max(0, Math.floor(Math.log(rem) / Math.log(SQRT13)) + 1)
+  let val = rem * Math.pow(SQRT13, -topOffset)
   const minIdx = baseLevel - topOffset
   const maxIdx = baseLevel + 22
   const adds: [number, number][] = []
@@ -151,19 +205,449 @@ export function phaseAt(digits: Map<number, number>, k: number): number {
     if (d) acc += d * w
     w /= 3
   }
-  return acc - Math.floor(acc)
+  return fract(acc)
 }
 
-export function createCamera(initX = 0, initY = 0): FractalCamera {
+interface CpuStepResult {
+  dpx: number
+  nextWx: number
+  nextWy: number
+  J: [number, number, number, number]
+  childScale: number
+}
+
+function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuStepResult {
+  const hp = HOME_POCKETS[id]
+
+  if (id === 'mandelbrot') {
+    const span = 1.35
+    const cx = -0.65 + span * wx
+    const cy = span * wy
+    const cPx = span * wPx
+    let zx = 0, zy = 0, dzx = 0, dzy = 0, escaped = false
+    for (let i = 0; i < 220; i++) {
+      const ndx = 2 * (zx * dzx - zy * dzy) + 1
+      const ndy = 2 * (zx * dzy + zy * dzx)
+      dzx = ndx
+      dzy = ndy
+      const nzx = zx * zx - zy * zy + cx
+      const nzy = 2 * zx * zy + cy
+      zx = nzx
+      zy = nzy
+      if (zx * zx + zy * zy > BAIL_R2) {
+        escaped = true
+        break
+      }
+    }
+    if (!escaped) {
+      const u = (wx - hp.wx) / hp.r
+      const v = (wy - hp.wy) / hp.r
+      return {
+        dpx: 1e6,
+        nextWx: tri(u),
+        nextWy: tri(v),
+        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
+        childScale: 1 / hp.r,
+      }
+    }
+    const r2 = zx * zx + zy * zy
+    const r = Math.sqrt(r2)
+    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-30)
+    const de = (0.5 * r * Math.log(r)) / dLen
+    const dpx = de / Math.max(cPx, 1e-30)
+    const kFactor = span / (TAU * r2)
+    const ax = (dzx * zx + dzy * zy) * kFactor
+    const ay = (dzy * zx - dzx * zy) * kFactor
+    const u = clamp(Math.log(r) / TAU - 1.0, 0.0, 1.0)
+    const v = fract(Math.atan2(zy, zx) / TAU)
+    const fu = fold01Deriv(u)
+    const fv = fold01Deriv(v)
+    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    return {
+      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 ? 0 : dpx,
+      nextWx: fold01(u),
+      nextWy: fold01(v),
+      J: [fu * ax, -fu * ay, fv * ay, fv * ax],
+      childScale: (4 * span * (dLen / r)) / TAU,
+    }
+  }
+
+  if (id === 'julia') {
+    const span = 1.45
+    const zPx = span * wPx
+    const cJx = -0.24, cJy = 0.655, kx = 0.046, ky = 0.019
+    let zx = span * wx, zy = span * wy, dzx = 1, dzy = 0, escaped = false
+    for (let i = 0; i < 150; i++) {
+      const r2 = Math.max(zx * zx + zy * zy, 1e-12)
+      const invx = zx / r2
+      const invy = -zy / r2
+      const inv2x = invx * invx - invy * invy
+      const inv2y = 2 * invx * invy
+      const dfx = 2 * zx - (kx * inv2x - ky * inv2y)
+      const dfy = 2 * zy - (kx * inv2y + ky * inv2x)
+      const ndzx = dfx * dzx - dfy * dzy
+      const ndzy = dfx * dzy + dfy * dzx
+      dzx = ndzx
+      dzy = ndzy
+      const nzx = zx * zx - zy * zy + cJx + (kx * invx - ky * invy)
+      const nzy = 2 * zx * zy + cJy + (kx * invy + ky * invx)
+      zx = nzx
+      zy = nzy
+      if (zx * zx + zy * zy > BAIL_R2) {
+        escaped = true
+        break
+      }
+    }
+    if (!escaped) {
+      const u = (wx - hp.wx) / hp.r
+      const v = (wy - hp.wy) / hp.r
+      return {
+        dpx: 1e6,
+        nextWx: tri(u),
+        nextWy: tri(v),
+        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
+        childScale: 1 / hp.r,
+      }
+    }
+    const r2 = zx * zx + zy * zy
+    const r = Math.sqrt(r2)
+    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-30)
+    const de = (0.5 * r * Math.log(r)) / dLen
+    const dpx = de / Math.max(zPx, 1e-30)
+    const kFactor = span / (TAU * r2)
+    const ax = (dzx * zx + dzy * zy) * kFactor
+    const ay = (dzy * zx - dzx * zy) * kFactor
+    const u = clamp(Math.log(r) / TAU - 1.0, 0.0, 1.0)
+    const v = fract(Math.atan2(zy, zx) / TAU)
+    const fu = fold01Deriv(u)
+    const fv = fold01Deriv(v)
+    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    return {
+      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 ? 0 : dpx,
+      nextWx: fold01(u),
+      nextWy: fold01(v),
+      J: [fu * ax, -fu * ay, fv * ay, fv * ax],
+      childScale: (4 * span * (dLen / r)) / TAU,
+    }
+  }
+
+  if (id === 'burning-ship') {
+    const span = 0.088
+    const cPx = span * wPx
+    const cx = -1.758 + span * wx
+    const cy = -0.028 - span * wy
+    let zx = 0, zy = 0, j00 = 0, j01 = 0, j10 = 0, j11 = 0, escaped = false, creaseHit = false
+    for (let i = 0; i < 160; i++) {
+      const sxy = zx * zy >= 0 ? 1 : -1
+      const nj00 = 2 * (zx * j00 - zy * j10) + span
+      const nj01 = 2 * (zx * j01 - zy * j11)
+      const nj10 = 2 * sxy * (zy * j00 + zx * j10)
+      const nj11 = 2 * sxy * (zy * j01 + zx * j11) - span
+      j00 = nj00
+      j01 = nj01
+      j10 = nj10
+      j11 = nj11
+      const dLen = Math.max(Math.hypot(j00, j10) / span, 1)
+      if (i >= 2) {
+        const ma = Math.min(Math.abs(zx), Math.abs(zy))
+        if (ma / (dLen * cPx) < 12.0) creaseHit = true
+      }
+      const nzx = zx * zx - zy * zy + cx
+      const nzy = 2 * Math.abs(zx * zy) + cy
+      zx = nzx
+      zy = nzy
+      if (zx * zx + zy * zy > BAIL_R2) {
+        escaped = true
+        break
+      }
+    }
+    if (!escaped) {
+      const u = (wx - hp.wx) / hp.r
+      const v = (wy - hp.wy) / hp.r
+      return {
+        dpx: 1e6,
+        nextWx: tri(u),
+        nextWy: tri(v),
+        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
+        childScale: 1 / hp.r,
+      }
+    }
+    const r2 = zx * zx + zy * zy
+    const r = Math.sqrt(r2)
+    const dLen = Math.max(Math.hypot(j00, j10) / span, 1e-30)
+    const de = (0.5 * r * Math.log(r)) / dLen
+    const dpx = de / Math.max(cPx, 1e-30)
+    const invPiR2 = 1 / (Math.PI * r2)
+    const ux = (zx * j00 + zy * j10) * invPiR2
+    const uy = (zx * j01 + zy * j11) * invPiR2
+    const vx = (-zy * j00 + zx * j10) * invPiR2
+    const vy = (-zy * j01 + zx * j11) * invPiR2
+    const u = fract(Math.log(r) / Math.PI)
+    const v = fract(Math.atan2(zy, zx) / Math.PI)
+    const fu = fold01Deriv(u)
+    const fv = fold01Deriv(v)
+    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    return {
+      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 || creaseHit ? 0 : dpx,
+      nextWx: fold01(u),
+      nextWy: fold01(v),
+      J: [fu * ux, fu * uy, fv * vx, fv * vy],
+      childScale: (4 * span * (dLen / r)) / Math.PI,
+    }
+  }
+
+  if (id === 'newton') {
+    const span = 1.35
+    const zPx = span * wPx
+    const z0x = span * wx
+    const z0y = span * wy
+    const roots = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+    let nearM = 0
+    let minD0 = 1e6
+    for (let m = 0; m < 4; m++) {
+      const d = Math.hypot(z0x - roots[m][0], z0y - roots[m][1])
+      if (d < minD0) {
+        minD0 = d
+        nearM = m
+      }
+    }
+    if (minD0 <= 0.11) {
+      const u = (wx - roots[nearM][0] / span) / hp.r
+      const v = (wy - roots[nearM][1] / span) / hp.r
+      return {
+        dpx: (0.11 - minD0) / Math.max(zPx, 1e-30),
+        nextWx: tri(u),
+        nextWy: tri(v),
+        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
+        childScale: 1 / hp.r,
+      }
+    }
+    let zx = z0x, zy = z0y, dzx = 1, dzy = 0, hitRoot = -1, iter = 0
+    const convEps = 2 / (3 * BAIL_R)
+    const convEps2 = convEps * convEps
+    for (let i = 0; i < 64; i++) {
+      for (let m = 0; m < 4; m++) {
+        const dx = zx - roots[m][0]
+        const dy = zy - roots[m][1]
+        if (dx * dx + dy * dy < convEps2) {
+          hitRoot = m
+          iter = i
+          break
+        }
+      }
+      if (hitRoot >= 0) break
+      const z2x = zx * zx - zy * zy, z2y = 2 * zx * zy
+      const z3x = z2x * zx - z2y * zy, z3y = z2x * zy + z2y * zx
+      const z4x = z2x * z2x - z2y * z2y, z4y = 2 * z2x * z2y
+      const invD = Math.max(z4x * z4x + z4y * z4y, 1e-18)
+      const invZ4x = z4x / invD, invZ4y = -z4y / invD
+      const dfx = 0.75 * (1 - invZ4x), dfy = -0.75 * invZ4y
+      const ndzx = dfx * dzx - dfy * dzy, ndzy = dfx * dzy + dfy * dzx
+      dzx = ndzx
+      dzy = ndzy
+      const numx = 3 * z4x + 1, numy = 3 * z4y, denx = 4 * z3x, deny = 4 * z3y
+      const dd = Math.max(denx * denx + deny * deny, 1e-18)
+      zx = (numx * denx + numy * deny) / dd
+      zy = (numy * denx - numx * deny) / dd
+    }
+    if (hitRoot < 0 || minD0 < 0.28) {
+      return { dpx: 0, nextWx: 0, nextWy: 0, J: [1, 0, 0, 1], childScale: 1 }
+    }
+    const rx = roots[hitRoot][0], ry = roots[hitRoot][1]
+    const dx = zx - rx, dy = zy - ry
+    const dist2 = Math.max(dx * dx + dy * dy, 1e-36)
+    const dist = Math.sqrt(dist2)
+    const rStar = 2.0 / (3.0 * dist)
+    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-30)
+    const de = iter === 0 ? 0.55 : (0.5 * dist * Math.log(rStar)) / dLen
+    const dpx = Math.min(de / Math.max(zPx, 1e-30), (minD0 - 0.11) / Math.max(zPx, 1e-30))
+    const u = fract(Math.log(rStar) / TAU)
+    const v = fract((Math.atan2(ry, rx) - Math.atan2(dy, dx)) / TAU)
+    const kFactor = -span / (TAU * dist2)
+    const ax = (dzx * dx + dzy * dy) * kFactor
+    const ay = (dzy * dx - dzx * dy) * kFactor
+    const fu = fold01Deriv(u)
+    const fv = fold01Deriv(v)
+    const nearFold = Math.min(Math.abs(u - 0.5), u, 1 - u, Math.abs(v - 0.5), v, 1 - v)
+    return {
+      dpx: nearFold < 0.05 || Math.min(u, 1 - u) < 0.09 ? 0 : dpx,
+      nextWx: fold01(u),
+      nextWy: fold01(v),
+      J: [fu * ax, -fu * ay, fv * ay, fv * ax],
+      childScale: (4 * span * (dLen / dist)) / TAU,
+    }
+  }
+
+  if (id === 'apollonian') {
+    let px = tri(wx + 1.0)
+    let py = tri(wy + 1.0)
+    let m00 = triDeriv(wx + 1.0), m01 = 0, m10 = 0, m11 = triDeriv(wy + 1.0)
+    let dr = 1.0
+    let hitCrease = false
+    for (let i = 0; i < 24; i++) {
+      const fx = Math.abs(px) > 1.0 ? -1.0 : 1.0
+      const fy = Math.abs(py) > 1.0 ? -1.0 : 1.0
+      if (Math.abs(Math.abs(px) - 1.0) < 12 * dr * wPx || Math.abs(Math.abs(py) - 1.0) < 12 * dr * wPx) {
+        hitCrease = true
+      }
+      px = 2 * clamp(px, -1, 1) - px
+      py = 2 * clamp(py, -1, 1) - py
+      m00 *= fx
+      m01 *= fx
+      m10 *= fy
+      m11 *= fy
+      const r2 = Math.max(px * px + py * py, 1e-12)
+      const r = Math.sqrt(r2)
+      const rimDpx = (r - Math.sqrt(1.30)) / Math.max(dr * wPx, 1e-30)
+      if (r2 >= 1.30) {
+        const qx = tri(px - 1.0)
+        const qy = tri(py - 1.0)
+        const sqx = triDeriv(px - 1.0)
+        const sqy = triDeriv(py - 1.0)
+        const u = qx / hp.r
+        const v = qy / hp.r
+        const du = (triDeriv(u) / hp.r) * sqx
+        const dv = (triDeriv(v) / hp.r) * sqy
+        return {
+          dpx: hitCrease ? 0 : rimDpx,
+          nextWx: tri(u),
+          nextWy: tri(v),
+          J: [du * m00, du * m01, dv * m10, dv * m11],
+          childScale: dr / hp.r,
+        }
+      }
+      const k = 1.30 / r2
+      const nx = px / r
+      const ny = py / r
+      const r00 = 1 - 2 * nx * nx
+      const r01 = -2 * nx * ny
+      const r11 = 1 - 2 * ny * ny
+      const nm00 = k * (r00 * m00 + r01 * m10)
+      const nm01 = k * (r00 * m01 + r01 * m11)
+      const nm10 = k * (r01 * m00 + r11 * m10)
+      const nm11 = k * (r01 * m01 + r11 * m11)
+      m00 = nm00
+      m01 = nm01
+      m10 = nm10
+      m11 = nm11
+      px *= k
+      py *= k
+      dr *= k
+    }
+    return { dpx: 0, nextWx: 0, nextWy: 0, J: [1, 0, 0, 1], childScale: 1 }
+  }
+
+  // mandelbox
+  const scaleP0 = 2.45
+  const p0x = scaleP0 * wx
+  const p0y = scaleP0 * wy
+  let px = p0x, py = p0y, dr = scaleP0, minWallDpx = 1e6
+  for (let i = 0; i < 14; i++) {
+    const wallBox = Math.min(Math.abs(Math.abs(px) - 1), Math.abs(Math.abs(py) - 1))
+    px = 2 * clamp(px, -1, 1) - px
+    py = 2 * clamp(py, -1, 1) - py
+    const r2 = px * px + py * py
+    const r = Math.sqrt(Math.max(r2, 1e-10))
+    const wallBall = Math.min(Math.abs(r - 0.5), Math.abs(r - 1.0))
+    const stepDpx = Math.min(wallBox, wallBall) / Math.max(dr * wPx, 1e-30)
+    if (stepDpx < minWallDpx) minWallDpx = stepDpx
+    if (r2 < 0.25) {
+      px *= 4
+      py *= 4
+      dr *= 4
+    } else if (r2 < 1.0) {
+      px /= r2
+      py /= r2
+      dr /= r2
+    }
+    px = px * -1.82 + p0x
+    py = py * -1.82 + p0y
+    dr = dr * 1.82 + scaleP0
+    if (r2 > 256) break
+  }
+  const u = (wx - hp.wx) / hp.r
+  const v = (wy - hp.wy) / hp.r
+  return {
+    dpx: minWallDpx,
+    nextWx: tri(u),
+    nextWy: tri(v),
+    J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
+    childScale: 1 / hp.r,
+  }
+}
+
+function rebalanceCameraChart(cam: FractalCamera, id: FractalId = cam.fractalId): void {
+  const hp = HOME_POCKETS[id]
+  // Un-peel when zooming OUT (`chartScale > 1.35`): seamlessly embed inside parent home pocket
+  for (let guard = 0; guard < 12; guard++) {
+    const sc = chartScaleOf(cam.chartJ)
+    if (sc <= 1.35) break
+    const sx = triDeriv(cam.chartX)
+    const sy = triDeriv(cam.chartY)
+    cam.chartX = wrapMod4(hp.wx + hp.r * tri(cam.chartX))
+    cam.chartY = wrapMod4(hp.wy + hp.r * tri(cam.chartY))
+    cam.chartJ = [
+      hp.r * sx * cam.chartJ[0],
+      hp.r * sx * cam.chartJ[1],
+      hp.r * sy * cam.chartJ[2],
+      hp.r * sy * cam.chartJ[3],
+    ]
+    cam.genOffset -= 1
+  }
+
+  // Peel when zooming IN deep inside any smooth basin/bulb/circle (`dpx > 3200`)
+  for (let guard = 0; guard < 12; guard++) {
+    const sc = chartScaleOf(cam.chartJ)
+    if (sc >= 0.04) break
+    const sx = triDeriv(cam.chartX)
+    const sy = triDeriv(cam.chartY)
+    const wx = tri(cam.chartX)
+    const wy = tri(cam.chartY)
+    const step = stepOneGenCpu(id, wx, wy, sc / 900)
+    const nextSc = sc * step.childScale
+    if (step.dpx > 3200 && nextSc <= 1.25 && nextSc > 1e-10) {
+      const peelM = mulMat2(step.J, [sx, 0, 0, sy])
+      cam.chartX = wrapMod4(step.nextWx)
+      cam.chartY = wrapMod4(step.nextWy)
+      cam.chartJ = mulMat2(peelM, cam.chartJ)
+      cam.genOffset += 1
+      continue
+    }
+    // If right on a boundary filament past double precision (< 4e-13), sidestep by 2px into adjacent Böttcher cell so deep zoom never stalls
+    if (sc < 4e-13) {
+      cam.chartX = wrapMod4(cam.chartX + 2.2 * sc)
+      const nudge = stepOneGenCpu(id, tri(cam.chartX), tri(cam.chartY), sc / 900)
+      if (nudge.dpx > 20 && sc * nudge.childScale <= 1.25) {
+        const peelM = mulMat2(nudge.J, [triDeriv(cam.chartX), 0, 0, triDeriv(cam.chartY)])
+        cam.chartX = wrapMod4(nudge.nextWx)
+        cam.chartY = wrapMod4(nudge.nextWy)
+        cam.chartJ = mulMat2(peelM, cam.chartJ)
+        cam.genOffset += 1
+        continue
+      }
+    }
+    break
+  }
+}
+
+export function createCamera(
+  initX = 0,
+  initY = 0,
+  fractalId: FractalId = 'mandelbrot',
+  initScale = INIT_CHART_SCALE,
+): FractalCamera {
   const cam: FractalCamera = {
+    fractalId,
     level: 0,
     frac: 0,
     digitsX: new Map(),
     digitsY: new Map(),
     initX,
     initY,
-    u: wrap01(initX),
-    v: wrap01(initY),
+    chartX: wrapMod4(initX),
+    chartY: wrapMod4(initY),
+    chartJ: [initScale, 0, 0, initScale],
+    genOffset: 0,
   }
   addScaledBalanced(cam.digitsX, 0, initX)
   addScaledBalanced(cam.digitsY, 0, initY)
@@ -171,34 +655,41 @@ export function createCamera(initX = 0, initY = 0): FractalCamera {
 }
 
 export function panCamera(cam: FractalCamera, du: number, dv: number): void {
-  const scaleAtLevel = Math.pow(3, -cam.frac)
+  const scaleAtLevel = Math.pow(SQRT13, -cam.frac)
   addScaledBalanced(cam.digitsX, cam.level, du * scaleAtLevel)
   addScaledBalanced(cam.digitsY, cam.level, dv * scaleAtLevel)
-  const worldScale = Math.pow(3, -(cam.level + cam.frac))
-  cam.u = wrap01(cam.u + du * worldScale)
-  cam.v = wrap01(cam.v + dv * worldScale)
+
+  const dx = cam.chartJ[0] * du + cam.chartJ[1] * dv
+  const dy = cam.chartJ[2] * du + cam.chartJ[3] * dv
+  cam.chartX = wrapMod4(cam.chartX + dx)
+  cam.chartY = wrapMod4(cam.chartY + dy)
+  rebalanceCameraChart(cam)
 }
 
 export function zoomCameraAt(cam: FractalCamera, px: number, py: number, deltaZ: number): void {
   if (!deltaZ || !Number.isFinite(deltaZ)) return
-  const factor = 1 - Math.pow(3, -deltaZ)
-  panCamera(cam, px * factor, py * factor)
+  const s = Math.pow(SQRT13, -deltaZ)
+  const factor = 1 - s
+  const scaleAtLevel = Math.pow(SQRT13, -cam.frac)
+  addScaledBalanced(cam.digitsX, cam.level, px * factor * scaleAtLevel)
+  addScaledBalanced(cam.digitsY, cam.level, py * factor * scaleAtLevel)
+
+  const dx = (cam.chartJ[0] * px + cam.chartJ[1] * py) * factor
+  const dy = (cam.chartJ[2] * px + cam.chartJ[3] * py) * factor
+  cam.chartX = wrapMod4(cam.chartX + dx)
+  cam.chartY = wrapMod4(cam.chartY + dy)
+  cam.chartJ = [cam.chartJ[0] * s, cam.chartJ[1] * s, cam.chartJ[2] * s, cam.chartJ[3] * s]
+
   const f = cam.frac + deltaZ
   const step = Math.floor(f)
   cam.level += step
   cam.frac = f - step
-}
-
-function clampInteractiveDeltaZ(cam: FractalCamera, rawDeltaZ: number): number {
-  if (!rawDeltaZ || !Number.isFinite(rawDeltaZ)) return 0
-  const curZ = cam.level + cam.frac
-  const nextZ = Math.min(INTERACTIVE_MAX_Z, Math.max(INTERACTIVE_MIN_Z, curZ + rawDeltaZ))
-  return nextZ - curZ
+  rebalanceCameraChart(cam)
 }
 
 export function formatMagnification(cam: FractalCamera): string {
-  const log10 = (cam.level + cam.frac) * LOG10_3
-  if (Math.abs(log10) < 3.5) {
+  const log10 = (cam.level + cam.frac) * LOG10_SQRT13
+  if (log10 > -2.0 && log10 < 3.5) {
     return '× ' + Math.pow(10, log10).toFixed(2)
   }
   let exp = Math.floor(log10)
@@ -210,31 +701,14 @@ export function formatMagnification(cam: FractalCamera): string {
   return '× ' + mant.toFixed(2) + 'e' + (exp >= 0 ? '+' : '') + exp
 }
 
-function wrapDist(a: number, b: number): number {
-  const d = Math.abs(wrap01(a) - wrap01(b))
-  return Math.min(d, 1 - d)
+function wrapDist4(a: number, b: number): number {
+  const da = Math.abs(wrapMod4(a) - wrapMod4(b))
+  return Math.min(da, 4.0 - da)
 }
 
 export function isCameraMoved(cam: FractalCamera): boolean {
-  if (cam.level !== 0 || Math.abs(cam.frac) > 0.02) return true
-  return wrapDist(cam.u, cam.initX) > 0.002 || wrapDist(cam.v, cam.initY) > 0.002
-}
-
-function splitDf64(val: number): [number, number] {
-  const hi = Math.fround(val)
-  const lo = Math.fround(val - hi)
-  return [hi, lo]
-}
-
-function foldAnchor(q: number, span: number): { p: number; rem: number; par: number } {
-  const wq = wrap01(q)
-  const h = 2 * wq
-  const k = Math.round(h)
-  const rem = (h - k) * 0.5
-  const par = (k & 1) === 0 ? -1 : 1
-  const tri = 1 - 2 * Math.abs(wq - 0.5)
-  const p = span * (2 * tri - 1)
-  return { p, rem, par }
+  if (cam.level !== 0 || Math.abs(cam.frac) > 0.02 || cam.genOffset !== 0) return true
+  return wrapDist4(cam.chartX, cam.initX) > 0.004 || wrapDist4(cam.chartY, cam.initY) > 0.004
 }
 
 const QUAD_VERT = `
@@ -251,37 +725,35 @@ const BAKE_COMMON = `
   varying vec2 vUv;
   uniform vec2 uRes;
   uniform float uCssH;
-  uniform float uScale;
-  uniform float uIterBudget;
-  uniform vec2 uCamUV;
-  uniform vec4 uTorus0;
-  uniform vec3 uTorusW0;
+  uniform vec2 uCenter;
   uniform vec2 uCenterX;
   uniform vec2 uCenterY;
-  uniform vec2 uFoldRem;
-  uniform vec2 uFoldPar;
+  uniform vec4 uChartJ;
+  uniform float uGenOffset;
+  uniform float uUseDf64;
   uniform float uZero;
+
+  const float TAU = 6.28318530718;
+  const float PI = 3.14159265359;
+  const float BAIL_R2 = 286751.31317;
 
   vec2 cmul(vec2 a, vec2 b) {
     return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
-  }
-  vec2 cdiv(vec2 a, vec2 b) {
-    float d = max(dot(b, b), 1e-18);
-    return vec2(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / d;
   }
   float safeLen(vec2 v) {
     float m = max(abs(v.x), abs(v.y));
     if (m < 1e-30) return 0.0;
     return m * length(v / m);
   }
+  vec2 tri2(vec2 u) {
+    return 1.0 - 4.0 * abs(fract((u + 1.0) * 0.25) - 0.5);
+  }
+  vec2 fold01_2(vec2 t) {
+    return 1.0 - 2.0 * abs(2.0 * fract(t) - 1.0);
+  }
 
   vec2 df_set(float a) {
     return vec2(a, 0.0);
-  }
-  vec2 df_quickTwoSum(float a, float b) {
-    float s = a + b;
-    float e = b - ((s + uZero) - a);
-    return vec2(s, e);
   }
   vec2 df_add(vec2 a, vec2 b) {
     float s = a.x + b.x;
@@ -311,108 +783,149 @@ const BAKE_COMMON = `
     float lo = t - ((hi + uZero) - p);
     return vec2(hi, lo);
   }
-  vec2 df_div(vec2 a, vec2 b) {
-    float q1 = a.x / b.x;
-    vec2 r = df_sub(a, df_mul(df_set(q1), b));
-    float q2 = r.x / b.x;
-    return df_quickTwoSum(q1, q2);
-  }
-
-  void torusOffset(vec2 dp, out vec2 dw, out float jScale) {
-    float hdu = 3.14159265359 * dp.x;
-    float hdv = 3.14159265359 * dp.y;
-    float sdu = sin(hdu), cdu = cos(hdu);
-    float sdv = sin(hdv), cdv = cos(hdv);
-    float dSinX = 2.0 * (uTorus0.x * cdu - uTorus0.y * sdu) * sdu;
-    float dCosX = -2.0 * (uTorus0.y * cdu + uTorus0.x * sdu) * sdu;
-    float dSinY = 2.0 * (uTorus0.z * cdv - uTorus0.w * sdv) * sdv;
-    float dCosY = -2.0 * (uTorus0.w * cdv + uTorus0.z * sdv) * sdv;
-    float dD = dCosX + dCosY;
-    float D = max(uTorusW0.z + dD, 0.25);
-    dw = (vec2(dSinX, dSinY) - uTorusW0.xy * dD) / D;
-    float ct = uTorus0.x + dCosX;
-    float st = uTorus0.y + dSinX;
-    float cp = uTorus0.z + dCosY;
-    float sp = uTorus0.w + dSinY;
-    float jxx = 1.0 + ct * cp + 2.35 * ct;
-    float jyy = 1.0 + ct * cp + 2.35 * cp;
-    float jxy = st * sp;
-    jScale = 6.28318530718 * sqrt(max(0.5 * (jxx * jxx + jyy * jyy + 2.0 * jxy * jxy), 0.02)) / (D * D);
-  }
-
-  vec2 foldMacro(vec2 pScreen, float span) {
-    vec2 q = fract(uCamUV + pScreen * uScale);
-    float triX = 1.0 - 2.0 * abs(q.x - 0.5);
-    float triY = 1.0 - 2.0 * abs(q.y - 0.5);
-    return vec2(triX * 2.0 - 1.0, triY * 2.0 - 1.0) * span;
-  }
-
-  void foldMicro(vec2 pScreen, float span, out vec2 px, out vec2 py) {
-    vec2 dq = pScreen * uScale;
-    vec2 dp;
-    dp.x = (abs(uFoldRem.x) > abs(dq.x) * 2.0)
-      ? (-uFoldPar.x * span * 4.0 * (uFoldRem.x >= 0.0 ? dq.x : -dq.x))
-      : (-uFoldPar.x * span * 4.0 * (abs(uFoldRem.x + dq.x) - abs(uFoldRem.x)));
-    dp.y = (abs(uFoldRem.y) > abs(dq.y) * 2.0)
-      ? (-uFoldPar.y * span * 4.0 * (uFoldRem.y >= 0.0 ? dq.y : -dq.y))
-      : (-uFoldPar.y * span * 4.0 * (abs(uFoldRem.y + dq.y) - abs(uFoldRem.y)));
-    px = df_add(uCenterX, df_set(dp.x));
-    py = df_add(uCenterY, df_set(dp.y));
-  }
 `
 
-const BAKE_BODIES_32: Record<FractalId, string> = {
+const BAKE_BODIES: Record<FractalId, string> = {
   mandelbrot: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      vec2 c = vec2(uCenterX.x + uCenterX.y, uCenterY.x + uCenterY.y) + 0.085 * dw;
+    vec4 stepGen(
+      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 1.35;
+      float cPx = span * wPx;
       vec2 z = vec2(0.0);
       vec2 dz = vec2(0.0);
       float trap = 1e6;
+      float ringTrap = 1e6;
       float escaped = 0.0;
       float iter = 0.0;
-      for (int i = 0; i < 160; i++) {
-        if (float(i) >= uIterBudget) break;
-        dz = 2.0 * cmul(z, dz) + vec2(1.0, 0.0);
-        z = cmul(z, z) + c;
-        trap = min(trap, min(abs(z.x), abs(z.y)));
-        if (dot(z, z) > 256.0) { escaped = 1.0; iter = float(i); break; }
+      if (useDf) {
+        vec2 cx = df_add(df_set(-0.65), df_mul(df_set(span), df_add(uCenterX, df_set(dW.x))));
+        vec2 cy = df_mul(df_set(span), df_add(uCenterY, df_set(dW.y)));
+        vec2 zx = vec2(0.0), zy = vec2(0.0);
+        for (int i = 0; i < 220; i++) {
+          vec2 zf = vec2(zx.x + zx.y, zy.x + zy.y);
+          dz = 2.0 * cmul(zf, dz) + vec2(1.0, 0.0);
+          vec2 zx2 = df_mul(zx, zx);
+          vec2 zy2 = df_mul(zy, zy);
+          vec2 nzx = df_add(df_sub(zx2, zy2), cx);
+          vec2 nzy = df_add(df_mul(df_set(2.0), df_mul(zx, zy)), cy);
+          zx = nzx;
+          zy = nzy;
+          z = vec2(zx.x + zx.y, zy.x + zy.y);
+          trap = min(trap, min(abs(z.x), abs(z.y)));
+          ringTrap = min(ringTrap, abs(dot(z, z) - 0.35));
+          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        }
+      } else {
+        vec2 c = vec2(-0.65, 0.0) + span * w;
+        for (int i = 0; i < 220; i++) {
+          dz = 2.0 * cmul(z, dz) + vec2(1.0, 0.0);
+          z = cmul(z, z) + c;
+          trap = min(trap, min(abs(z.x), abs(z.y)));
+          ringTrap = min(ringTrap, abs(dot(z, z) - 0.35));
+          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        }
       }
+      float relief = clamp(exp(-ringTrap * 6.5) * 0.60 + exp(-trap * 14.0) * 0.45, 0.0, 1.0);
       if (escaped < 0.5) {
-        float inner = exp(-trap * 9.0);
-        return vec3(0.72 + inner * 0.18, inner * 0.28, 0.14 + 0.52 * inner);
+        float inner = exp(-trap * 7.5);
+        nextW = tri2((w - vec2(0.35, 0.0)) / 0.16);
+        childScale = 6.25;
+        outEdge = 0.0;
+        outOpen = 1.0;
+        return vec4(fract(0.68 + inner * 0.20), 0.10 + 0.24 * inner, 0.0, 0.0);
       }
-      float r = sqrt(max(dot(z, z), 1.0001));
-      float dLen = max(safeLen(dz), 1e-22);
+      float r2 = dot(z, z);
+      float r = sqrt(max(r2, 1.0001));
+      float dLen = max(safeLen(dz), 1e-28);
       float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
-      float dpx = de / max(0.085 * jScale * pxSize, 1e-22);
-      float sm = iter + 1.0 - log(max(log(r) / log(16.0), 1e-6)) / log(2.0);
-      float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-      float edge = tail * (1.0 - smoothstep(0.28, 1.48, dpx));
-      vec2 dzN = dz / dLen;
-      vec2 grad = vec2(z.x * dzN.x + z.y * dzN.y, z.y * dzN.x - z.x * dzN.y);
-      grad = grad / max(length(grad), 1e-10);
-      float relief = clamp((dot(grad, normalize(vec2(0.68, 0.73))) + 1.2) / 2.2, 0.0, 1.0);
-      float glow = clamp(0.36 * relief + 0.42 * exp(-trap * 12.0) + 0.24 * exp(-dpx * 0.35), 0.0, 0.85);
-      return vec3(fract(sm * 0.045), edge, glow);
+      float dpx = de / max(cPx, 1e-28);
+      float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
+      float bBlend = smoothstep(217.5, 219.8, sm);
+      float inner = exp(-trap * 7.5);
+      outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.92, dpx));
+      float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
+      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      outOpen = mix(smoothstep(18.0, 56.0, dpx) * bandMask, 1.0, bBlend);
+      float extPhase = fract(sm * 0.036 + relief * 0.10);
+      float extGlow = clamp(0.32 * relief * exp(-dpx * 0.04) + 0.34 * exp(-trap * 9.0) + 0.36 * exp(-dpx * 0.18), 0.0, 0.86);
+      vec2 extNext = fold01_2(vec2(u, v));
+      vec2 intNext = tri2((w - vec2(0.35, 0.0)) / 0.16);
+      nextW = mix(extNext, intNext, bBlend);
+      childScale = mix(4.0 * span * (dLen / r) / TAU, 6.25, bBlend);
+      return vec4(mix(extPhase, fract(0.68 + inner * 0.20), bBlend), mix(extGlow, 0.10 + 0.24 * inner, bBlend), 0.0, 0.0);
     }
   `,
   julia: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      vec2 c = vec2(-0.24, 0.66);
-      vec2 k = vec2(0.058, 0.024);
-      vec2 z = vec2(uCenterX.x + uCenterX.y, uCenterY.x + uCenterY.y) + 3.10 * dw;
+    vec4 stepGen(
+      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 1.45;
+      float zPx = span * wPx;
+      vec2 c = vec2(-0.24, 0.655);
+      vec2 k = vec2(0.046, 0.019);
+      vec2 z = span * w;
+      if (useDf) {
+        vec2 wx = df_mul(df_set(span), df_add(uCenterX, df_set(dW.x)));
+        vec2 wy = df_mul(df_set(span), df_add(uCenterY, df_set(dW.y)));
+        vec2 zx = wx, zy = wy;
+        vec2 dz = vec2(1.0, 0.0);
+        float poleTrap = 1e6;
+        float eyeTrap = 1e6;
+        float escaped = 0.0;
+        float iter = 0.0;
+        for (int i = 0; i < 140; i++) {
+          float r2 = max(dot(z, z), 1e-10);
+          vec2 invZ = vec2(z.x, -z.y) / r2;
+          vec2 invZ2 = cmul(invZ, invZ);
+          dz = cmul(2.0 * z - cmul(k, invZ2), dz);
+          vec2 kInv = cmul(k, invZ);
+          vec2 zx2 = df_mul(zx, zx);
+          vec2 zy2 = df_mul(zy, zy);
+          vec2 nzx = df_add(df_sub(zx2, zy2), df_set(c.x + kInv.x));
+          vec2 nzy = df_add(df_mul(df_set(2.0), df_mul(zx, zy)), df_set(c.y + kInv.y));
+          zx = nzx;
+          zy = nzy;
+          z = vec2(zx.x + zx.y, zy.x + zy.y);
+          float lz = length(z);
+          poleTrap = min(poleTrap, lz);
+          eyeTrap = min(eyeTrap, abs(lz - 0.52));
+          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        }
+        float iris = exp(-eyeTrap * 12.0);
+        if (escaped < 0.5) {
+          nextW = tri2((w - vec2(-0.19, 0.22)) / 0.16);
+          childScale = 6.25;
+          outEdge = 0.0;
+          outOpen = 1.0;
+          return vec4(fract(0.18 + iris * 0.42), 0.10 + 0.30 * iris, 0.0, 0.0);
+        }
+        float r2 = dot(z, z);
+        float r = sqrt(max(r2, 1.0001));
+        float dLen = max(safeLen(dz), 1e-28);
+        float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
+        float dpx = de / max(zPx, 1e-28);
+        float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
+        float bBlend = smoothstep(137.5, 139.8, sm);
+        outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx));
+        float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
+        float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
+        float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+        outOpen = mix(smoothstep(18.0, 56.0, dpx) * bandMask, 1.0, bBlend);
+        float extGlow = clamp(exp(-poleTrap * 8.0) * 0.40 + exp(-eyeTrap * 12.0) * 0.32 + 0.30 * exp(-dpx * 0.18), 0.0, 0.82);
+        float extPhase = fract(sm * 0.048 + extGlow * 0.22);
+        nextW = mix(fold01_2(vec2(u, v)), tri2((w - vec2(-0.19, 0.22)) / 0.16), bBlend);
+        childScale = mix(4.0 * span * (dLen / r) / TAU, 6.25, bBlend);
+        return vec4(mix(extPhase, fract(0.18 + iris * 0.42), bBlend), mix(extGlow, 0.10 + 0.30 * iris, bBlend), 0.0, 0.0);
+      }
       vec2 dz = vec2(1.0, 0.0);
       float poleTrap = 1e6;
       float eyeTrap = 1e6;
       float escaped = 0.0;
       float iter = 0.0;
       for (int i = 0; i < 140; i++) {
-        if (float(i) >= uIterBudget) break;
-        float r2 = max(dot(z, z), 1e-12);
+        float r2 = max(dot(z, z), 1e-10);
         vec2 invZ = vec2(z.x, -z.y) / r2;
         vec2 invZ2 = cmul(invZ, invZ);
         dz = cmul(2.0 * z - cmul(k, invZ2), dz);
@@ -420,516 +933,312 @@ const BAKE_BODIES_32: Record<FractalId, string> = {
         float lz = length(z);
         poleTrap = min(poleTrap, lz);
         eyeTrap = min(eyeTrap, abs(lz - 0.52));
-        if (dot(z, z) > 256.0) { escaped = 1.0; iter = float(i); break; }
+        if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
       }
+      float iris = exp(-eyeTrap * 12.0);
       if (escaped < 0.5) {
-        float iris = exp(-eyeTrap * 13.0);
-        return vec3(0.18 + iris * 0.45, iris * 0.32, 0.14 + 0.56 * iris);
+        nextW = tri2((w - vec2(-0.19, 0.22)) / 0.16);
+        childScale = 6.25;
+        outEdge = 0.0;
+        outOpen = 1.0;
+        return vec4(fract(0.18 + iris * 0.42), 0.10 + 0.30 * iris, 0.0, 0.0);
       }
-      float r = sqrt(max(dot(z, z), 1.0001));
-      float dLen = max(safeLen(dz), 1e-22);
+      float r2 = dot(z, z);
+      float r = sqrt(max(r2, 1.0001));
+      float dLen = max(safeLen(dz), 1e-28);
       float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
-      float dpx = de / max(3.10 * jScale * pxSize, 1e-22);
-      float sm = iter + 1.0 - log(max(log(r) / log(16.0), 1e-6)) / log(2.0);
-      float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-      float edge = tail * (1.0 - smoothstep(0.28, 1.42, dpx));
-      float glow = clamp(exp(-poleTrap * 10.0) * 0.52 + exp(-eyeTrap * 14.0) * 0.42 + 0.22 * exp(-dpx * 0.35), 0.0, 0.85);
-      return vec3(fract(sm * 0.068 + glow * 0.2), edge, glow);
+      float dpx = de / max(zPx, 1e-28);
+      float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
+      float bBlend = smoothstep(137.5, 139.8, sm);
+      outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx));
+      float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
+      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      outOpen = mix(smoothstep(18.0, 56.0, dpx) * bandMask, 1.0, bBlend);
+      float extGlow = clamp(exp(-poleTrap * 8.0) * 0.40 + exp(-eyeTrap * 12.0) * 0.32 + 0.30 * exp(-dpx * 0.18), 0.0, 0.82);
+      float extPhase = fract(sm * 0.048 + extGlow * 0.22);
+      float u = clamp(log(max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0);
+      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / TAU);
+      nextW = mix(fold01_2(vec2(u, v)), tri2((w - vec2(-0.19, 0.22)) / 0.16), bBlend);
+      childScale = mix(4.0 * span * (dLen / r) / TAU, 6.25, bBlend);
+      return vec4(mix(extPhase, fract(0.18 + iris * 0.42), bBlend), mix(extGlow, 0.10 + 0.30 * iris, bBlend), 0.0, 0.0);
     }
   `,
   'burning-ship': `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      float rad = 0.18;
-      vec2 c = vec2(uCenterX.x + uCenterX.y, uCenterY.x + uCenterY.y) + rad * vec2(dw.x, -dw.y);
+    vec4 stepGen(
+      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 0.088;
+      float cPx = span * wPx;
       vec2 z = vec2(0.0);
-      vec2 dz = vec2(0.0);
+      vec2 j0 = vec2(0.0);
+      vec2 j1 = vec2(0.0);
       float foldGlow = 0.0;
       float minAxis = 1e6;
       float creaseEdge = 0.0;
       float escaped = 0.0;
       float iter = 0.0;
-      for (int i = 0; i < 160; i++) {
-        if (float(i) >= uIterBudget) break;
-        float sgn = (z.x * z.y) >= 0.0 ? 1.0 : -1.0;
-        dz = vec2(
-          2.0 * (z.x * dz.x - z.y * dz.y) + 1.0,
-          2.0 * sgn * (z.y * dz.x + z.x * dz.y)
-        );
-        float ma = min(abs(z.x), abs(z.y));
-        float dLen = max(safeLen(dz), 1.0);
-        if (i >= 2) {
-          minAxis = min(minAxis, ma);
-          foldGlow += exp(-12.0 * ma);
-          float lod = smoothstep(0.11, 0.028, dLen * rad * jScale * pxSize);
-          if (lod > 0.005) {
-            float cpx = (ma / dLen) / max(rad * jScale * pxSize, 1e-22);
-            creaseEdge = max(creaseEdge, 0.45 * lod * (1.0 - smoothstep(0.16, 0.92, cpx)));
+      if (useDf) {
+        vec2 cx = df_add(df_set(-1.758), df_mul(df_set(span), df_add(uCenterX, df_set(dW.x))));
+        vec2 cy = df_sub(df_set(-0.028), df_mul(df_set(span), df_add(uCenterY, df_set(dW.y))));
+        vec2 zx = vec2(0.0), zy = vec2(0.0);
+        for (int i = 0; i < 160; i++) {
+          float sxy = (z.x * z.y) >= 0.0 ? 1.0 : -1.0;
+          vec2 nj0 = vec2(2.0 * (z.x * j0.x - z.y * j1.x) + span, 2.0 * (z.x * j0.y - z.y * j1.y));
+          vec2 nj1 = vec2(2.0 * sxy * (z.y * j0.x + z.x * j1.x), 2.0 * sxy * (z.y * j0.y + z.x * j1.y) - span);
+          j0 = nj0;
+          j1 = nj1;
+          float ma = min(abs(z.x), abs(z.y));
+          float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1.0);
+          if (i >= 2) {
+            minAxis = min(minAxis, ma);
+            foldGlow += exp(-14.0 * ma);
+            float lod = smoothstep(0.08, 0.02, dLen * cPx);
+            if (lod > 0.005) {
+              float cpx = (ma / dLen) / max(cPx, 1e-28);
+              creaseEdge = max(creaseEdge, 0.42 * lod * (1.0 - smoothstep(0.08, 0.78, cpx)));
+            }
           }
+          vec2 zx2 = df_mul(zx, zx);
+          vec2 zy2 = df_mul(zy, zy);
+          vec2 prod = df_mul(zx, zy);
+          if (prod.x + prod.y < 0.0) prod = vec2(-prod.x, -prod.y);
+          zx = df_add(df_sub(zx2, zy2), cx);
+          zy = df_add(df_mul(df_set(2.0), prod), cy);
+          z = vec2(zx.x + zx.y, zy.x + zy.y);
+          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
         }
-        z = vec2(z.x * z.x - z.y * z.y + c.x, 2.0 * abs(z.x * z.y) + c.y);
-        if (dot(z, z) > 256.0) { escaped = 1.0; iter = float(i); break; }
+      } else {
+        vec2 c = vec2(-1.758, -0.028) + span * vec2(w.x, -w.y);
+        for (int i = 0; i < 160; i++) {
+          float sxy = (z.x * z.y) >= 0.0 ? 1.0 : -1.0;
+          vec2 nj0 = vec2(2.0 * (z.x * j0.x - z.y * j1.x) + span, 2.0 * (z.x * j0.y - z.y * j1.y));
+          vec2 nj1 = vec2(2.0 * sxy * (z.y * j0.x + z.x * j1.x), 2.0 * sxy * (z.y * j0.y + z.x * j1.y) - span);
+          j0 = nj0;
+          j1 = nj1;
+          float ma = min(abs(z.x), abs(z.y));
+          float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1.0);
+          if (i >= 2) {
+            minAxis = min(minAxis, ma);
+            foldGlow += exp(-14.0 * ma);
+            float lod = smoothstep(0.08, 0.02, dLen * cPx);
+            if (lod > 0.005) {
+              float cpx = (ma / dLen) / max(cPx, 1e-28);
+              creaseEdge = max(creaseEdge, 0.42 * lod * (1.0 - smoothstep(0.08, 0.78, cpx)));
+            }
+          }
+          z = vec2(z.x * z.x - z.y * z.y + c.x, 2.0 * abs(z.x * z.y) + c.y);
+          if (dot(z, z) > BAIL_R2) { escaped = 1.0; iter = float(i); break; }
+        }
       }
-      float sky = clamp(foldGlow * 0.045, 0.0, 0.72);
+      float sky = clamp(foldGlow * 0.036, 0.0, 0.62);
+      float hull = exp(-minAxis * 20.0);
       if (escaped < 0.5) {
-        float hull = exp(-minAxis * 22.0);
-        return vec3(0.08 + hull * 0.25, hull * 0.25, 0.12 + hull * 0.45);
+        nextW = tri2((w - vec2(-0.09, -0.21)) / 0.075);
+        childScale = 13.333333;
+        outEdge = 0.0;
+        outOpen = 1.0;
+        return vec4(fract(0.08 + hull * 0.25), 0.10 + hull * 0.28, 0.0, 0.0);
       }
-      float r = sqrt(max(dot(z, z), 1.0001));
-      float de = 0.5 * r * log(max(r, 1.0001)) / max(safeLen(dz), 1e-22);
-      float dpx = de / max(rad * jScale * pxSize, 1e-22);
-      float sm = iter + 1.0 - log(max(log(r) / log(16.0), 1e-6)) / log(2.0);
-      float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-      float hullLine = tail * (1.0 - smoothstep(0.18, 0.96, dpx));
-      float edge = clamp(max(hullLine, creaseEdge), 0.0, 1.0);
-      float glow = clamp(sky + 0.20 * exp(-dpx * 0.35), 0.0, 0.78);
-      return vec3(fract(sm * 0.055 + sky * 0.16), edge, glow);
+      float r2 = dot(z, z);
+      float r = sqrt(max(r2, 1.0001));
+      float dLen = max(safeLen(vec2(j0.x, j1.x)) / span, 1e-28);
+      float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
+      float dpx = de / max(cPx, 1e-28);
+      float sm = iter + 1.0 - log(max(log(r) / TAU, 1e-6)) / log(2.0);
+      float bBlend = smoothstep(157.5, 159.8, sm);
+      float hullLine = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx));
+      outEdge = clamp(max(hullLine, creaseEdge * (1.0 - bBlend)), 0.0, 1.0);
+      float u = fract(log(max(r, 1.0001)) / PI);
+      float v = fract((r2 > 1e-12 ? atan(z.y, z.x) : 0.0) / PI);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      outOpen = mix(smoothstep(18.0, 56.0, dpx) * (1.0 - creaseEdge) * bandMask, 1.0, bBlend);
+      float extPhase = fract(sm * 0.052 + sky * 0.15);
+      float extGlow = clamp(sky + 0.30 * exp(-dpx * 0.18), 0.0, 0.80);
+      nextW = mix(fold01_2(vec2(u, v)), tri2((w - vec2(-0.09, -0.21)) / 0.075), bBlend);
+      childScale = mix(4.0 * span * (dLen / r) / PI, 13.333333, bBlend);
+      return vec4(mix(extPhase, fract(0.08 + hull * 0.25), bBlend), mix(extGlow, 0.10 + hull * 0.28, bBlend), 0.0, 0.0);
     }
   `,
   newton: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      vec2 z = vec2(uCenterX.x + uCenterX.y, uCenterY.x + uCenterY.y) + 3.40 * dw;
+    vec4 stepGen(
+      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float span = 1.35;
+      float zPx = span * wPx;
+      vec2 z0 = span * w;
+
+      float d0 = length(z0 - vec2(1.0, 0.0));
+      float d1 = length(z0 - vec2(0.0, 1.0));
+      float d2 = length(z0 - vec2(-1.0, 0.0));
+      float d3 = length(z0 - vec2(0.0, -1.0));
+      vec2 nearRoot = vec2(1.0, 0.0);
+      float nearM = 0.0;
+      float minD0 = d0;
+      if (d1 < minD0) { minD0 = d1; nearRoot = vec2(0.0, 1.0); nearM = 1.0; }
+      if (d2 < minD0) { minD0 = d2; nearRoot = vec2(-1.0, 0.0); nearM = 2.0; }
+      if (d3 < minD0) { minD0 = d3; nearRoot = vec2(0.0, -1.0); nearM = 3.0; }
+
+      if (minD0 <= 0.11) {
+        nextW = tri2((w - nearRoot / span) / 0.055);
+        childScale = 18.181818;
+        outEdge = 0.0;
+        outOpen = smoothstep(0.11, 0.075, minD0);
+        return vec4(fract(nearM * 0.25 + 0.10), 0.16, 0.0, 0.0);
+      }
+
+      vec2 z = z0;
       vec2 dz = vec2(1.0, 0.0);
-      vec2 R = vec2(1.02, 0.20);
-      vec2 c = vec2(-0.09, 0.05);
-      float prevD2 = 1.0;
-      float d2 = 1.0;
-      float smoothIter = uIterBudget;
-      float minOrb = 1e6;
       float crossTrap = 1e6;
-      float converged = 0.0;
-      for (int i = 0; i < 64; i++) {
-        if (float(i) >= uIterBudget) break;
+      float hitRoot = -1.0;
+      vec2 hitRootVec = nearRoot;
+      float iter = 0.0;
+      float convEps = 0.00124497;
+      float convEps2 = convEps * convEps;
+      if (useDf) {
+        vec2 zx0 = df_mul(df_set(span), df_add(uCenterX, df_set(dW.x)));
+        vec2 zy0 = df_mul(df_set(span), df_add(uCenterY, df_set(dW.y)));
+        z = vec2(zx0.x + zx0.y, zy0.x + zy0.y);
+      }
+      for (int i = 0; i < 56; i++) {
+        vec2 r0 = z - vec2(1.0, 0.0);
+        vec2 r1 = z - vec2(0.0, 1.0);
+        vec2 r2v = z - vec2(-1.0, 0.0);
+        vec2 r3 = z - vec2(0.0, -1.0);
+        if (dot(r0, r0) < convEps2) { hitRoot = 0.0; hitRootVec = vec2(1.0, 0.0); iter = float(i); break; }
+        if (dot(r1, r1) < convEps2) { hitRoot = 1.0; hitRootVec = vec2(0.0, 1.0); iter = float(i); break; }
+        if (dot(r2v, r2v) < convEps2) { hitRoot = 2.0; hitRootVec = vec2(-1.0, 0.0); iter = float(i); break; }
+        if (dot(r3, r3) < convEps2) { hitRoot = 3.0; hitRootVec = vec2(0.0, -1.0); iter = float(i); break; }
+
         vec2 z2 = cmul(z, z);
         vec2 z3 = cmul(z2, z);
         vec2 z4 = cmul(z2, z2);
-        vec2 invZ4 = cdiv(vec2(1.0, 0.0), z4);
-        vec2 df = vec2(1.0, 0.0) - 0.25 * cmul(R, vec2(1.0, 0.0) + 3.0 * invZ4);
+        float invD = max(dot(z4, z4), 1e-18);
+        vec2 invZ4 = vec2(z4.x, -z4.y) / invD;
+        vec2 df = vec2(0.75 * (1.0 - invZ4.x), -0.75 * invZ4.y);
         dz = cmul(df, dz);
-        vec2 nextZ = z - cmul(R, cdiv(z4 - vec2(1.0, 0.0), 4.0 * z3)) + c;
-        d2 = dot(nextZ - z, nextZ - z);
-        z = nextZ;
-        minOrb = min(minOrb, length(z));
+
+        vec2 num = 3.0 * z4 + vec2(1.0, 0.0);
+        vec2 den = 4.0 * z3;
+        float dd = max(dot(den, den), 1e-18);
+        z = vec2(num.x * den.x + num.y * den.y, num.y * den.x - num.x * den.y) / dd;
         crossTrap = min(crossTrap, min(abs(z.x), abs(z.y)));
-        if (d2 < 1e-8) {
-          float frac = clamp(log(1e-8 / max(prevD2, 1e-14)) / min(log(max(d2 / max(prevD2, 1e-14), 1e-9)), -1e-4), 0.0, 1.0);
-          smoothIter = float(i) + frac;
-          converged = 1.0;
-          break;
-        }
-        prevD2 = d2;
-        if (dot(z, z) > 1e6) break;
       }
-      float angle = atan(z.y, z.x) / 6.28318530718 + 0.5;
-      float rootBand = floor(mod(angle * 4.0 + 0.5, 4.0)) * 0.25;
-      float zPx = 3.40 * jScale * pxSize;
-      float gradSm = clamp(safeLen(dz) / max(sqrt(max(d2, 1e-14)) * 1.4, 1e-7), 0.05, 1e8);
-      float freq = 0.35 * gradSm * zPx;
-      float contourPx = abs(fract(smoothIter * 0.35) - 0.5) / max(freq, 1e-5);
-      float petalLine = (1.0 - smoothstep(0.20, 0.45, freq)) * 0.62 * (1.0 - smoothstep(0.28, 1.35, contourPx));
-      float wadaRidge = smoothstep(0.22, 0.65, freq) * (1.0 - smoothstep(1.8, 6.0, freq)) * 0.90;
-      float edge = clamp(max(petalLine, wadaRidge), 0.0, 1.0);
-      float glow = clamp(exp(-crossTrap * 10.0) * 0.48 + exp(-abs(minOrb - 0.65) * 12.0) * 0.38 + (1.0 - converged) * 0.25, 0.0, 0.80);
-      return vec3(fract(rootBand + smoothIter * 0.032), edge, glow);
+      if (hitRoot < 0.0) {
+        nextW = vec2(0.0);
+        childScale = 1.0;
+        outEdge = 0.92;
+        outOpen = 0.0;
+        return vec4(0.5, 0.48, 0.0, 0.0);
+      }
+      vec2 dVec = z - hitRootVec;
+      float dist2 = max(dot(dVec, dVec), 1e-36);
+      float dist = sqrt(dist2);
+      float rStar = 2.0 / (3.0 * dist);
+      float dLen = max(safeLen(dz), 1e-28);
+      float de = iter < 0.5 ? 0.55 : (0.5 * dist * log(max(rStar, 1.0001)) / dLen);
+      float dpx = de / max(zPx, 1e-28);
+      float collar = smoothstep(0.11, 0.28, minD0);
+      float sm = iter + 1.0 - log(max(log(max(rStar, 1.0001)) / TAU, 1e-6)) / log(2.0);
+      float u = fract(log(max(rStar, 1.0001)) / TAU);
+      float bandMask = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+      float petalRib = collar * 0.22 * exp(-pow((fract(sm * 0.5) - 0.5) * 5.5, 2.0)) * smoothstep(2.0, 12.0, dpx);
+      outEdge = collar * clamp(max(1.0 - smoothstep(0.05, 0.92, dpx), petalRib), 0.0, 1.0);
+      outOpen = smoothstep(8.0, 26.0, dpx) * collar * bandMask;
+      float extGlow = clamp(exp(-crossTrap * 10.0) * 0.30 + exp(-dpx * 0.20) * 0.28, 0.0, 0.72);
+      float glow = mix(0.16, extGlow, collar);
+      float rootAng = hitRoot * 1.57079632679;
+      float dAng = dist2 > 1e-18 ? atan(dVec.y, dVec.x) : 0.0;
+      float v = fract((rootAng - dAng) / TAU);
+      nextW = fold01_2(vec2(u, v));
+      childScale = 4.0 * span * (dLen / dist) / TAU;
+      float ph = fract(hitRoot * 0.25 + mix(0.10, fract(sm * 0.042) * 0.35 + 0.10, collar));
+      return vec4(ph, glow, 0.0, 0.0);
     }
   `,
   apollonian: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 p = foldMacro(pScreen, 1.15);
+    vec4 stepGen(
+      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      vec2 p = tri2(w + 1.0);
       float dr = 1.0;
       float trap = 1e6;
       float edge = 0.0;
-      vec2 cSize = vec2(0.924, 0.908);
-      for (int i = 0; i < 56; i++) {
-        p = 2.0 * clamp(p, -cSize, cSize) - p;
-        float r2 = max(dot(p, p), 1e-10);
-        float lod = smoothstep(1.35, 0.28, dr * 4.6 * pxSize);
-        if (lod > 0.005) {
-          float stepPx = (abs(sqrt(r2) - 1.0246950766) / max(dr, 1.0)) / max(4.6 * pxSize, 1e-22);
-          edge = max(edge, lod * (1.0 - smoothstep(0.18, 1.05, stepPx)));
+      float rimDpx = 1e6;
+      float hitStep = 0.0;
+      float stopped = 0.0;
+      for (int i = 0; i < 24; i++) {
+        p = 2.0 * clamp(p, -1.0, 1.0) - p;
+        float r2 = max(dot(p, p), 1e-12);
+        float r = sqrt(r2);
+        float lod = smoothstep(0.08, 0.015, dr * wPx);
+        float stepPx = abs(r - 1.140175425) / max(dr * wPx, 1e-24);
+        if (lod > 0.002) {
+          edge = max(edge, lod * (1.0 - smoothstep(0.05, 0.90, stepPx)));
         }
         trap = min(trap, r2);
-        if (r2 >= 1.05) break;
-        float k = 1.05 / r2;
+        if (r2 >= 1.30) {
+          rimDpx = (r - 1.140175425) / max(dr * wPx, 1e-24);
+          hitStep = float(i);
+          stopped = 1.0;
+          break;
+        }
+        float k = 1.30 / r2;
         p *= k;
         dr *= k;
       }
-      float glow = clamp(exp(-trap * 2.8) * 0.50, 0.0, 0.70);
-      return vec3(fract(trap * 0.62 + length(p) * 0.14), edge, glow);
+      outEdge = edge;
+      outOpen = stopped > 0.5 ? (smoothstep(6.0, 20.0, rimDpx) * (1.0 - edge)) : 0.0;
+      nextW = tri2(tri2(p - 1.0) / 0.16);
+      childScale = dr * 6.25;
+      float glow = clamp(exp(-trap * 2.0) * 0.44, 0.0, 0.66);
+      return vec4(fract(trap * 0.55 + hitStep * 0.13), glow, 0.0, 0.0);
     }
   `,
   mandelbox: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 p0 = foldMacro(pScreen, 2.05);
+    vec4 stepGen(
+      vec2 w, float wPx, vec2 dW, bool useDf, out vec2 nextW, out float childScale, out float outEdge, out float outOpen
+    ) {
+      float scaleP0 = 2.45;
+      vec2 p0 = scaleP0 * w;
       vec2 p = p0;
-      float dr = 1.0;
+      float dr = scaleP0;
       float trap = 1e6;
       float axisTrap = 1e6;
-      float wallEdge = 0.0;
-      float escaped = 0.0;
-      float iter = 0.0;
-      for (int i = 0; i < 84; i++) {
-        if (float(i) >= uIterBudget) break;
+      float edge = 0.0;
+      float minWallDpx = 1e6;
+      for (int i = 0; i < 14; i++) {
+        float lod = smoothstep(0.08, 0.015, dr * wPx);
         float wallBox = min(abs(abs(p.x) - 1.0), abs(abs(p.y) - 1.0));
         p = 2.0 * clamp(p, -1.0, 1.0) - p;
         float r2 = dot(p, p);
         float r = sqrt(max(r2, 1e-10));
         float wallBall = min(abs(r - 0.5), abs(r - 1.0));
-        float lod = smoothstep(1.35, 0.28, dr * 8.2 * pxSize);
-        if (lod > 0.005) {
-          float stepPx = (min(wallBox, wallBall) / max(dr, 1.0)) / max(8.2 * pxSize, 1e-22);
-          wallEdge = max(wallEdge, lod * (1.0 - smoothstep(0.18, 1.02, stepPx)));
+        float stepDpx = min(wallBox, wallBall) / max(dr * wPx, 1e-24);
+        minWallDpx = min(minWallDpx, stepDpx);
+        if (lod > 0.002) {
+          edge = max(edge, lod * (1.0 - smoothstep(0.05, 0.88, stepDpx)));
         }
         if (r2 < 0.25) {
           p *= 4.0;
           dr *= 4.0;
         } else if (r2 < 1.0) {
-          float inv = 1.0 / max(r2, 1e-10);
+          float inv = 1.0 / max(r2, 1e-8);
           p *= inv;
           dr *= inv;
         }
         p = p * (-1.82) + p0;
-        dr = dr * 1.82 + 1.0;
+        dr = dr * 1.82 + scaleP0;
         trap = min(trap, r2);
         axisTrap = min(axisTrap, min(abs(p.x), abs(p.y)));
-        if (dot(p, p) > 64.0) { escaped = 1.0; iter = float(i); break; }
+        if (r2 > 256.0) break;
       }
-      if (escaped > 0.5) {
-        float r = sqrt(dot(p, p));
-        float de = r / max(dr, 1.0);
-        float dpx = de / max(8.2 * pxSize, 1e-22);
-        float sm = iter + 1.0 - log(max(log(r) / log(8.0), 1e-6)) / log(1.82);
-        float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-        float edge = clamp(max(wallEdge * 0.72, tail * (1.0 - smoothstep(0.20, 1.15, dpx))), 0.0, 1.0);
-        float glow = clamp(exp(-abs(trap - 0.34) * 9.0) * 0.42 + exp(-axisTrap * 12.0) * 0.25 + 0.20 * exp(-dpx * 0.35), 0.0, 0.78);
-        return vec3(fract(sm * 0.075 + axisTrap * 0.14), edge, glow);
-      }
-      float glow = clamp(exp(-abs(trap - 0.34) * 9.0) * 0.46 + exp(-axisTrap * 12.0) * 0.26, 0.0, 0.74);
-      return vec3(fract(trap * 0.48 + axisTrap * 0.18), wallEdge, glow);
-    }
-  `,
-}
-
-const BAKE_BODIES_64: Record<FractalId, string> = {
-  mandelbrot: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      vec2 cX = df_add(uCenterX, df_set(0.085 * dw.x));
-      vec2 cY = df_add(uCenterY, df_set(0.085 * dw.y));
-      vec2 zX = vec2(0.0), zY = vec2(0.0);
-      vec2 dz = vec2(0.0);
-      float trap = 1e6;
-      float escaped = 0.0;
-      float iter = 0.0;
-      for (int i = 0; i < 160; i++) {
-        if (float(i) >= uIterBudget) break;
-        vec2 zS = vec2(zX.x, zY.x);
-        dz = 2.0 * cmul(zS, dz) + vec2(1.0, 0.0);
-        vec2 x2 = df_mul(zX, zX);
-        vec2 y2 = df_mul(zY, zY);
-        vec2 xy = df_mul(zX, zY);
-        vec2 nX = df_add(df_sub(x2, y2), cX);
-        vec2 nY = df_add(vec2(2.0 * xy.x, 2.0 * xy.y), cY);
-        zX = nX; zY = nY;
-        trap = min(trap, min(abs(zX.x), abs(zY.x)));
-        if (zX.x * zX.x + zY.x * zY.x > 256.0) { escaped = 1.0; iter = float(i); break; }
-      }
-      if (escaped < 0.5) {
-        float inner = exp(-trap * 9.0);
-        return vec3(0.72 + inner * 0.18, inner * 0.28, 0.14 + 0.52 * inner);
-      }
-      float r = sqrt(max(zX.x * zX.x + zY.x * zY.x, 1.0001));
-      float dLen = max(safeLen(dz), 1e-22);
-      float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
-      float dpx = de / max(0.085 * jScale * pxSize, 1e-22);
-      float sm = iter + 1.0 - log(max(log(r) / log(16.0), 1e-6)) / log(2.0);
-      float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-      float edge = tail * (1.0 - smoothstep(0.28, 1.48, dpx));
-      vec2 dzN = dz / dLen;
-      vec2 grad = vec2(zX.x * dzN.x + zY.x * dzN.y, zY.x * dzN.x - zX.x * dzN.y);
-      grad = grad / max(length(grad), 1e-10);
-      float relief = clamp((dot(grad, normalize(vec2(0.68, 0.73))) + 1.2) / 2.2, 0.0, 1.0);
-      float glow = clamp(0.36 * relief + 0.42 * exp(-trap * 12.0) + 0.24 * exp(-dpx * 0.35), 0.0, 0.85);
-      return vec3(fract(sm * 0.045), edge, glow);
-    }
-  `,
-  julia: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      vec2 cX = df_set(-0.24), cY = df_set(0.66);
-      vec2 kX = df_set(0.058), kY = df_set(0.024);
-      vec2 zX = df_add(uCenterX, df_set(3.10 * dw.x));
-      vec2 zY = df_add(uCenterY, df_set(3.10 * dw.y));
-      vec2 dz = vec2(1.0, 0.0);
-      float poleTrap = 1e6;
-      float eyeTrap = 1e6;
-      float escaped = 0.0;
-      float iter = 0.0;
-      for (int i = 0; i < 140; i++) {
-        if (float(i) >= uIterBudget) break;
-        vec2 zS = vec2(zX.x, zY.x);
-        float sr2 = max(dot(zS, zS), 1e-12);
-        vec2 invZS = vec2(zS.x, -zS.y) / sr2;
-        vec2 invZ2 = cmul(invZS, invZS);
-        dz = cmul(2.0 * zS - cmul(vec2(0.058, 0.024), invZ2), dz);
-
-        vec2 x2 = df_mul(zX, zX);
-        vec2 y2 = df_mul(zY, zY);
-        vec2 r2 = df_add(x2, y2);
-        if (r2.x < 1e-12) r2 = df_set(1e-12);
-        vec2 invX = df_div(zX, r2);
-        vec2 invY = df_div(vec2(-zY.x, -zY.y), r2);
-        vec2 kInvX = df_sub(df_mul(kX, invX), df_mul(kY, invY));
-        vec2 kInvY = df_add(df_mul(kX, invY), df_mul(kY, invX));
-        vec2 xy = df_mul(zX, zY);
-        vec2 nX = df_add(df_add(df_sub(x2, y2), cX), kInvX);
-        vec2 nY = df_add(df_add(vec2(2.0 * xy.x, 2.0 * xy.y), cY), kInvY);
-        zX = nX; zY = nY;
-        float lz = length(vec2(zX.x, zY.x));
-        poleTrap = min(poleTrap, lz);
-        eyeTrap = min(eyeTrap, abs(lz - 0.52));
-        if (zX.x * zX.x + zY.x * zY.x > 256.0) { escaped = 1.0; iter = float(i); break; }
-      }
-      if (escaped < 0.5) {
-        float iris = exp(-eyeTrap * 13.0);
-        return vec3(0.18 + iris * 0.45, iris * 0.32, 0.14 + 0.56 * iris);
-      }
-      float r = sqrt(max(zX.x * zX.x + zY.x * zY.x, 1.0001));
-      float dLen = max(safeLen(dz), 1e-22);
-      float de = 0.5 * r * log(max(r, 1.0001)) / dLen;
-      float dpx = de / max(3.10 * jScale * pxSize, 1e-22);
-      float sm = iter + 1.0 - log(max(log(r) / log(16.0), 1e-6)) / log(2.0);
-      float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-      float edge = tail * (1.0 - smoothstep(0.28, 1.42, dpx));
-      float glow = clamp(exp(-poleTrap * 10.0) * 0.52 + exp(-eyeTrap * 14.0) * 0.42 + 0.22 * exp(-dpx * 0.35), 0.0, 0.85);
-      return vec3(fract(sm * 0.068 + glow * 0.2), edge, glow);
-    }
-  `,
-  'burning-ship': `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      float rad = 0.18;
-      vec2 cX = df_add(uCenterX, df_set(rad * dw.x));
-      vec2 cY = df_add(uCenterY, df_set(-rad * dw.y));
-      vec2 zX = vec2(0.0), zY = vec2(0.0);
-      vec2 dz = vec2(0.0);
-      float foldGlow = 0.0;
-      float minAxis = 1e6;
-      float creaseEdge = 0.0;
-      float escaped = 0.0;
-      float iter = 0.0;
-      for (int i = 0; i < 160; i++) {
-        if (float(i) >= uIterBudget) break;
-        float sgn = (zX.x * zY.x) >= 0.0 ? 1.0 : -1.0;
-        dz = vec2(
-          2.0 * (zX.x * dz.x - zY.x * dz.y) + 1.0,
-          2.0 * sgn * (zY.x * dz.x + zX.x * dz.y)
-        );
-        float ma = min(abs(zX.x), abs(zY.x));
-        float dLen = max(safeLen(dz), 1.0);
-        if (i >= 2) {
-          minAxis = min(minAxis, ma);
-          foldGlow += exp(-12.0 * ma);
-          float lod = smoothstep(0.11, 0.028, dLen * rad * jScale * pxSize);
-          if (lod > 0.005) {
-            float cpx = (ma / dLen) / max(rad * jScale * pxSize, 1e-22);
-            creaseEdge = max(creaseEdge, 0.45 * lod * (1.0 - smoothstep(0.16, 0.92, cpx)));
-          }
-        }
-        vec2 x2 = df_mul(zX, zX);
-        vec2 y2 = df_mul(zY, zY);
-        vec2 xy = df_mul(zX, zY);
-        if (xy.x < 0.0 || (xy.x == 0.0 && xy.y < 0.0)) xy = -xy;
-        zX = df_add(df_sub(x2, y2), cX);
-        zY = df_add(vec2(2.0 * xy.x, 2.0 * xy.y), cY);
-        if (zX.x * zX.x + zY.x * zY.x > 256.0) { escaped = 1.0; iter = float(i); break; }
-      }
-      float sky = clamp(foldGlow * 0.045, 0.0, 0.72);
-      if (escaped < 0.5) {
-        float hull = exp(-minAxis * 22.0);
-        return vec3(0.08 + hull * 0.25, hull * 0.25, 0.12 + hull * 0.45);
-      }
-      float r = sqrt(max(zX.x * zX.x + zY.x * zY.x, 1.0001));
-      float de = 0.5 * r * log(max(r, 1.0001)) / max(safeLen(dz), 1e-22);
-      float dpx = de / max(rad * jScale * pxSize, 1e-22);
-      float sm = iter + 1.0 - log(max(log(r) / log(16.0), 1e-6)) / log(2.0);
-      float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-      float hullLine = tail * (1.0 - smoothstep(0.18, 0.96, dpx));
-      float edge = clamp(max(hullLine, creaseEdge), 0.0, 1.0);
-      float glow = clamp(sky + 0.20 * exp(-dpx * 0.35), 0.0, 0.78);
-      return vec3(fract(sm * 0.055 + sky * 0.16), edge, glow);
-    }
-  `,
-  newton: `
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 dw; float jScale;
-      torusOffset(pScreen * uScale, dw, jScale);
-      vec2 zX = df_add(uCenterX, df_set(3.40 * dw.x));
-      vec2 zY = df_add(uCenterY, df_set(3.40 * dw.y));
-      vec2 dz = vec2(1.0, 0.0);
-      vec2 R = vec2(1.02, 0.20);
-      vec2 Rx = df_set(1.02), Ry = df_set(0.20);
-      vec2 cX = df_set(-0.09), cY = df_set(0.05);
-      float prevD2 = 1.0;
-      float d2 = 1.0;
-      float smoothIter = uIterBudget;
-      float minOrb = 1e6;
-      float crossTrap = 1e6;
-      float converged = 0.0;
-      for (int i = 0; i < 64; i++) {
-        if (float(i) >= uIterBudget) break;
-        vec2 zS = vec2(zX.x, zY.x);
-        vec2 zs2 = cmul(zS, zS);
-        vec2 zs4 = cmul(zs2, zs2);
-        vec2 invZS4 = cdiv(vec2(1.0, 0.0), zs4);
-        vec2 df = vec2(1.0, 0.0) - 0.25 * cmul(R, vec2(1.0, 0.0) + 3.0 * invZS4);
-        dz = cmul(df, dz);
-
-        vec2 x2 = df_mul(zX, zX), y2 = df_mul(zY, zY), xy = df_mul(zX, zY);
-        vec2 z2X = df_sub(x2, y2), z2Y = vec2(2.0 * xy.x, 2.0 * xy.y);
-        vec2 z3X = df_sub(df_mul(z2X, zX), df_mul(z2Y, zY));
-        vec2 z3Y = df_add(df_mul(z2X, zY), df_mul(z2Y, zX));
-        vec2 z4X = df_sub(df_mul(z2X, z2X), df_mul(z2Y, z2Y));
-        vec2 z4Y = df_mul(vec2(2.0 * z2X.x, 2.0 * z2X.y), z2Y);
-        vec2 numX = df_sub(z4X, df_set(1.0));
-        vec2 numY = z4Y;
-        vec2 denX = vec2(4.0 * z3X.x, 4.0 * z3X.y);
-        vec2 denY = vec2(4.0 * z3Y.x, 4.0 * z3Y.y);
-        vec2 dd = df_add(df_mul(denX, denX), df_mul(denY, denY));
-        if (dd.x < 1e-18) dd = df_set(1e-18);
-        vec2 qX = df_div(df_add(df_mul(numX, denX), df_mul(numY, denY)), dd);
-        vec2 qY = df_div(df_sub(df_mul(numY, denX), df_mul(numX, denY)), dd);
-        vec2 stX = df_sub(df_mul(Rx, qX), df_mul(Ry, qY));
-        vec2 stY = df_add(df_mul(Rx, qY), df_mul(Ry, qX));
-        vec2 nX = df_add(df_sub(zX, stX), cX);
-        vec2 nY = df_add(df_sub(zY, stY), cY);
-        vec2 stepX = df_sub(nX, zX);
-        vec2 stepY = df_sub(nY, zY);
-        d2 = stepX.x * stepX.x + stepY.x * stepY.x;
-        zX = nX; zY = nY;
-        minOrb = min(minOrb, length(vec2(zX.x, zY.x)));
-        crossTrap = min(crossTrap, min(abs(zX.x), abs(zY.x)));
-        if (d2 < 1e-8) {
-          float frac = clamp(log(1e-8 / max(prevD2, 1e-14)) / min(log(max(d2 / max(prevD2, 1e-14), 1e-9)), -1e-4), 0.0, 1.0);
-          smoothIter = float(i) + frac;
-          converged = 1.0;
-          break;
-        }
-        prevD2 = d2;
-        if (zX.x * zX.x + zY.x * zY.x > 1e6) break;
-      }
-      float angle = atan(zY.x, zX.x) / 6.28318530718 + 0.5;
-      float rootBand = floor(mod(angle * 4.0 + 0.5, 4.0)) * 0.25;
-      float zPx = 3.40 * jScale * pxSize;
-      float gradSm = clamp(safeLen(dz) / max(sqrt(max(d2, 1e-14)) * 1.4, 1e-7), 0.05, 1e14);
-      float freq = 0.35 * gradSm * zPx;
-      float contourPx = abs(fract(smoothIter * 0.35) - 0.5) / max(freq, 1e-5);
-      float petalLine = (1.0 - smoothstep(0.20, 0.45, freq)) * 0.62 * (1.0 - smoothstep(0.28, 1.35, contourPx));
-      float wadaRidge = smoothstep(0.22, 0.65, freq) * (1.0 - smoothstep(1.8, 6.0, freq)) * 0.90;
-      float edge = clamp(max(petalLine, wadaRidge), 0.0, 1.0);
-      float glow = clamp(exp(-crossTrap * 10.0) * 0.48 + exp(-abs(minOrb - 0.65) * 12.0) * 0.38 + (1.0 - converged) * 0.25, 0.0, 0.80);
-      return vec3(fract(rootBand + smoothIter * 0.032), edge, glow);
-    }
-  `,
-  apollonian: `
-    vec2 dfFoldSym(vec2 a, float lim) {
-      if (a.x > lim || (a.x == lim && a.y > 0.0)) return df_sub(df_set(2.0 * lim), a);
-      if (a.x < -lim || (a.x == -lim && a.y < 0.0)) return df_sub(df_set(-2.0 * lim), a);
-      return a;
-    }
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 pX, pY;
-      foldMicro(pScreen, 1.15, pX, pY);
-      float dr = 1.0;
-      float trap = 1e6;
-      float edge = 0.0;
-      for (int i = 0; i < 56; i++) {
-        pX = dfFoldSym(pX, 0.924);
-        pY = dfFoldSym(pY, 0.908);
-        vec2 r2d = df_add(df_mul(pX, pX), df_mul(pY, pY));
-        float r2 = max(r2d.x, 1e-10);
-        float lod = smoothstep(1.35, 0.28, dr * 4.6 * pxSize);
-        if (lod > 0.005) {
-          float stepPx = (abs(sqrt(r2) - 1.0246950766) / max(dr, 1.0)) / max(4.6 * pxSize, 1e-22);
-          edge = max(edge, lod * (1.0 - smoothstep(0.18, 1.05, stepPx)));
-        }
-        trap = min(trap, r2);
-        if (r2 >= 1.05) break;
-        vec2 k = df_div(df_set(1.05), r2d);
-        pX = df_mul(pX, k);
-        pY = df_mul(pY, k);
-        dr *= k.x;
-      }
-      float glow = clamp(exp(-trap * 2.8) * 0.50, 0.0, 0.70);
-      return vec3(fract(trap * 0.62 + length(vec2(pX.x, pY.x)) * 0.14), edge, glow);
-    }
-  `,
-  mandelbox: `
-    vec2 dfBoxFold(vec2 a) {
-      if (a.x > 1.0 || (a.x == 1.0 && a.y > 0.0)) return df_sub(df_set(2.0), a);
-      if (a.x < -1.0 || (a.x == -1.0 && a.y < 0.0)) return df_sub(df_set(-2.0), a);
-      return a;
-    }
-    vec3 evalWorld(vec2 pScreen, float pxSize) {
-      vec2 p0X, p0Y;
-      foldMicro(pScreen, 2.05, p0X, p0Y);
-      vec2 pX = p0X, pY = p0Y;
-      float dr = 1.0;
-      float trap = 1e6;
-      float axisTrap = 1e6;
-      float wallEdge = 0.0;
-      float escaped = 0.0;
-      float iter = 0.0;
-      vec2 negScale = df_set(-1.82);
-      for (int i = 0; i < 84; i++) {
-        if (float(i) >= uIterBudget) break;
-        float wallBox = min(abs(abs(pX.x) - 1.0), abs(abs(pY.x) - 1.0));
-        pX = dfBoxFold(pX);
-        pY = dfBoxFold(pY);
-        vec2 r2d = df_add(df_mul(pX, pX), df_mul(pY, pY));
-        float r2 = r2d.x;
-        float r = sqrt(max(r2, 1e-10));
-        float wallBall = min(abs(r - 0.5), abs(r - 1.0));
-        float lod = smoothstep(1.35, 0.28, dr * 8.2 * pxSize);
-        if (lod > 0.005) {
-          float stepPx = (min(wallBox, wallBall) / max(dr, 1.0)) / max(8.2 * pxSize, 1e-22);
-          wallEdge = max(wallEdge, lod * (1.0 - smoothstep(0.18, 1.02, stepPx)));
-        }
-        if (r2 < 0.25) {
-          pX = vec2(4.0 * pX.x, 4.0 * pX.y);
-          pY = vec2(4.0 * pY.x, 4.0 * pY.y);
-          dr *= 4.0;
-        } else if (r2 < 1.0) {
-          vec2 inv = df_div(df_set(1.0), r2d);
-          pX = df_mul(pX, inv);
-          pY = df_mul(pY, inv);
-          dr *= inv.x;
-        }
-        pX = df_add(df_mul(pX, negScale), p0X);
-        pY = df_add(df_mul(pY, negScale), p0Y);
-        dr = dr * 1.82 + 1.0;
-        trap = min(trap, r2);
-        axisTrap = min(axisTrap, min(abs(pX.x), abs(pY.x)));
-        if (pX.x * pX.x + pY.x * pY.x > 64.0) { escaped = 1.0; iter = float(i); break; }
-      }
-      if (escaped > 0.5) {
-        float r = sqrt(pX.x * pX.x + pY.x * pY.x);
-        float de = r / max(dr, 1.0);
-        float dpx = de / max(8.2 * pxSize, 1e-22);
-        float sm = iter + 1.0 - log(max(log(r) / log(8.0), 1e-6)) / log(1.82);
-        float tail = clamp(uIterBudget - sm + 1.0, 0.0, 1.0);
-        float edge = clamp(max(wallEdge * 0.72, tail * (1.0 - smoothstep(0.20, 1.15, dpx))), 0.0, 1.0);
-        float glow = clamp(exp(-abs(trap - 0.34) * 9.0) * 0.42 + exp(-axisTrap * 12.0) * 0.25 + 0.20 * exp(-dpx * 0.35), 0.0, 0.78);
-        return vec3(fract(sm * 0.075 + axisTrap * 0.14), edge, glow);
-      }
-      float glow = clamp(exp(-abs(trap - 0.34) * 9.0) * 0.46 + exp(-axisTrap * 12.0) * 0.26, 0.0, 0.74);
-      return vec3(fract(trap * 0.48 + axisTrap * 0.18), wallEdge, glow);
+      outEdge = edge;
+      outOpen = smoothstep(8.0, 24.0, minWallDpx) * (1.0 - edge);
+      nextW = tri2((w - vec2(0.90, 0.90)) / 0.06);
+      childScale = 16.666667;
+      float glow = clamp(exp(-abs(trap - 0.34) * 9.0) * 0.42 + exp(-axisTrap * 12.0) * 0.28, 0.0, 0.74);
+      return vec4(fract(trap * 0.48 + axisTrap * 0.18), glow, 0.0, 0.0);
     }
   `,
 }
@@ -938,12 +1247,55 @@ const BAKE_MAIN = `
   void main() {
     float aspect = uRes.x / max(uRes.y, 1.0);
     vec2 pScreen = vec2((vUv.x - 0.5) * aspect, vUv.y - 0.5);
-    float pxSize = uScale / max(uCssH, 1.0);
-    vec3 res = evalWorld(pScreen, pxSize);
-    float a = 6.28318530718 * res.x;
+    vec2 dW = vec2(
+      uChartJ.x * pScreen.x + uChartJ.y * pScreen.y,
+      uChartJ.z * pScreen.x + uChartJ.w * pScreen.y
+    );
+    vec2 wx = tri2(uCenter + dW);
+    float wPx = length(uChartJ.xz) / max(uCssH, 1.0);
+    bool dfActive = uUseDf64 > 0.5;
+
+    vec2 phaseVec = vec2(0.0);
+    float wSq = 0.0;
+    float wSum = 0.0;
+    float accGlow = 0.0;
+    float edgeU = 0.0;
+    float basinGate = 1.0;
+
+    for (int gen = 0; gen < 4; gen++) {
+      float genLod = (gen == 0) ? 1.0 : smoothstep(0.068, 0.014, wPx);
+      if (genLod <= 0.002 || basinGate <= 0.002) break;
+      vec2 nextW = vec2(0.0);
+      float childScale = 1.0;
+      float gEdge = 0.0;
+      float gOpen = 0.0;
+      vec4 res = stepGen(wx, wPx, dW, (gen == 0) && dfActive, nextW, childScale, gEdge, gOpen);
+      float nextWpx = wPx * childScale;
+      float nextLod = smoothstep(0.068, 0.014, nextWpx);
+      float handoff = 1.0 - nextLod * gOpen;
+      float effColorW = genLod * basinGate * max(handoff, gEdge);
+      float effEdge = genLod * basinGate * gEdge;
+
+      float a = TAU * fract(res.x + (float(gen) + uGenOffset) * 0.17);
+      phaseVec += effColorW * vec2(cos(a), sin(a));
+      wSq += effColorW * effColorW;
+      wSum += effColorW;
+      accGlow += effColorW * res.y;
+      edgeU = 1.0 - (1.0 - edgeU) * (1.0 - clamp(effEdge, 0.0, 0.96));
+
+      basinGate *= gOpen;
+      wx = nextW;
+      wPx = nextWpx;
+    }
+
+    float invL2 = 1.0 / max(sqrt(wSq), 1e-4);
+    float invL1 = 1.0 / max(wSum, 1e-4);
+    vec2 pNorm = clamp(phaseVec * invL2 * 0.78, -1.0, 1.0);
+    accGlow = clamp(accGlow * invL1, 0.0, 0.88);
+
     float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-    vec2 rg = clamp(vec2(cos(a), sin(a)) * 0.5 + 0.5 + dither, 0.0, 1.0);
-    gl_FragColor = vec4(rg, clamp(res.y, 0.0, 0.96), clamp(res.z, 0.0, 0.88));
+    vec2 rg = clamp(pNorm * 0.5 + 0.5 + dither, 0.0, 1.0);
+    gl_FragColor = vec4(rg, clamp(edgeU, 0.0, 0.96), accGlow);
   }
 `
 
@@ -976,20 +1328,20 @@ const SCREEN_FRAG = `
     float edge = f.b;
     float glow = f.a;
 
-    float H = 6.28318530718 * uColorShift + 1.65 * pVec.x + 1.35 * pVec.y + 1.75 * edge + 0.55 * glow;
+    float H = 6.28318530718 * uColorShift + 1.55 * pVec.x + 1.30 * pVec.y + 0.62 * edge + 0.75 * glow;
     float L;
     float rawC;
     if (uIsLight > 0.5) {
-      float g = pow(max(glow, 0.0), 1.50);
-      L = 0.968 - 0.052 * g - 0.220 * edge;
-      rawC = 0.010 + 0.048 * g + 0.088 * edge;
+      float g = pow(max(glow, 0.0), 1.35);
+      L = 0.968 - 0.055 * g - 0.205 * edge;
+      rawC = 0.012 + 0.054 * g + 0.088 * edge;
     } else {
-      float g = pow(max(glow, 0.0), 1.45) * (0.45 + 0.55 * coherence);
-      L = 0.12 + 0.17 * g + 0.52 * edge;
-      rawC = 0.018 + 0.075 * g + 0.092 * edge * (1.0 - 0.30 * edge);
+      float g = pow(max(glow, 0.0), 1.25) * (0.45 + 0.55 * coherence);
+      L = 0.10 + 0.24 * g + 0.56 * edge;
+      rawC = 0.022 + 0.095 * g + 0.092 * edge * (1.0 - 0.32 * edge);
     }
-    float redGuard = 1.0 - 0.45 * smoothstep(0.10, 1.0, cos(H - 0.48));
-    float C = min(rawC * redGuard, 0.13);
+    float redGuard = 1.0 - 0.42 * smoothstep(0.10, 1.0, cos(H - 0.48));
+    float C = min(rawC * redGuard, 0.135);
     gl_FragColor = vec4(oklabToSrgb(L, C * cos(H), C * sin(H)), 1.0);
   }
 `
@@ -999,15 +1351,12 @@ interface BakeProgramEntry {
   aPos: number
   uRes: WebGLUniformLocation | null
   uCssH: WebGLUniformLocation | null
-  uScale: WebGLUniformLocation | null
-  uIterBudget: WebGLUniformLocation | null
-  uCamUV: WebGLUniformLocation | null
-  uTorus0: WebGLUniformLocation | null
-  uTorusW0: WebGLUniformLocation | null
+  uCenter: WebGLUniformLocation | null
   uCenterX: WebGLUniformLocation | null
   uCenterY: WebGLUniformLocation | null
-  uFoldRem: WebGLUniformLocation | null
-  uFoldPar: WebGLUniformLocation | null
+  uChartJ: WebGLUniformLocation | null
+  uGenOffset: WebGLUniformLocation | null
+  uUseDf64: WebGLUniformLocation | null
   uZero: WebGLUniformLocation | null
 }
 
@@ -1028,8 +1377,7 @@ export class FractalStageEngine {
   private canvas: HTMLCanvasElement
   private callbacks: FractalEngineCallbacks
   private gl: WebGLRenderingContext | null
-  private bakeCache32: Partial<Record<FractalId, BakeProgramEntry>> = {}
-  private bakeCache64: Partial<Record<FractalId, BakeProgramEntry>> = {}
+  private bakeCache: Partial<Record<FractalId, BakeProgramEntry>> = {}
   private screenProg: ScreenProgramEntry | null = null
   private quadBuf: WebGLBuffer | null = null
   private fbo: WebGLFramebuffer | null = null
@@ -1040,7 +1388,7 @@ export class FractalStageEngine {
   private cameras: Record<FractalId, FractalCamera>
   private activeId: FractalId = 'mandelbrot'
   private isLight = false
-  private colorShift = 0.14
+  private colorShift = 0.56
   private dirty = true
   private isMoving = false
   private paused = false
@@ -1069,7 +1417,7 @@ export class FractalStageEngine {
     this.canvas = canvas
     this.callbacks = callbacks
     this.cameras = Object.fromEntries(
-      FRACTAL_DEFS.map(def => [def.id, createCamera(def.initX, def.initY)]),
+      FRACTAL_DEFS.map(def => [def.id, createCamera(def.initX, def.initY, def.id, def.initScale)]),
     ) as Record<FractalId, FractalCamera>
 
     this.gl = canvas.getContext('webgl', { antialias: false, alpha: false })
@@ -1144,12 +1492,11 @@ export class FractalStageEngine {
     return prog
   }
 
-  private getBakeProgram(id: FractalId, useDf64: boolean): BakeProgramEntry | null {
-    const cache = useDf64 ? this.bakeCache64 : this.bakeCache32
-    const cached = cache[id]
+  private getBakeProgram(id: FractalId): BakeProgramEntry | null {
+    const cached = this.bakeCache[id]
     if (cached) return cached
     const gl = this.gl
-    const body = useDf64 ? BAKE_BODIES_64[id] : BAKE_BODIES_32[id]
+    const body = BAKE_BODIES[id]
     if (!gl || !body) return null
     const prog = this.linkProgram(BAKE_COMMON + body + BAKE_MAIN)
     if (!prog) return null
@@ -1158,18 +1505,15 @@ export class FractalStageEngine {
       aPos: gl.getAttribLocation(prog, 'aPos'),
       uRes: gl.getUniformLocation(prog, 'uRes'),
       uCssH: gl.getUniformLocation(prog, 'uCssH'),
-      uScale: gl.getUniformLocation(prog, 'uScale'),
-      uIterBudget: gl.getUniformLocation(prog, 'uIterBudget'),
-      uCamUV: gl.getUniformLocation(prog, 'uCamUV'),
-      uTorus0: gl.getUniformLocation(prog, 'uTorus0'),
-      uTorusW0: gl.getUniformLocation(prog, 'uTorusW0'),
+      uCenter: gl.getUniformLocation(prog, 'uCenter'),
       uCenterX: gl.getUniformLocation(prog, 'uCenterX'),
       uCenterY: gl.getUniformLocation(prog, 'uCenterY'),
-      uFoldRem: gl.getUniformLocation(prog, 'uFoldRem'),
-      uFoldPar: gl.getUniformLocation(prog, 'uFoldPar'),
+      uChartJ: gl.getUniformLocation(prog, 'uChartJ'),
+      uGenOffset: gl.getUniformLocation(prog, 'uGenOffset'),
+      uUseDf64: gl.getUniformLocation(prog, 'uUseDf64'),
       uZero: gl.getUniformLocation(prog, 'uZero'),
     }
-    cache[id] = entry
+    this.bakeCache[id] = entry
     return entry
   }
 
@@ -1258,59 +1602,48 @@ export class FractalStageEngine {
 
   public panByPixels(dx: number, dy: number, viewHeight: number) {
     const h = Math.max(viewHeight, 1)
-    const du = -dx / h
-    const dv = dy / h
-    panCamera(this.cameras[this.activeId], du, dv)
+    panCamera(this.cameras[this.activeId], -dx / h, dy / h)
     this.markDirty(true)
     this.emitTelemetry()
   }
 
   public zoomAtClient(clientX: number, clientY: number, rect: DOMRect, deltaZ: number) {
-    const cam = this.cameras[this.activeId]
-    const dz = clampInteractiveDeltaZ(cam, deltaZ)
-    if (!dz) return
+    if (!deltaZ || !Number.isFinite(deltaZ)) return
     const h = Math.max(rect.height, 1)
     const px = (clientX - rect.left - rect.width * 0.5) / h
     const py = -(clientY - rect.top - rect.height * 0.5) / h
-    zoomCameraAt(cam, px, py, dz)
+    zoomCameraAt(this.cameras[this.activeId], px, py, deltaZ)
     this.markDirty(true)
     this.emitTelemetry()
   }
 
   public zoomCenter(deltaZ: number) {
-    const cam = this.cameras[this.activeId]
-    const dz = clampInteractiveDeltaZ(cam, deltaZ)
-    if (!dz) return
+    if (!deltaZ || !Number.isFinite(deltaZ)) return
     if (this.reducedMotion) {
-      zoomCameraAt(cam, 0, 0, dz)
+      zoomCameraAt(this.cameras[this.activeId], 0, 0, deltaZ)
       this.markDirty(true)
       this.emitTelemetry()
       return
     }
     const existing = this.zoomAnim ? this.zoomAnim.remaining : 0
-    const clampedTotal = clampInteractiveDeltaZ(cam, existing + dz)
-    if (clampedTotal) {
-      this.zoomAnim = { px: 0, py: 0, remaining: clampedTotal }
-    }
+    this.zoomAnim = { px: 0, py: 0, remaining: existing + deltaZ }
   }
 
   public animateZoomAt(clientX: number, clientY: number, rect: DOMRect, totalDeltaZ: number) {
-    const cam = this.cameras[this.activeId]
-    const dz = clampInteractiveDeltaZ(cam, totalDeltaZ)
-    if (!dz) return
+    if (!totalDeltaZ || !Number.isFinite(totalDeltaZ)) return
     if (this.reducedMotion) {
-      this.zoomAtClient(clientX, clientY, rect, dz)
+      this.zoomAtClient(clientX, clientY, rect, totalDeltaZ)
       return
     }
     const h = Math.max(rect.height, 1)
     const px = (clientX - rect.left - rect.width * 0.5) / h
     const py = -(clientY - rect.top - rect.height * 0.5) / h
-    this.zoomAnim = { px, py, remaining: dz }
+    this.zoomAnim = { px, py, remaining: totalDeltaZ }
   }
 
   public resetCurrent(syncRedraw = false) {
     const def = FRACTAL_DEF_MAP[this.activeId]
-    this.cameras[this.activeId] = createCamera(def.initX, def.initY)
+    this.cameras[this.activeId] = createCamera(def.initX, def.initY, this.activeId, def.initScale)
     this.velX = 0
     this.velY = 0
     this.zoomAnim = null
@@ -1334,34 +1667,17 @@ export class FractalStageEngine {
     this.callbacks.onTelemetry?.(this.getTelemetry())
   }
 
-  private computeIterBudget(id: FractalId, zoomLog10: number): number {
-    if (id === 'mandelbrot') return Math.min(156, 48 + 9.0 * zoomLog10)
-    if (id === 'julia') return Math.min(136, 40 + 8.0 * zoomLog10)
-    if (id === 'burning-ship') return Math.min(156, 48 + 9.5 * zoomLog10)
-    if (id === 'newton') return Math.min(62, 28 + 3.0 * zoomLog10)
-    if (id === 'apollonian') return 56
-    return Math.min(80, 22 + 5.0 * zoomLog10)
-  }
-
   private bakeField() {
     const gl = this.gl
     if (!gl || !this.quadBuf || !this.fbo) return
     const rect = this.canvas.getBoundingClientRect()
     const cssW = Math.max(rect.width, this.canvas.clientWidth, 2)
     const cssH = Math.max(rect.height, this.canvas.clientHeight, 2)
-
-    const cam = this.cameras[this.activeId]
-    const def = FRACTAL_DEF_MAP[this.activeId]
-    const zTotal = cam.level + cam.frac
-    const worldScale = Math.pow(3, -zTotal)
-    const zoomLog10 = Math.max(0, zTotal * LOG10_3)
-    const useDf64 = worldScale < DEEP_PRECISION_SCALE
-
     const isMobile = (typeof window !== 'undefined' && window.innerWidth < 640) || ('ontouchstart' in window)
     const devDpr = (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1
     const fullDpr = Math.min(devDpr, isMobile ? 1.75 : 2.0)
-    const targetDpr = this.isMoving && (isMobile || useDf64)
-      ? Math.min(devDpr, isMobile ? 1.0 : 1.35) * this.adaptiveScale
+    const targetDpr = this.isMoving && isMobile
+      ? Math.min(devDpr, 1.0) * this.adaptiveScale
       : fullDpr
 
     const w = Math.max(2, Math.round(cssW * targetDpr))
@@ -1372,41 +1688,18 @@ export class FractalStageEngine {
     }
     this.ensureFboSize(w, h)
 
-    const entry = this.getBakeProgram(this.activeId, useDf64)
+    const entry = this.getBakeProgram(this.activeId)
     if (!entry) return
+    const cam = this.cameras[this.activeId]
     const t0 = performance.now()
-    const iterBudget = this.computeIterBudget(this.activeId, zoomLog10)
-
-    let torus0: [number, number, number, number] = [1, 0, 1, 0]
-    let torusW0: [number, number, number] = [0, 0, 4.35]
-    let centerX: [number, number] = [0, 0]
-    let centerY: [number, number] = [0, 0]
-    let foldRem: [number, number] = [0, 0]
-    let foldPar: [number, number] = [-1, -1]
-
-    if (this.activeId === 'apollonian' || this.activeId === 'mandelbox') {
-      const fx = foldAnchor(cam.u, def.span)
-      const fy = foldAnchor(cam.v, def.span)
-      centerX = splitDf64(fx.p)
-      centerY = splitDf64(fy.p)
-      foldRem = [fx.rem, fy.rem]
-      foldPar = [fx.par, fy.par]
-    } else {
-      const th0 = TAU * cam.u
-      const ps0 = TAU * cam.v
-      const ct0 = Math.cos(th0)
-      const st0 = Math.sin(th0)
-      const cp0 = Math.cos(ps0)
-      const sp0 = Math.sin(ps0)
-      const d0 = ct0 + cp0 + 2.35
-      const wx0 = st0 / d0
-      const wy0 = sp0 / d0
-      const signY = this.activeId === 'burning-ship' ? -1 : 1
-      torus0 = [ct0, st0, cp0, sp0]
-      torusW0 = [wx0, wy0, d0]
-      centerX = splitDf64(def.focalX + def.span * wx0)
-      centerY = splitDf64(def.focalY + signY * def.span * wy0)
-    }
+    const sc = chartScaleOf(cam.chartJ)
+    const useDf = sc < 1.5e-4
+    const wxCenter = tri(cam.chartX)
+    const wyCenter = tri(cam.chartY)
+    const sx = useDf ? triDeriv(cam.chartX) : 1.0
+    const sy = useDf ? triDeriv(cam.chartY) : 1.0
+    const [cxHi, cxLo] = splitDf64(wxCenter)
+    const [cyHi, cyLo] = splitDf64(wyCenter)
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
     gl.viewport(0, 0, w, h)
@@ -1417,22 +1710,25 @@ export class FractalStageEngine {
 
     gl.uniform2f(entry.uRes, w, h)
     gl.uniform1f(entry.uCssH, cssH)
-    gl.uniform1f(entry.uScale, worldScale)
-    gl.uniform1f(entry.uIterBudget, iterBudget)
-    gl.uniform2f(entry.uCamUV, cam.u, cam.v)
-    gl.uniform4f(entry.uTorus0, torus0[0], torus0[1], torus0[2], torus0[3])
-    gl.uniform3f(entry.uTorusW0, torusW0[0], torusW0[1], torusW0[2])
-    gl.uniform2f(entry.uCenterX, centerX[0], centerX[1])
-    gl.uniform2f(entry.uCenterY, centerY[0], centerY[1])
-    gl.uniform2f(entry.uFoldRem, foldRem[0], foldRem[1])
-    gl.uniform2f(entry.uFoldPar, foldPar[0], foldPar[1])
+    gl.uniform2f(entry.uCenter, cam.chartX, cam.chartY)
+    gl.uniform2f(entry.uCenterX, cxHi, cxLo)
+    gl.uniform2f(entry.uCenterY, cyHi, cyLo)
+    gl.uniform4f(
+      entry.uChartJ,
+      sx * cam.chartJ[0],
+      sx * cam.chartJ[1],
+      sy * cam.chartJ[2],
+      sy * cam.chartJ[3],
+    )
+    gl.uniform1f(entry.uGenOffset, cam.genOffset)
+    gl.uniform1f(entry.uUseDf64, useDf ? 1.0 : 0.0)
     gl.uniform1f(entry.uZero, 0.0)
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 
     const dtMs = performance.now() - t0
-    if (this.isMoving && (isMobile || useDf64)) {
+    if (this.isMoving && isMobile) {
       if (dtMs > 20) this.adaptiveScale = Math.max(0.68, this.adaptiveScale * 0.88)
       else if (dtMs < 9) this.adaptiveScale = Math.min(1.0, this.adaptiveScale * 1.05)
     }
@@ -1471,17 +1767,11 @@ export class FractalStageEngine {
         const cam = this.cameras[this.activeId]
         const step = this.zoomAnim.remaining * Math.min(1, dt * 11)
         if (Math.abs(this.zoomAnim.remaining) < 0.008) {
-          const dz = clampInteractiveDeltaZ(cam, this.zoomAnim.remaining)
-          if (dz) zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, dz)
+          zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, this.zoomAnim.remaining)
           this.zoomAnim = null
         } else {
-          const dz = clampInteractiveDeltaZ(cam, step)
-          if (dz) {
-            zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, dz)
-            this.zoomAnim.remaining -= dz
-          } else {
-            this.zoomAnim = null
-          }
+          zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, step)
+          this.zoomAnim.remaining -= step
         }
         this.markDirty(true)
         this.emitTelemetry()
@@ -1526,10 +1816,7 @@ export class FractalStageEngine {
       if (this.fbo) gl.deleteFramebuffer(this.fbo)
       if (this.fboTex) gl.deleteTexture(this.fboTex)
       if (this.screenProg) gl.deleteProgram(this.screenProg.prog)
-      for (const entry of Object.values(this.bakeCache32)) {
-        if (entry) gl.deleteProgram(entry.prog)
-      }
-      for (const entry of Object.values(this.bakeCache64)) {
+      for (const entry of Object.values(this.bakeCache)) {
         if (entry) gl.deleteProgram(entry.prog)
       }
     }
