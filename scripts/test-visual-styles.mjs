@@ -341,8 +341,29 @@ test('paper-coast fractal style registers 2K hero, 6 distinct fractals, Base-3 i
   for (const scene of fractalScenes) {
     assert.ok(scene.image && scene.imageDark, `${scene.id} defines day/night posters`)
     assert.notEqual(scene.image, scene.imageDark, `${scene.id} has distinct day/night posters`)
-    assert.ok(existsSync(new URL('../docs/public' + scene.image, import.meta.url)), scene.image)
+    const dayPath = fileURLToPath(new URL('../docs/public' + scene.image, import.meta.url))
+    assert.ok(existsSync(dayPath), scene.image)
     assert.ok(existsSync(new URL('../docs/public' + scene.imageDark, import.meta.url)), scene.imageDark)
+
+    const { data, info } = await sharp(dayPath)
+      .resize(160, 90)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    let sumNorm = 0
+    let minLum = 1
+    const pixels = data.length / info.channels
+    for (let i = 0; i < data.length; i += info.channels) {
+      const r = data[i] / 255
+      const g = data[i + 1] / 255
+      const b = data[i + 2] / 255
+      sumNorm += (r + g + b) / 3
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+      if (lum < minLum) minLum = lum
+    }
+    const meanBrightness = sumNorm / pixels
+    assert.ok(meanBrightness >= 0.74, `${scene.id} day poster maintains bright porcelain lightness (${meanBrightness.toFixed(3)})`)
+    assert.ok(minLum >= 0.55, `${scene.id} day poster avoids dark muddiness under dark typography (${minLum.toFixed(3)})`)
   }
 
   const cam = createCamera(0, 0)

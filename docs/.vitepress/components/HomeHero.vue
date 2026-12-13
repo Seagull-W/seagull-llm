@@ -12,7 +12,6 @@ const style = useVisualStyle()
 const frame = ref<HTMLElement>()
 const heroFractal = ref<InstanceType<typeof FractalCanvas>>()
 const mounted = ref(false)
-const heroInView = ref(true)
 const heroFractalReady = ref(false)
 const heroFractalIndex = ref(0)
 const heroFractalMag = ref('× 1.00')
@@ -37,13 +36,20 @@ function onHeroTelemetry(payload: { magnification: string; moved: boolean }) {
   heroFractalMoved.value = payload.moved
 }
 
+function forwardHeroPointer(event: PointerEvent, phase: 'down' | 'move' | 'up') {
+  if (!isFractalHero.value) return
+  if (phase === 'down' && (event.target as HTMLElement | null)?.closest('.hero-fractal-bar, button, a')) return
+  if (phase === 'down') heroFractal.value?.onPointerDown(event)
+  else if (phase === 'move') heroFractal.value?.onPointerMove(event)
+  else heroFractal.value?.onPointerUp(event)
+}
+
 // Keep the current image when scrolling away. A new edition gets its full
 // image only when the reader is near the hero again.
 function requestIfNear() {
   if (!frame.value) return
   const box = frame.value.getBoundingClientRect()
   const near = !('IntersectionObserver' in window) || (box.bottom >= -preloadMargin && box.top <= innerHeight + preloadMargin)
-  heroInView.value = near
   if (near) shownEdition.value = edition.value
 }
 watch(edition, requestIfNear)
@@ -52,7 +58,6 @@ onMounted(() => {
   requestIfNear()
   if (frame.value && 'IntersectionObserver' in window) {
     observer = new IntersectionObserver(([entry]) => {
-      heroInView.value = entry.isIntersecting
       if (entry.isIntersecting) shownEdition.value = edition.value
     }, { rootMargin: `${preloadMargin}px 0px` })
     observer.observe(frame.value)
@@ -75,25 +80,36 @@ const paperSources = {
   <div ref="frame">
     <FilmHero v-if="style.iconSet === 'cinema'" :load-image="loadImage" />
     <GraceHero v-else-if="style.iconSet === 'grace'" />
-    <div v-else class="home-illustrated-hero" :class="{ 'is-fractal': isFractalHero }">
-      <picture v-if="loadImage && style.iconSet !== 'pixel'" class="hero-art" :class="{ 'is-hidden': isFractalHero && heroFractalReady }" aria-hidden="true">
-        <source :media="heroMobileMedia" :srcset="withBase(heroImageFor(style, isDark, true))" />
-        <img :src="withBase(heroImageFor(style, isDark, false))" alt="" width="1672" height="941" fetchpriority="high" />
-      </picture>
-      <span v-else-if="!mounted" class="hero-art paper-first-paint" :style="paperSources" aria-hidden="true"></span>
+    <div
+      v-else
+      class="home-illustrated-hero"
+      :class="{ 'is-fractal': isFractalHero }"
+      @pointerdown="forwardHeroPointer($event, 'down')"
+      @pointermove="forwardHeroPointer($event, 'move')"
+      @pointerup="forwardHeroPointer($event, 'up')"
+      @pointercancel="forwardHeroPointer($event, 'up')"
+    >
+      <span v-if="!mounted" class="hero-art paper-first-paint is-fractal-ssr" :style="paperSources" aria-hidden="true"></span>
 
       <ClientOnly>
-        <div v-if="isFractalHero && loadImage" class="hero-fractal-wrap">
-          <FractalCanvas
-            ref="heroFractal"
-            :fractal-id="heroFractalId"
-            :is-dark="isDark"
-            :wheel-zoom="false"
-            :paused="!heroInView"
-            @ready="heroFractalReady = true"
-            @telemetry="onHeroTelemetry"
-          />
-        </div>
+        <Teleport to=".Layout">
+          <div v-if="isFractalHero" class="fractal-home-world" aria-hidden="true">
+            <picture v-if="loadImage" class="fractal-world-poster" :class="{ 'is-hidden': heroFractalReady }">
+              <source :media="heroMobileMedia" :srcset="withBase(heroImageFor(style, isDark, true))" />
+              <img :src="withBase(heroImageFor(style, isDark, false))" alt="" width="1920" height="1080" fetchpriority="high" />
+            </picture>
+            <FractalCanvas
+              v-if="loadImage"
+              ref="heroFractal"
+              :fractal-id="heroFractalId"
+              :is-dark="isDark"
+              :wheel-zoom="false"
+              :paused="false"
+              @ready="heroFractalReady = true"
+              @telemetry="onHeroTelemetry"
+            />
+          </div>
+        </Teleport>
       </ClientOnly>
 
       <div class="hero-copy">
@@ -114,24 +130,54 @@ const paperSources = {
 
 <style scoped>
 .home-illustrated-hero { position:relative; isolation:isolate; display:flex; align-items:center; min-height:380px; overflow:hidden; border-radius:8px; }
+.home-illustrated-hero.is-fractal {
+  isolation:auto; overflow:visible; border-radius:0; background:transparent; border:0;
+  min-height:clamp(220px, 30vh, 300px); cursor:grab;
+}
+.home-illustrated-hero.is-fractal:active { cursor:grabbing; }
 .hero-art { position:absolute; inset:0; z-index:-2; pointer-events:none; transition:opacity 0.25s ease; }
-.hero-art.is-hidden { opacity:0; }
-.hero-art img { display:block; width:100%; height:100%; object-fit:cover; object-position:center 20%; }
-.hero-fractal-wrap { position:absolute; inset:0; z-index:-1; }
-.paper-first-paint { --paper-poster:var(--paper-day); background-position:center 20%; background-size:cover; background-repeat:no-repeat; }
+.paper-first-paint { --paper-poster:var(--paper-day); background-position:center center; background-size:cover; background-repeat:no-repeat; }
 html.dark .paper-first-paint { --paper-poster:var(--paper-night); }
 html:not([data-visual-style]) .paper-first-paint,
 html[data-visual-style='paper-coast'] .paper-first-paint { background-image:var(--paper-poster); }
 .hero-copy { width:57%; padding:48px 0 56px 40px; pointer-events:none; }
+.home-illustrated-hero.is-fractal .hero-copy { width:62%; padding:24px 0 36px 0; }
+:global(html:not(.dark)) .home-illustrated-hero.is-fractal .seagull-hero-wordmark {
+  color:#0c1020;
+  -webkit-text-stroke:4.5px rgba(247, 246, 241, 0.94);
+  paint-order:stroke fill;
+}
+:global(html:not(.dark)) .home-illustrated-hero.is-fractal .seagull-hero-title {
+  color:#0c1020;
+  font-weight:500;
+  -webkit-text-stroke:3.4px rgba(247, 246, 241, 0.94);
+  paint-order:stroke fill;
+}
+:global(html:not(.dark)) .home-illustrated-hero.is-fractal .seagull-hero-tagline {
+  color:#1b2238;
+  font-weight:500;
+  -webkit-text-stroke:2.6px rgba(247, 246, 241, 0.92);
+  paint-order:stroke fill;
+}
+:global(html.dark) .home-illustrated-hero.is-fractal :is(.seagull-hero-wordmark, .seagull-hero-title) {
+  color:#f4f2fc;
+  text-shadow:0 2px 14px rgba(5, 4, 14, 0.86), 0 1px 3px rgba(5, 4, 14, 0.94);
+}
+:global(html.dark) .home-illustrated-hero.is-fractal .seagull-hero-tagline {
+  color:rgba(232, 229, 246, 0.88);
+  text-shadow:0 1px 10px rgba(5, 4, 14, 0.88);
+}
 .seagull-hero-title { max-width:15em; text-wrap:balance; }
 
 .hero-fractal-bar {
-  position:absolute; right:14px; bottom:12px; z-index:2;
+  position:absolute; right:0; bottom:8px; z-index:2; cursor:default;
   display:flex; align-items:center; gap:6px; flex-wrap:wrap;
-  padding:4px 6px; border-radius:999px;
+  padding:4px 8px; border-radius:999px;
   border:1px solid var(--ui-edge);
-  background:color-mix(in srgb, var(--vp-c-bg) 74%, transparent);
-  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  background:color-mix(in srgb, var(--vp-c-bg-alt) 78%, transparent);
+  background-image:var(--ui-aero-sheen);
+  box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
   font-size:12px; color:var(--vp-c-text-1);
 }
 .hero-fr-btn {
@@ -144,19 +190,23 @@ html[data-visual-style='paper-coast'] .paper-first-paint { background-image:var(
 
 @media(min-width:640px) and (max-width:959px) {
   .home-illustrated-hero { min-height:320px; }
+  .home-illustrated-hero.is-fractal { min-height:220px; }
   .hero-copy { width:54%; padding-left:28px; }
+  .home-illustrated-hero.is-fractal .hero-copy { width:68%; padding-left:0; }
   .seagull-hero-wordmark { font-size:64px; }
   .seagull-hero-title { font-size:23px; }
 }
 @media(max-width:639px) {
-  .home-illustrated-hero { min-height:240px; border-radius:8px; }
+  .home-illustrated-hero { min-height:240px; }
+  .home-illustrated-hero.is-fractal { min-height:210px; }
   .hero-copy { width:100%; padding:24px 18px 54px; }
+  .home-illustrated-hero.is-fractal .hero-copy { width:100%; padding:16px 0 48px; }
   .paper-first-paint { --paper-poster:var(--paper-mobile); background-position:center; background-size:cover; }
   html.dark .paper-first-paint { --paper-poster:var(--paper-mobile-night); }
   .seagull-hero-heading { gap:24px; }
   .seagull-hero-wordmark { font-size:clamp(36px,10vw,56px); }
   .seagull-hero-title { max-width:none; font-size:clamp(18px,4.7vw,20px); }
   .seagull-hero-tagline { max-width:23em; font-size:11px; }
-  .hero-fractal-bar { right:10px; bottom:10px; }
+  .hero-fractal-bar { right:0; bottom:4px; }
 }
 </style>

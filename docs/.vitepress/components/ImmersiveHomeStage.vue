@@ -713,15 +713,48 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   background: #f5f2e8;
 }
 .immersive-stage[data-style='paper-coast'][data-tone='light'] {
-  --im-ink: #171a2b;
-  --im-muted: #454c66;
-  --im-accent: #16697a;
-  --im-accent-soft: rgba(22, 105, 122, 0.14);
-  --im-accent-line: rgba(22, 105, 122, 0.44);
-  --im-panel: rgba(244, 243, 238, 0.88);
-  --im-panel-edge: rgba(23, 26, 43, 0.20);
-  --im-shadow: none;
-  background: #f4f3ee;
+  --im-ink: #0c1020;
+  --im-muted: #1b2238;
+  --im-accent: #0b5868;
+  --im-accent-soft: rgba(11, 88, 104, 0.16);
+  --im-accent-line: rgba(11, 88, 104, 0.54);
+  --im-panel: rgba(247, 246, 241, 0.90);
+  --im-panel-edge: rgba(12, 16, 32, 0.22);
+  --im-shadow: 0 1px 2px rgba(248, 247, 243, 0.96);
+  background: #f6f5f0;
+}
+.immersive-stage[data-style='paper-coast'][data-tone='light'] .im-wordmark {
+  -webkit-text-stroke: 4.5px rgba(247, 246, 241, 0.94);
+  paint-order: stroke fill;
+}
+.immersive-stage[data-style='paper-coast'][data-tone='light'] .im-motto {
+  font-weight: 500;
+  -webkit-text-stroke: 3.2px rgba(247, 246, 241, 0.94);
+  paint-order: stroke fill;
+}
+.immersive-stage[data-style='paper-coast'][data-tone='light'] .im-rule {
+  height: 1.5px;
+  opacity: 0.92;
+}
+.immersive-stage[data-style='paper-coast'][data-tone='light'] .im-action-code {
+  font-weight: 600;
+  opacity: 1;
+  -webkit-text-stroke: 2.8px rgba(247, 246, 241, 0.94);
+  paint-order: stroke fill;
+}
+.immersive-stage[data-style='paper-coast'][data-tone='light'] .im-action-hint {
+  font-weight: 600;
+  opacity: 0.92;
+  -webkit-text-stroke: 2.4px rgba(247, 246, 241, 0.92);
+  paint-order: stroke fill;
+}
+.immersive-stage[data-style='paper-coast'][data-tone='light'] .im-sigil {
+  border-width: 1.75px;
+  background: rgba(247, 246, 241, 0.72);
+}
+.immersive-stage[data-style='paper-coast'][data-tone='light'] :is(.im-fractal-readout, .im-brand span, .im-orb-whisper, .im-caption-text strong, .im-caption-text span) {
+  -webkit-text-stroke: 2.4px rgba(247, 246, 241, 0.92);
+  paint-order: stroke fill;
 }
 
 /* ===== RENDER LAYERS ===== */

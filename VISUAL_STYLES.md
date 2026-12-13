@@ -102,14 +102,13 @@ LaTeX 导入的西湖讲义沿用共享版心、字体和标题留白。`docs/we
 
 核心实现位于 `docs/.vitepress/components/immersive/fractal-engine.ts` 与 `FractalCanvas.vue`：
 
-- **三进制分层数字相机**：采用平衡三进制高层整数位与中心小数残差联合表达缩放尺度与复平面坐标，支持无限缩放与 `torusMap` / `foldMap` 无缝无限平移，不因单精度浮点溢出产生锯齿或漂移。
-- **四层 $C^1$ 矢量分形级联**：基于屏幕像素分辨率做阶梯式 LOD 门控与屏幕空间距离场矢量勾线，在任意倍率下持续展开自相似细节。
-- **双通道 `RGBA8` 静默缓存**：几何距离场写入离屏 FBO，仅在平移、缩放、视口变化或切换分形时重算（`dirty = true`）；交互期间自适应降低 DPR，松手 `95ms` 后自动精绘全分辨率底图，静态浏览与纯色彩轮转时迭代开销为 `0 iter/f`。
-- **Oklab 等明度轮转着色**：在 Oklab 均匀色彩空间内做等感知明度相位轮转（附红橙色度限幅保护），只刷新屏幕级着色通道，避免色彩局部富集与泛红刺眼。
+- **单一世界连续双精度缩放（`float32` + 48-bit `df64`）**：摒弃多层交叉淡入淡出，缩放过程中始终精确放大同一个分形集合；围绕 6 组 16 位有效数字的 Misiurewicz / 排斥周期 / Wada / 切圆不动点，使用 CPU 锚定减法消除坐标扰动、`uCssH` 逻辑像素度量（与自适应 DPR 解耦）及按比例平滑递增的连续迭代预算，支持从 `× 0.28` 无级连续放缩至 `× 4.9e+11`（相机结构自身支持超越 `e+20` 的三进制标尺），配合 `torusOffset` / `foldAnchor` 实现无缝无限平移。
+- **双通道 `RGBA8` 静默缓存**：几何距离场写入离屏 FBO，仅在平移、缩放、视口变化或切换分形时重算（`dirty = true`）；移动端与超深缩放交互期间自适应降采样，松手 `95ms` 后自动精绘全分辨率底图，静态浏览与纯色彩轮转时迭代开销为 `0 iter/f`。
+- **Oklab 等明度轮转与白昼高对比护栏**：在 Oklab 均匀色彩空间内做等感知明度相位轮转（附红橙色度限幅保护），日间将线稿保持在清透亮瓷区间（`L ≈ 0.70–0.97`），并在关闭径向光晕的前提下于舞台与首页左侧文字上采用浅瓷字缘描边隔离（`paint-order: stroke fill`），确保所有分形模式下日间深墨字迹清晰锐利。
 
 ### 实现入口与资产清单
 
-- `docs/.vitepress/components/immersive/fractal-engine.ts`、`FractalCanvas.vue`：交互式 WebGL1 双通道分形画布，嵌入 `ImmersiveHomeStage.vue` 全屏舞台与 `HomeHero.vue` 首页首屏。
+- `docs/.vitepress/components/immersive/fractal-engine.ts`、`FractalCanvas.vue`：交互式 WebGL1 双通道分形画布，嵌入 `ImmersiveHomeStage.vue` 全屏舞台，并在 `HomeHero.vue` 通过 `<Teleport to=".Layout">` 作为标准首页的全视口固定实时背景（`100vw × 100dvh`）配合 Aero 磨砂玻璃面板呈现。
 - `docs/.vitepress/theme/visual-styles.ts`、`immersive-home.ts`：分形版本、描述与 6 组分形场景清单。
 - `docs/.vitepress/theme/styles/paper-coast.css`、`appearance-motion.css`：铋晶矿脉昼夜色板与 `seagull-fractal-iris` 菱形虹膜转场。
 - `docs/public/logo-fractal.svg`：64×64 阿波罗尼斯切圆与科赫六芒分形徽章。

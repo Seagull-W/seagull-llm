@@ -20,16 +20,10 @@ function enterImmersive() {
   <footer class="home-colophon" :data-index="style.iconSet" aria-label="首页结尾">
     <FilmClosingScene v-if="style.iconSet === 'cinema'" />
 
-    <div v-else-if="style.iconSet === 'paper'" class="closing-panorama paper-closing-scene">
-      <picture>
-        <source :media="heroMobileMedia" :srcset="withBase(closingImageFor(style, isDark, true))" width="720" height="295" />
-        <img :src="withBase(closingImageFor(style, isDark))" width="1680" height="520" loading="lazy" decoding="async" fetchpriority="low" alt="" />
-      </picture>
-      <div class="closing-overlay fractal-closing-overlay">
-        <img class="closing-crest" :src="withBase(style.assets.logo)" width="34" height="34" alt="" />
-        <p class="closing-motto">自由探索、坚韧前行、始终热爱</p>
-        <small>Explore Freely · Persevere · Stay Passionate</small>
-      </div>
+    <div v-else-if="style.iconSet === 'paper'" class="fractal-colophon-card">
+      <img class="closing-crest" :src="withBase(style.assets.logo)" width="34" height="34" alt="" />
+      <p class="closing-motto">自由探索、坚韧前行、始终热爱</p>
+      <small>Explore Freely · Persevere · Stay Passionate</small>
     </div>
 
     <div v-else-if="style.iconSet === 'pixel'" class="closing-panorama mh-closing-scene">
@@ -80,16 +74,25 @@ function enterImmersive() {
   width: 100%;
   height: auto;
 }
-html[data-visual-style]:not([data-visual-style='paper-coast']) .paper-closing-scene { display: none; }
-.paper-closing-scene { height: clamp(190px, 24vw, 260px); }
-.paper-closing-scene picture, .paper-closing-scene picture > img { height: 100%; object-fit: cover; }
-.fractal-closing-overlay {
+.fractal-colophon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: clamp(26px, 3.6vw, 40px) 20px;
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid var(--ui-edge);
+  background: color-mix(in srgb, var(--vp-c-bg-alt) 78%, transparent);
+  background-image: var(--ui-aero-sheen);
+  -webkit-backdrop-filter: var(--ui-aero-blur);
+  backdrop-filter: var(--ui-aero-blur);
+  box-shadow: var(--ui-sheen), var(--ui-shadow-sm);
   color: var(--vp-c-text-1);
-  text-shadow: none;
+  text-align: center;
 }
-.dark .fractal-closing-overlay {
-  color: #f3f1fb;
-  text-shadow: 0 2px 12px rgba(4, 3, 12, 0.72);
+.fractal-colophon-card .closing-motto {
+  color: var(--vp-c-text-1);
 }
 
 .mh-closing-scene {
