@@ -87,6 +87,12 @@ html[data-appearance-motion='cinema']::view-transition-new(seagull-film-frame) {
   html[data-appearance-motion='grace']::view-transition-new(root) {
     animation: seagull-grace-arch 620ms cubic-bezier(.32,.08,.23,1) both;
   }
+  html[data-appearance-motion='pigment']::view-transition-new(root) {
+    animation: seagull-pigment-stain 520ms cubic-bezier(.2,.7,.2,1) both;
+  }
+  html[data-appearance-motion='pigment-flip']::view-transition-new(root) {
+    animation: seagull-pigment-flip 360ms cubic-bezier(.4,0,.2,1) both;
+  }
 }
 
 @keyframes grace-moon-reveal {
@@ -125,4 +131,12 @@ html[data-appearance-motion='cinema']::view-transition-new(seagull-film-frame) {
 @keyframes seagull-frame-dissolve {
   from { opacity: 0; }
   to   { opacity: 1; }
+}
+@keyframes seagull-pigment-stain {
+  from { clip-path: circle(0 at var(--pigment-x, 50%) var(--pigment-y, 50%)); }
+  to   { clip-path: circle(150vmax at var(--pigment-x, 50%) var(--pigment-y, 50%)); }
+}
+@keyframes seagull-pigment-flip {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0); }
 }

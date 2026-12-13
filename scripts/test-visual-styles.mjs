@@ -9,7 +9,8 @@ import { runInNewContext } from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import sharp from 'sharp'
 import { closingImageFor, gracePortraitMedia, hasHomeSearch, heroImageFor, heroMediaFor, pageArtPreload, visualStyles, resolveVisualStyle, visualStyleBoot } from '../docs/.vitepress/theme/visual-styles.ts'
-import { homeModeBoot, immersiveSceneImages, immersiveScenes, resolveHomeMode } from '../docs/.vitepress/theme/immersive-home.ts'
+import { homeModeBoot, immersiveSceneImages, immersiveScenes, pigmentBoot, resolveHomeMode } from '../docs/.vitepress/theme/immersive-home.ts'
+import { defaultPigment, pigments, pigmentScenePrefix } from '../docs/.vitepress/theme/pigment.ts'
 import { pixelArtPalettes, pixelDaylightMatrix } from '../docs/.vitepress/theme/pixel-daylight.ts'
 import { paperSectionArtwork, pixelSectionArtwork } from '../docs/.vitepress/components/section-artwork.ts'
 import { FRACTAL_DEFS, createCamera, formatMagnification, panCamera, phaseAt, zoomCameraAt } from '../docs/.vitepress/components/immersive/fractal-engine.ts'
@@ -138,6 +139,10 @@ test('the home head preloads exactly the picture selected for the saved style, s
         const document = { createElement: name => ({ name }), head: { appendChild: link => links.push(link) } }
         const localStorage = { getItem: key => key === 'seagull-visual-style' ? style.id : dark ? 'dark' : 'light' }
         runInNewContext(pageArtPreload(base), { document, localStorage, matchMedia: query => ({ matches: query === heroMediaFor(style) && mobile }) })
+        if (style.iconSet === 'pigment') {
+          assert.equal(links.length, 0, 'pigment uses pure CSS fields and preloads no image')
+          continue
+        }
         assert.equal(links.length, 1)
         assert.equal(links[0].rel, 'preload')
         assert.equal(links[0].as, 'image')
@@ -309,6 +314,10 @@ test('every visual style has deployable multi-scene immersive homepresets includ
       const defIds = FRACTAL_DEFS.map(def => def.id)
       const sceneIds = list.map(scene => scene.fractalId)
       assert.deepEqual(new Set(sceneIds), new Set(defIds), 'fractal scenes cover all FRACTAL_DEFS')
+    } else if (id === 'pigment') {
+      assert.equal(list.length, 6, 'pigment has 6 historical colour scenes')
+      assert.ok(list.every(scene => scene.kind === 'pigment'), 'pigment scenes use pure colour field mode')
+      assert.deepEqual(list.map(scene => scene.id), pigments.map(item => pigmentScenePrefix + item.id))
     } else {
       assert.ok(list.some(scene => scene.kind === 'hybrid'), `${id}: hybrid scene`)
       assert.ok(list.some(scene => scene.kind === 'shader' || scene.kind === 'sculpture'), `${id}: generative/sculpture scene`)
@@ -327,6 +336,19 @@ test('every visual style has deployable multi-scene immersive homepresets includ
   const blockedDoc = { documentElement: { dataset: {} } }
   runInNewContext(homeModeBoot, { document: blockedDoc, localStorage: { getItem() { throw new Error('blocked') } } })
   assert.equal(blockedDoc.documentElement.dataset.homeMode, 'immersive')
+  for (const [stored, expected] of [
+    ...pigments.map(item => [JSON.stringify({ pigment: pigmentScenePrefix + item.id }), item.id]),
+    [JSON.stringify({ pigment: 'pigment-unknown' }), defaultPigment],
+    ['not-json', defaultPigment],
+    [null, defaultPigment],
+  ]) {
+    const doc = { documentElement: { dataset: {} } }
+    runInNewContext(pigmentBoot, { document: doc, localStorage: { getItem: () => stored } })
+    assert.equal(doc.documentElement.dataset.pigment, expected)
+  }
+  const blockedPigmentDoc = { documentElement: { dataset: {} } }
+  runInNewContext(pigmentBoot, { document: blockedPigmentDoc, localStorage: { getItem() { throw new Error('blocked') } } })
+  assert.equal(blockedPigmentDoc.documentElement.dataset.pigment, defaultPigment)
 })
 
 test('paper-coast fractal style registers 2K hero, 6 distinct fractals, Base-3 infinite camera, and 8 fractal SVG artworks', async () => {

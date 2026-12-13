@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="zh-CN" data-pigment="klein">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pigment 设计原型</title>
+<link rel="stylesheet" href="./tokens.css">
+<script src="./tokens.js"></script>
+<style>
+/* ---------- 原型外壳（不属于设计） ---------- */
+.proto-bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 20px;background:#1b1b1b;color:#ddd;font:13px/1.4 system-ui,sans-serif}
+.proto-bar b{color:#fff;font-weight:600;margin-right:6px}
+.proto-bar .grp{display:flex;gap:6px;align-items:center}
+.proto-bar button{font:inherit;color:#ddd;background:#2a2a2a;border:1px solid #3a3a3a;border-radius:4px;padding:4px 10px;cursor:pointer}
+.proto-bar button[aria-pressed=true]{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+.proto-bar .sw{width:22px;height:22px;padding:0;border-radius:0;border:2px solid transparent}
+.proto-bar .sw[aria-pressed=true]{border-color:#fff;outline:1px solid #000}
+.proto-bar .hint{color:#888;margin-left:auto}
+
+/* ---------- 主题映射 ---------- */
+:root{
+  --serif:"Seagull Academic Serif","Noto Serif SC","Source Han Serif SC","Songti SC",Georgia,serif;
+  --sans:Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+  --radius:2px; --shadow:0 18px 48px -24px rgb(0 0 0 / .32);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{color-scheme:light}
+html.dark{color-scheme:dark}
+body{margin:0;background:var(--pg-bg);color:var(--pg-text-1);font:16px/1.8 var(--sans);transition:background-color .12s,color .12s}
+::selection{background:var(--pg-wash-strong);color:var(--pg-text-1)}
+a{color:var(--pg-ink);text-decoration:underline;text-decoration-color:var(--pg-wash-strong);text-decoration-thickness:1px;text-underline-offset:3px;transition:text-decoration-color .12s,color .12s}
+a:hover{text-decoration-color:var(--pg-ink)}
+:focus-visible{outline:2px solid var(--pg-ink);outline-offset:2px}
+.label{font:500 11.5px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--pg-text-3)}
+.serif{font-family:var(--serif)}
+.view{display:none}.view.on{display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+
+/* nav */
+.nav{position:sticky;top:44px;z-index:20;background:var(--pg-bg);border-bottom:1px solid var(--pg-divider)}
+.nav .wrap{display:flex;align-items:center;gap:22px;height:58px}
+.logo{display:flex;align-items:center;gap:10px;font:600 19px/1 var(--serif);color:var(--pg-text-1);text-decoration:none}
+.logo i{width:18px;height:18px;background:var(--pg-base);box-shadow:inset 0 0 0 1px var(--pg-field-edge)}
+.nav nav{display:flex;gap:18px;font-size:14px}
+.nav nav a{color:var(--pg-text-2);text-decoration:none}
+.nav nav a:hover,.nav nav a[aria-current]{color:var(--pg-text-1)}
+.nav nav a[aria-current]{box-shadow:inset 0 -2px 0 var(--pg-chip)}
+.nav .tools{margin-left:auto;display:flex;align-items:center;gap:6px}
+.search-entry{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;min-width:200px;border:1px solid var(--pg-divider);border-radius:var(--radius);background:var(--pg-bg-alt);color:var(--pg-text-3);font-size:13px;cursor:pointer}
+.search-entry kbd{margin-left:auto}
+kbd{font:500 11px/1 var(--mono);padding:3px 5px;border:1px solid var(--pg-divider);border-bottom-width:2px;border-radius:var(--radius);color:var(--pg-text-2);background:var(--pg-bg)}
+.icon-btn{width:36px;height:36px;display:grid;place-items:center;border:0;background:transparent;color:var(--pg-text-2);border-radius:var(--radius);cursor:pointer}
+.icon-btn:hover{background:var(--pg-bg-soft);color:var(--pg-text-1)}
+.sep{width:1px;height:20px;background:var(--pg-divider);margin:0 4px}
+.chips-stack{display:flex}
+.chips-stack i{width:9px;height:18px}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;background:var(--pg-chip);width:0}
+.view-article.on~.x{}
+
+/* buttons, tags */
+.btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:var(--radius);font:600 14px/1 var(--sans);text-decoration:none;cursor:pointer;border:1px solid transparent;transition:background-color .12s,border-color .12s,color .12s}
+.btn-primary{background:var(--pg-base);color:var(--pg-on);box-shadow:inset 0 0 0 1px var(--pg-field-edge)}
+.btn-primary:hover{background:color-mix(in oklab,var(--pg-base) 88%,var(--pg-text-1))}
+.btn-secondary{background:transparent;border-color:var(--pg-divider);color:var(--pg-text-1)}
+.btn-secondary:hover{border-color:var(--pg-ink);color:var(--pg-ink)}
+.btn-text{background:none;color:var(--pg-text-2);padding:0 6px}
+.btn-text:hover{color:var(--pg-ink)}
+.btn[disabled]{opacity:1;color:var(--pg-text-3);background:var(--pg-bg-soft);border-color:var(--pg-divider);cursor:not-allowed;box-shadow:none}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--pg-divider);border-radius:var(--radius);font-size:12.5px;color:var(--pg-text-2);background:transparent;text-decoration:none;cursor:pointer}
+.tag:hover{border-color:var(--pg-border-hover);color:var(--pg-text-1)}
+.tag[aria-pressed=true]{background:var(--pg-base);border-color:var(--pg-base);color:var(--pg-on);box-shadow:inset 0 0 0 1px var(--pg-field-edge)}
+.tag .n{font-family:var(--mono);font-size:11px;margin-left:6px;opacity:.75}
+
+/* ---------- 首页 ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:560px;border-bottom:1px solid var(--pg-divider)}
+.field{position:relative;background:var(--pg-base);color:var(--pg-on);padding:32px 40px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 0 0 0 1px var(--pg-field-edge);transform-origin:left center}
+.field .label{color:var(--pg-on-muted)}
+.field-name{font:600 clamp(56px,7vw,96px)/1 var(--serif);letter-spacing:.04em;margin:0}
+.field-en{font:500 15px/1.3 var(--sans);color:var(--pg-on-muted);margin-top:14px;letter-spacing:.02em}
+.field-meta{display:flex;gap:28px;margin-top:26px;font:500 13px/1.5 var(--mono);color:var(--pg-on)}
+.field-meta span small{display:block;color:var(--pg-on-muted);font-size:10.5px;letter-spacing:.1em}
+.hero-side{padding:56px 48px 40px;display:flex;flex-direction:column;gap:26px;background:var(--pg-bg)}
+.hero-side h1{font:600 44px/1.1 var(--serif);margin:0}
+.hero-side h1 small{display:block;font:400 17px/1.6 var(--serif);color:var(--pg-text-2);margin-top:12px}
+.specimen{border-top:1px solid var(--pg-text-1);padding-top:14px}
+.specimen p{margin:8px 0 0;color:var(--pg-text-2);font-size:15px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.index{margin-top:auto;border-top:1px solid var(--pg-divider);padding-top:14px}
+.index-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
+.index-row button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:0;background:none;padding:0;cursor:pointer;color:var(--pg-text-2);font:12.5px/1.3 var(--sans);text-align:left}
+.index-row button i{display:block;width:100%;height:36px;box-shadow:inset 0 0 0 1px rgb(127 127 127 / .18)}
+.index-row button small{font:500 10.5px var(--mono);color:var(--pg-text-3)}
+.index-row button:hover{color:var(--pg-text-1)}
+.index-row button[aria-checked=true]{color:var(--pg-text-1);font-weight:600}
+.index-row button[aria-checked=true] i{box-shadow:inset 0 0 0 1px rgb(127 127 127 / .18),0 3px 0 -0px var(--pg-bg),0 5px 0 0 var(--pg-text-1)}
+.home-block{padding:56px 0;border-bottom:1px solid var(--pg-divider)}
+.home-block h2{font:600 26px/1.3 var(--serif);margin:0 0 6px}
+.home-block .head{display:flex;align-items:baseline;gap:16px;margin-bottom:24px}
+.home-block .head a{margin-left:auto;font-size:14px}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:56px}
+.picks{list-style:none;margin:0;padding:0}
+.picks li{display:grid;grid-template-columns:44px 1fr;gap:4px 0;padding:14px 0 14px 14px;border-top:1px solid var(--pg-divider);position:relative}
+.picks li:last-child{border-bottom:1px solid var(--pg-divider)}
+.picks li.cur::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:var(--pg-chip)}
+.picks .no{font:500 13px/1.9 var(--mono);color:var(--pg-ink)}
+.picks a{color:var(--pg-text-1);text-decoration:none;font-weight:600}
+.picks a:hover{color:var(--pg-ink)}
+.picks .src{grid-column:2;font-size:13px;color:var(--pg-text-3)}
+.topic-switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.journal{list-style:none;margin:0;padding:0}
+.journal li{padding:12px 0;border-top:1px solid var(--pg-divider)}
+.journal .d{display:flex;align-items:center;gap:8px}
+.journal .d i{width:8px;height:8px;background:var(--pg-chip)}
+.journal a{color:var(--pg-text-1);text-decoration:none;font-size:15px}
+.journal a:hover{color:var(--pg-ink)}
+.sections{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--pg-divider);border-left:1px solid var(--pg-divider)}
+.sections a{display:flex;flex-direction:column;gap:10px;padding:22px 20px 24px;border-right:1px solid var(--pg-divider);border-bottom:1px solid var(--pg-divider);color:var(--pg-text-1);text-decoration:none;transition:background-color .12s}
+.sections a:hover{background:var(--pg-wash)}
+.sections a:hover h3{color:var(--pg-ink)}
+.sections h3{margin:4px 0 0;font:600 17px/1.35 var(--serif)}
+.sections p{margin:0;font-size:13px;color:var(--pg-text-2);line-height:1.6}
+.glyph{width:40px;height:40px;color:var(--pg-ink)}
+.glyph .solid{fill:var(--pg-chip)}
+.videos{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.video .thumb{aspect-ratio:16/9;background:var(--pg-bg-soft);border:1px solid var(--pg-divider);position:relative;display:grid;place-items:center;color:var(--pg-text-3);font:500 12px var(--mono)}
+.video .dur{position:absolute;right:8px;bottom:8px;background:var(--pg-base);color:var(--pg-on);font:600 11px/1 var(--mono);padding:4px 6px}
+.video h3{font-size:15px;margin:10px 0 2px;line-height:1.5}
+.closing{background:var(--pg-base);color:var(--pg-on);box-shadow:inset 0 0 0 1px var(--pg-field-edge)}
+.closing .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;padding-block:72px}
+.closing .label{color:var(--pg-on-muted)}
+.closing h2{font:600 40px/1.15 var(--serif);margin:10px 0 0}
+.closing p{color:var(--pg-on);font-size:15.5px;margin:0 0 22px}
+.swatch-row{display:flex;gap:0;flex-wrap:wrap}
+.swatch-row button{width:52px;height:52px;border:0;cursor:pointer;position:relative;outline-offset:3px}
+.swatch-row button[aria-checked=true]::after{content:"";position:absolute;inset:auto 0 -10px 0;height:3px;background:currentColor}
+.closing .swatch-row button{box-shadow:0 0 0 1px color-mix(in oklab,var(--pg-on) 35%,transparent)}
+footer{padding:28px 0 60px;color:var(--pg-text-3);font-size:13px}
+
+/* ---------- 栏目 ---------- */
+.dir-band{height:6px;background:var(--pg-base)}
+.dir-intro{display:grid;grid-template-columns:1fr 280px;gap:40px;align-items:stretch;padding:48px 0 40px;border-bottom:1px solid var(--pg-divider)}
+.dir-intro h1{font:600 40px/1.2 var(--serif);margin:8px 0 14px}
+.dir-intro p{color:var(--pg-text-2);margin:0;max-width:36em}
+.dir-art{background:var(--pg-wash);display:grid;place-items:center}
+.dir-art .glyph{width:150px;height:150px}
+.dir-art .glyph *{stroke-width:.9}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:36px 0 64px}
+.card{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid var(--pg-divider);border-radius:var(--radius);color:var(--pg-text-1);text-decoration:none;background:var(--pg-bg);transition:border-color .12s}
+.card:hover{border-color:var(--pg-ink)}
+.card:hover h3{color:var(--pg-ink)}
+.card h3{margin:0;font:600 17px/1.45 var(--serif)}
+.card p{margin:0;font-size:13.5px;color:var(--pg-text-2);line-height:1.65}
+.card .foot{margin-top:auto;display:flex;gap:10px;padding-top:10px}
+
+/* ---------- 文章 ---------- */
+.reader{display:grid;grid-template-columns:184px minmax(0,680px);gap:56px;justify-content:center;padding:40px 28px 80px}
+.toc{position:sticky;top:120px;align-self:start;font-size:13px}
+.position{border:1px solid var(--pg-divider);padding:10px 12px;margin-bottom:18px;background:var(--pg-bg-alt)}
+.position .now{font-weight:600;margin:4px 0 8px;line-height:1.45}
+.position .row{display:flex;gap:6px}
+.position .btn{height:28px;padding:0 8px;font-size:12px}
+.toc ol{list-style:none;margin:8px 0 0;padding:0;border-left:1px solid var(--pg-divider)}
+.toc li a{display:block;padding:5px 0 5px 12px;margin-left:-1px;color:var(--pg-text-2);text-decoration:none;border-left:2px solid transparent;line-height:1.5}
+.toc li a:hover{color:var(--pg-text-1)}
+.toc li a.cur{color:var(--pg-text-1);border-left-color:var(--pg-chip);font-weight:600}
+.toc li.sub a{padding-left:24px;font-size:12.5px}
+.ctx{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--pg-text-2)}
+.ctx .crumb a{color:var(--pg-text-2);text-decoration:none}
+.ctx .crumb a:hover{color:var(--pg-ink)}
+.doc h1{font:600 36px/1.3 var(--serif);margin:14px 0 12px}
+.doc .deck{font-size:17px;color:var(--pg-text-2);margin:0 0 20px}
+.doc .tags{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:28px;border-bottom:1px solid var(--pg-divider)}
+.doc h2{position:relative;font:600 24px/1.4 var(--serif);margin:52px 0 16px}
+.doc h2::before{content:"";position:absolute;left:-22px;top:.55em;width:8px;height:8px;background:var(--pg-chip)}
+.doc h3{font-size:18px;margin:32px 0 10px}
+.doc p{margin:0 0 1.15em}
+code{font:13.5px var(--mono);background:var(--pg-bg-soft);padding:2px 5px;border-radius:var(--radius)}
+blockquote{margin:1.4em 0;padding:2px 0 2px 18px;border-left:2px solid var(--pg-ink-soft);color:var(--pg-text-2)}
+/* 讲义框（lecture-box）：定义、定理、证明/注记 */
+.lbox{margin:1.4em 0;padding:14px 18px;font-size:15.5px;line-height:1.8}
+.lbox .lt{display:block;margin-bottom:4px;font:600 12px/1.4 var(--mono);letter-spacing:.06em;color:var(--pg-ink)}
+.lbox .lt b{font:600 15px var(--serif);letter-spacing:0;color:var(--pg-text-1);margin-left:8px}
+.lbox p{margin:0}
+.definitionbox{background:var(--pg-bg-alt);box-shadow:inset 2px 0 0 var(--pg-chip)}
+.definitionbox+.definitionbox{margin-top:-1.4em;border-top:1px solid var(--pg-divider)}
+.theorembox{border:1px solid var(--pg-divider);border-top:2px solid var(--pg-text-1)}
+.theorembox p{font-style:italic}
+.proofbox{padding:4px 0 4px 18px;border-left:1px solid var(--pg-divider);color:var(--pg-text-2)}
+.proofbox .lt{color:var(--pg-text-2)}
+.proofbox p::after{content:"";display:inline-block;width:.6em;height:.6em;margin-left:.5em;background:var(--pg-chip);vertical-align:-.02em}
+.compare{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--pg-divider);margin:1.4em 0}
+.compare>div{padding:14px 16px;font-size:14.5px;line-height:1.7}
+.compare>div+div{border-left:1px solid var(--pg-divider)}
+.compare .label{display:block;margin-bottom:6px;color:var(--pg-text-1)}
+.compare p{margin:0;color:var(--pg-text-2)}
+.callout{display:grid;grid-template-columns:22px 1fr;gap:2px 10px;padding:14px 16px;margin:1.4em 0;background:var(--pg-bg-alt);border-left:2px solid var(--pg-divider);font-size:15px;line-height:1.7}
+.callout svg{width:14px;height:14px;margin-top:5px;color:var(--pg-text-1)}
+.callout b{font-size:13px;letter-spacing:.04em}
+.callout p{grid-column:2;margin:0;color:var(--pg-text-2)}
+.callout.tip{border-left-color:var(--pg-ink)}.callout.tip svg{color:var(--pg-ink)}
+.callout.danger{border-left:4px solid var(--pg-text-1);background:var(--pg-bg-soft)}
+.callout.danger p{color:var(--pg-text-1)}
+pre{margin:1.4em 0;padding:16px 18px;background:var(--pg-bg-alt);border:1px solid var(--pg-divider);border-radius:var(--radius);overflow:auto;font:13.5px/1.7 var(--mono);color:var(--pg-text-1);position:relative}
+pre .lang{position:absolute;right:10px;top:6px}
+pre .k{color:var(--pg-ink);font-weight:700}pre .s{color:var(--pg-ink-soft)}pre .n{color:var(--pg-ink-strong)}pre .c{color:var(--pg-text-3);font-style:italic}pre .f{color:var(--pg-text-1);font-weight:600}
+.table{overflow-x:auto;margin:1.4em 0}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{font:500 11.5px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--pg-text-2);text-align:left;padding:8px 12px;border-bottom:1px solid var(--pg-text-1)}
+td{padding:9px 12px;border-bottom:1px solid var(--pg-divider)}
+td.num{text-align:right;font-family:var(--mono)}
+tbody tr:hover{background:var(--pg-wash)}
+tr.best td{font-weight:600}
+tr.best td:first-child{box-shadow:inset 3px 0 0 var(--pg-chip)}
+figure{margin:1.8em 0}
+figure .plot{border:1px solid var(--pg-divider);background:var(--pg-bg);padding:16px}
+figcaption{font-size:13.5px;color:var(--pg-text-2);margin-top:10px}
+figcaption b{font:600 12px var(--mono);color:var(--pg-ink);margin-right:8px;letter-spacing:.06em}
+.math{text-align:center;font:italic 19px/1.6 "Latin Modern Math","Cambria Math",Georgia,serif;margin:1.4em 0;color:var(--pg-text-1)}
+.math .eq{float:right;font:13px var(--mono);font-style:normal;color:var(--pg-text-3);margin-top:4px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--pg-divider)}
+.flow div{padding:14px;border-right:1px solid var(--pg-divider);font-size:13.5px;line-height:1.55}
+.flow div:last-child{border-right:0}
+.flow i{display:inline-grid;place-items:center;width:20px;height:20px;background:var(--pg-base);color:var(--pg-on);font:600 11px var(--mono);font-style:normal;margin-bottom:8px;box-shadow:inset 0 0 0 1px var(--pg-field-edge)}
+.flow strong{display:block;margin-bottom:2px}
+.flow span{color:var(--pg-text-2)}
+details{border:1px solid var(--pg-divider);border-radius:var(--radius);margin:1.4em 0}
+summary{padding:10px 14px;cursor:pointer;font-weight:600;font-size:14.5px;list-style:none;display:flex;gap:10px;align-items:center}
+summary::before{content:"+";font:600 14px var(--mono);color:var(--pg-ink);width:12px}
+details[open] summary::before{content:"−"}
+details[open] summary{border-bottom:1px solid var(--pg-divider)}
+details .in{padding:12px 14px;color:var(--pg-text-2);font-size:14.5px}
+.ramp{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--pg-text-2);margin-top:8px}
+.ramp span{display:flex;align-items:center;gap:6px}
+.ramp i{width:12px;height:12px}
+.related{margin-top:64px;padding-top:28px;border-top:1px solid var(--pg-text-1)}
+.related .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.rcard{border:1px solid var(--pg-divider);border-top:3px solid var(--pg-base);padding:14px;color:var(--pg-text-1);text-decoration:none;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
+.rcard:hover{border-color:var(--pg-ink);border-top-color:var(--pg-base)}
+.rcard b{font-family:var(--serif)}
+
+/* ---------- 浮层与控件 ---------- */
+.sheet{padding:40px 0 80px}
+.sheet h2{font:600 24px/1.3 var(--serif);margin:48px 0 6px}
+.sheet .sub{color:var(--pg-text-2);margin:0 0 20px;font-size:14.5px}
+.stage{position:relative;background:color-mix(in oklab,var(--pg-text-1) 34%,transparent);padding:48px 24px;display:flex;justify-content:center;gap:32px;flex-wrap:wrap;align-items:flex-start}
+.dialog{width:min(560px,100%);background:var(--pg-bg);border:1px solid var(--pg-divider);border-top:4px solid var(--pg-base);border-radius:var(--radius);box-shadow:var(--shadow)}
+.dialog .q{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--pg-divider);font-size:16px}
+.dialog .q span{flex:1}
+.dialog .q .caret{display:inline-block;width:1.5px;height:18px;background:var(--pg-ink);vertical-align:-3px;margin-left:1px}
+.results{list-style:none;margin:0;padding:8px}
+.results li{padding:10px 12px;border-radius:var(--radius);display:grid;gap:2px}
+.results li.act{background:var(--pg-bg-soft);box-shadow:inset 2px 0 0 var(--pg-chip)}
+.results .t{font-weight:600;font-size:14.5px}
+.results .p{font-size:13px;color:var(--pg-text-2)}
+mark{background:var(--pg-wash-strong);color:inherit;padding:0 1px}
+.dialog .keys{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--pg-divider);font-size:12px;color:var(--pg-text-3)}
+.switcher{width:min(440px,100%);background:var(--pg-bg);border:1px solid var(--pg-divider);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.covers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cover{aspect-ratio:3/4;border:1px solid var(--pg-divider);display:flex;flex-direction:column;justify-content:flex-end;padding:8px;font-size:12px;color:var(--pg-text-2);background:var(--pg-bg-soft)}
+.cover.sel{outline:2px solid var(--pg-ink);outline-offset:2px}
+.cover.pg{background:var(--pg-base);color:var(--pg-on);border-color:var(--pg-field-edge)}
+.cover.pg b{font:600 22px/1.1 var(--serif);margin-bottom:auto;padding-top:4px}
+.cover.pg small{font:500 10px var(--mono);color:var(--pg-on-muted)}
+.switcher .swatch-row{margin-top:20px;justify-content:space-between}
+.switcher .swatch-row button{width:calc((100% - 0px)/6);height:40px;color:var(--pg-text-1)}
+.switcher .names{display:flex;justify-content:space-between;margin-top:14px;font-size:11.5px;color:var(--pg-text-2)}
+.switcher .names span{width:16.6%;text-align:center}
+.drawer{width:300px;background:var(--pg-bg);border:1px solid var(--pg-divider);box-shadow:var(--shadow);padding:16px}
+.grid-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.box{border:1px solid var(--pg-divider);padding:16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.box .label{margin-bottom:2px}
+.input{height:36px;width:100%;border:1px solid var(--pg-divider);border-radius:var(--radius);background:var(--pg-bg);color:var(--pg-text-1);padding:0 10px;font:14px var(--sans)}
+.input:focus{outline:2px solid var(--pg-ink);outline-offset:1px;border-color:transparent}
+.toggle{display:inline-flex;border:1px solid var(--pg-divider);border-radius:var(--radius)}
+.toggle button{border:0;background:none;color:var(--pg-text-2);padding:6px 12px;font:13px var(--sans);cursor:pointer}
+.toggle button[aria-pressed=true]{background:var(--pg-text-1);color:var(--pg-bg)}
+.matrix{width:100%;border-collapse:collapse;font-size:12px}
+.matrix th{font-size:10.5px;padding:6px 4px;border-bottom:1px solid var(--pg-divider)}
+.matrix td{padding:4px;border-bottom:0}
+.matrix td.name{font-weight:600;white-space:nowrap;padding-right:12px}
+.matrix .cell{height:34px;min-width:44px;display:flex;align-items:flex-end;padding:3px 4px;font:10px/1 var(--mono);border:1px solid rgb(127 127 127 / .18)}
+.matrix tbody tr:hover{background:none}
+
+@media(max-width:860px){
+  .nav nav,.search-entry span,.search-entry kbd,.nav .sep{display:none}.search-entry{min-width:0}
+  .nav .wrap{gap:12px;padding:0 16px}.wrap{padding:0 16px}
+  .hero{grid-template-columns:minmax(0,1fr)}.field{min-height:min(52vh,420px);padding:24px}.hero-side{padding:32px 16px;min-width:0}
+  .index-row{grid-template-columns:repeat(3,1fr);row-gap:14px}
+  .two,.closing .wrap,.dir-intro{grid-template-columns:minmax(0,1fr)}
+  .sections{grid-template-columns:repeat(2,1fr)}.videos,.cards,.related .grid{grid-template-columns:1fr}
+  .proto-bar .hint{display:none}.proto-bar{padding:8px 12px}
+  .reader{grid-template-columns:minmax(0,1fr);padding:24px 16px 60px}.toc{display:none}
+  .math{overflow-x:auto;font-size:16px}.math .eq{float:none;display:block}
+  .doc h2::before{position:static;display:inline-block;vertical-align:.18em;margin-right:10px}.flow{grid-template-columns:1fr 1fr}
+}
+
+/* ---------- 沉浸首页 ---------- */
+body.is-stage .nav{display:none}
+.im{position:relative;height:calc(100vh - 44px);min-height:560px;overflow:hidden;background:var(--pg-bg);color:var(--pg-on);cursor:pointer;user-select:none}
+.im-field{position:absolute;inset:0;background:var(--pg-base);transition:inset .36s var(--ease)}
+/* 夜间：颜料不变，收成悬在暗处的一块色面（展柜） */
+.dark .im{color:var(--pg-text-1)}
+.dark .im-field{inset:9% 7% 15% 46%;box-shadow:inset 0 0 0 1px var(--pg-field-edge)}
+.im-brand{position:absolute;left:24px;top:22px;width:34px;height:34px;display:grid;place-items:center;border:1px solid color-mix(in oklab,currentColor 45%,transparent);background:transparent;border-radius:var(--radius);cursor:pointer;color:inherit}
+.im-brand i{width:14px;height:14px;background:currentColor}
+.im-dock{position:absolute;right:24px;top:22px;display:flex;gap:8px;align-items:center}
+.im-dock-tag{font:500 12px/1 var(--mono);letter-spacing:.08em;margin-right:4px;opacity:.85}
+.im-orb{width:38px;height:38px;display:grid;place-items:center;border:1px solid color-mix(in oklab,currentColor 45%,transparent);background:transparent;color:inherit;border-radius:var(--radius);cursor:pointer;transition:background-color .12s}
+.im-orb:hover{background:color-mix(in oklab,currentColor 12%,transparent)}
+.im-orb-strip{display:flex;width:18px;height:18px;box-shadow:0 0 0 1px color-mix(in oklab,currentColor 50%,transparent)}.im-orb-strip i{flex:1}
+.im-fore{position:absolute;left:clamp(24px,6vw,88px);top:50%;transform:translateY(-58%);max-width:420px;pointer-events:none}
+.im-fore a{pointer-events:auto}
+.im-wordmark{margin:0;font:600 clamp(48px,6vw,76px)/1 var(--serif);letter-spacing:.02em;color:inherit}
+.im-wordmark .e{display:inline-block;transform:translateY(.12em)}
+.im-wordmark .a{display:inline-block;font-size:.7em;transform:translateY(-.32em)}
+.im-motto{margin:16px 0 0;font:400 17px/1.6 var(--serif);letter-spacing:.18em;color:inherit;opacity:.92}
+.im-rule{width:72px;height:1px;background:currentColor;opacity:.6;margin:26px 0 18px}
+.im-actions{display:grid;gap:4px;width:200px}
+.im-actions a{display:grid;grid-template-columns:18px 1fr auto;align-items:center;height:30px;color:inherit;text-decoration:none;font:500 13px/1 var(--mono);letter-spacing:.2em;opacity:.88}
+.im-actions a:hover{opacity:1}
+.im-actions a:hover i{background:currentColor}
+.im-actions i{width:7px;height:7px;border:1px solid currentColor}
+.im-actions a.is-primary i{background:currentColor}
+.im-actions em{font-style:normal;letter-spacing:0;font-size:12px;opacity:.75}
+.im-specimen{position:absolute;left:clamp(24px,6vw,88px);bottom:28px;display:flex;gap:22px;font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.78}
+.im-caption{position:absolute;right:28px;bottom:24px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.im-caption-text{display:flex;gap:10px;align-items:baseline;font-size:13px}
+.im-caption-text strong{font:600 15px var(--serif);letter-spacing:.06em}
+.im-caption-text span{font:500 11.5px var(--mono);opacity:.8}
+.im-dots{display:flex;gap:4px}
+.im-dot{position:relative;width:30px;height:24px;border:0;background:none;padding:0;cursor:pointer;transition:width .2s var(--ease)}
+.im-dot::before{content:"";position:absolute;left:0;right:0;top:9px;height:6px;background:var(--dot);box-shadow:0 0 0 1px color-mix(in oklab,currentColor 38%,transparent)}
+.im-dot.is-active{width:44px}
+.im-dot.is-active::before{top:7px;height:10px;box-shadow:0 0 0 1.5px currentColor}
+.im-dot:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.cover-strip{display:flex;height:8px;margin:6px 0 4px}.cover-strip i{flex:1}
+@media(max-width:860px){
+  .im-fore{top:18%;transform:none}.dark .im-field{inset:58% 6% 16% 6%}
+  .im-specimen{display:none}.im-caption{right:50%;transform:translateX(50%);bottom:14px;align-items:center}
+}
+
+/* motion */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+@keyframes lay{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.arrive .field,.arrive .dir-band{animation:lay .42s var(--ease) both}
+.arrive .hero-side,.arrive .dir-intro>div:first-child,.arrive .doc{animation:rise .3s .12s var(--ease) both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="is-stage">
+
+<div class="proto-bar" role="toolbar" aria-label="原型控制">
+  <span class="grp"><b>Pigment 原型</b></span>
+  <span class="grp" id="proto-sw" aria-label="子风格"></span>
+  <span class="grp"><button id="proto-dark" aria-pressed="false">夜间</button></span>
+  <span class="grp" id="proto-views">
+    <button data-view="stage" aria-pressed="true">沉浸首页</button>
+    <button data-view="home" aria-pressed="false">标准首页</button>
+    <button data-view="section" aria-pressed="false">栏目</button>
+    <button data-view="article" aria-pressed="false">文章</button>
+    <button data-view="ui" aria-pressed="false">浮层与控件</button>
+    <button data-view="palette" aria-pressed="false">色板总表</button>
+  </span>
+  <span class="hint">键盘 1–6 或 ] 换色 · D 切昼夜</span>
+</div>
+
+<header class="nav">
+  <div class="wrap" style="position:relative">
+    <a class="logo" href="#"><i></i>Seagull</a>
+    <nav><a href="#" aria-current="page">栏目</a><a href="#">标签</a><a href="#">每日调研</a><a href="#">视频</a></nav>
+    <div class="tools">
+      <div class="search-entry" role="button" tabindex="0"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg><span>搜索文章与笔记</span><kbd>Ctrl K</kbd></div>
+      <span class="sep"></span>
+      <button class="icon-btn" title="风格手册" aria-label="风格手册"><span class="chips-stack" id="nav-chips"></span></button>
+      <button class="icon-btn" id="nav-dark" title="切换昼夜" aria-label="切换昼夜"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="12" height="12"/><path d="M9 3v12" /><path d="M9 3h6v12H9z" fill="currentColor"/></svg></button>
+    </div>
+    <div class="progress" id="progress"></div>
+  </div>
+</header>
+
+<!-- ============ 沉浸首页 ============ -->
+<main class="view on" id="v-stage">
+  <section class="im" aria-label="Pigment 全画幅首页">
+    <div class="im-field" aria-hidden="true"></div>
+    <button class="im-brand" aria-label="Seagull"><i></i></button>
+    <div class="im-dock" role="toolbar" aria-label="沉浸首页快捷控制">
+      <span class="im-dock-tag">Pigment</span>
+      <button class="im-orb" title="风格星环" aria-label="展开风格星环（当前：Pigment）"><span class="im-orb-strip" data-strip></span></button>
+      <button class="im-orb" id="im-dark" title="切换昼夜" aria-label="切换昼夜"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="12" height="12"/><path d="M9 3h6v12H9z" fill="currentColor"/></svg></button>
+      <button class="im-orb" data-view="home" title="标准首页" aria-label="切换为标准内容首页"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10"/><path d="M8 3v10"/></svg></button>
+    </div>
+    <div class="im-fore">
+      <h1 class="im-wordmark" aria-label="SEAGULL">S<span class="e">E</span><span class="a">A</span>GULL</h1>
+      <p class="im-motto">自由探索、坚韧前行、始终热爱</p>
+      <div class="im-rule"></div>
+      <nav class="im-actions" aria-label="首页快捷入口">
+        <a href="#" class="is-primary" data-view="home"><i></i>HOME<em>↗</em></a>
+        <a href="#" data-view="section"><i></i>INDEX<em>11</em></a>
+        <a href="#"><i></i>ATLAS<em></em></a>
+        <a href="#" data-view="ui"><i></i>SEARCH<em>/</em></a>
+      </nav>
+    </div>
+    <div class="im-specimen">
+      <span data-t="no"></span><span data-t="en"></span><span data-t="base"></span><span data-t="year"></span>
+    </div>
+    <div class="im-caption">
+      <div class="im-caption-text"><strong id="im-cap-name"></strong><span id="im-cap-sub"></span></div>
+      <div class="im-dots" role="tablist" aria-label="切换颗料" data-dots></div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ 标准首页 ============ -->
+<main class="view" id="v-home">
+  <section class="hero">
+    <div class="field">
+      <div class="label" data-t="no"></div>
+      <div>
+        <h2 class="field-name" data-t="name"></h2>
+        <div class="field-en" data-t="en"></div>
+        <div class="field-meta">
+          <span><small>HEX</small><b data-t="base"></b></span>
+          <span><small>OKLCH</small><b data-t="oklch"></b></span>
+          <span><small>ERA</small><b data-t="year"></b></span>
+        </div>
+      </div>
+    </div>
+    <div class="hero-side">
+      <h1>Seagull<small>读论文、做笔记，把零散的理解慢慢搭成一座知识库。</small></h1>
+      <div class="specimen">
+        <div class="label">藏品说明 · <span data-t="origin"></span></div>
+        <p data-t="story"></p>
+      </div>
+      <div class="actions"><a class="btn btn-primary" href="#">开始阅读</a><a class="btn btn-secondary" href="#">按标签浏览</a></div>
+      <div class="index">
+        <div class="label">六种颜料 · 按年代</div>
+        <div class="index-row" role="radiogroup" aria-label="换一种颜料" data-index></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section class="home-block">
+      <div class="two">
+        <div>
+          <div class="head"><h2>专题选篇</h2><span class="label">04 / 12</span></div>
+          <div class="topic-switch">
+            <button class="tag" aria-pressed="true">强化学习的奖励</button><button class="tag" aria-pressed="false">推理时计算</button><button class="tag" aria-pressed="false">系统与内核</button><button class="btn btn-text" style="height:26px">换一题 →</button>
+          </div>
+          <ol class="picks">
+            <li class="cur"><span class="no">01</span><a href="#">奖励模型为什么会被“刷分”</a><span class="src">论文精读 · Reward Hacking</span></li>
+            <li><span class="no">02</span><a href="#">PPO 的裁剪目标到底限制了什么</a><span class="src">强化学习讲义 · 第 9 章</span></li>
+            <li><span class="no">03</span><a href="#">过程监督与结果监督的对照实验</a><span class="src">每日调研 · 12 月 09 日</span></li>
+            <li><span class="no">04</span><a href="#">从 Bradley–Terry 到 DPO</a><span class="src">CS336 · 第 15 讲</span></li>
+          </ol>
+        </div>
+        <div>
+          <div class="head"><h2>每日调研</h2><a href="#">全部归档</a></div>
+          <ul class="journal">
+            <li><div class="d"><i></i><span class="label">2026-12-13 · 最新</span></div><a href="#">长上下文检索中的位置偏差：三篇新工作的对照</a></li>
+            <li><div class="d"><span class="label">2026-12-12</span></div><a href="#">小模型蒸馏推理链：数据比结构更重要吗</a></li>
+            <li><div class="d"><span class="label">2026-12-11</span></div><a href="#">KV 缓存量化的误差会在哪一层累积</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-block">
+      <div class="head"><h2>栏目</h2><span class="label">08 sections</span></div>
+      <div class="sections" id="sections"></div>
+    </section>
+
+    <section class="home-block">
+      <div class="head"><h2>视频</h2><a href="#">全部视频</a></div>
+      <div class="videos">
+        <div class="video"><div class="thumb">原图封面，不着色<span class="dur">42:18</span></div><h3>Transformer 的注意力从哪里来</h3><span class="label">B 站 · 2026-11</span></div>
+        <div class="video"><div class="thumb">原图封面，不着色<span class="dur">27:05</span></div><h3>vLLM 的分页注意力</h3><span class="label">YouTube · 2026-10</span></div>
+        <div class="video"><div class="thumb">原图封面，不着色<span class="dur">1:03:40</span></div><h3>强化学习：从多臂老虎机开始</h3><span class="label">B 站 · 2026-09</span></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="closing">
+    <div class="wrap">
+      <div>
+        <div class="label">卷尾 · Colophon</div>
+        <h2>这一页的颜色：<span data-t="name"></span></h2>
+      </div>
+      <div>
+        <p data-t="story"></p>
+        <div class="swatch-row" role="radiogroup" aria-label="换一种颜料" data-swatches></div>
+      </div>
+    </div>
+  </section>
+  <footer class="wrap">Seagull · Pigment v0.2 设计原型 · 色值为历史颜料的屏幕近似</footer>
+</main>
+
+<!-- ============ 栏目 ============ -->
+<main class="view" id="v-section">
+  <div class="dir-band"></div>
+  <div class="wrap">
+    <section class="dir-intro">
+      <div>
+        <div class="ctx"><span class="crumb"><a href="#">首页</a> / 栏目</span><span class="label">32 篇 · 更新于 2026-12-10</span></div>
+        <h1>强化学习讲义</h1>
+        <p>从多臂老虎机、动态规划一路读到策略梯度与 PPO。每章保留原书的编号与公式，配一张阅读地图说明它在全书中的位置。</p>
+        <div style="display:flex;gap:6px;margin-top:20px;flex-wrap:wrap"><button class="tag" aria-pressed="true">全部<span class="n">32</span></button><button class="tag" aria-pressed="false">基础<span class="n">11</span></button><button class="tag" aria-pressed="false">表格方法<span class="n">9</span></button><button class="tag" aria-pressed="false">近似方法<span class="n">12</span></button></div>
+      </div>
+      <div class="dir-art"><svg class="glyph" data-glyph="rl-book" viewBox="0 0 40 40"></svg></div>
+    </section>
+    <div class="cards" id="cards"></div>
+  </div>
+</main>
+
+<!-- ============ 文章 ============ -->
+<main class="view" id="v-article">
+  <div class="reader">
+    <aside class="toc" aria-label="本页目录">
+      <div class="position">
+        <div class="label">第 03 / 06 节</div>
+        <div class="now">裁剪目标在限制什么</div>
+        <div class="row"><button class="btn btn-secondary">上一节</button><button class="btn btn-secondary">下一节</button></div>
+      </div>
+      <div class="label">本页目录</div>
+      <ol>
+        <li><a href="#">问题</a></li>
+        <li><a href="#">从策略梯度出发</a></li>
+        <li><a href="#" class="cur">裁剪目标在限制什么</a></li>
+        <li class="sub"><a href="#">比率与优势的四种组合</a></li>
+        <li><a href="#">实验对照</a></li>
+        <li><a href="#">小结</a></li>
+      </ol>
+    </aside>
+    <article class="doc">
+      <div class="ctx"><span class="crumb"><a href="#">强化学习讲义</a> / 第 9 章</span><span class="label">2026-12-08</span><span class="label">阅读 14 分钟</span></div>
+      <h1>PPO 的裁剪目标到底限制了什么</h1>
+      <p class="deck">裁剪常被说成“限制步长”，但它限制的是比率在优势方向上的收益。本文按优势正负与比率大小拆成四种情况，再用一组小实验对照。</p>
+      <div class="tags"><a class="tag" href="#">强化学习</a><a class="tag" href="#">策略梯度</a><a class="tag" href="#">PPO</a></div>
+
+      <h2>裁剪目标在限制什么</h2>
+      <p>记新旧策略的概率比为 <code>r_t(θ)</code>。原始目标对它没有约束，一次更新可能把比率推得很远；<a href="#">TRPO</a> 用 KL 约束解决这个问题，PPO 则把约束写进目标函数本身。</p>
+      <div class="math">L<sup>CLIP</sup>(θ) = 𝔼<sub>t</sub>[ min( r<sub>t</sub>(θ)Â<sub>t</sub>, clip(r<sub>t</sub>(θ), 1−ε, 1+ε)Â<sub>t</sub> ) ]<span class="eq">(9.4)</span></div>
+      <blockquote>裁剪并不阻止比率越过边界，只是越界之后梯度为零——这一点决定了它“悲观”的性质。</blockquote>
+
+      <div class="lbox definitionbox"><span class="lt">定义 9.1<b>概率比</b></span><p>r<sub>t</sub>(θ) = π<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) / π<sub>θ<sub>old</sub></sub>(a<sub>t</sub>|s<sub>t</sub>)，即新旧策略在同一动作上的概率之比。</p></div>
+      <div class="lbox definitionbox"><span class="lt">定义 9.2<b>裁剪函数</b></span><p>clip(x, 1−ε, 1+ε) 把 x 截断到区间 [1−ε, 1+ε] 内。</p></div>
+      <div class="lbox theorembox"><span class="lt">命题 9.3<b>悲观下界</b></span><p>对任意 θ，L<sup>CLIP</sup>(θ) 不大于未裁剪的代理目标，且二者在 θ = θ<sub>old</sub> 处取值与一阶导数相同。</p></div>
+      <div class="lbox proofbox"><span class="lt">证明</span><p>min 的两项在 r = 1 时相等；按 Â 的符号分别讨论，裁剪项只会在比率越界的一侧取得更小值。</p></div>
+
+      <div class="compare">
+        <div><span class="label">TRPO</span><p>KL 散度作硬约束，每步解带约束的优化问题，需要共轭梯度。</p></div>
+        <div><span class="label">PPO</span><p>把约束写进目标，用一阶优化器多轮小批量更新即可。</p></div>
+      </div>
+
+      <h3>比率与优势的四种组合</h3>
+      <div class="table"><table>
+        <thead><tr><th>优势 Â</th><th>比率 r</th><th>min 取到</th><th style="text-align:right">梯度</th></tr></thead>
+        <tbody>
+          <tr><td>Â &gt; 0</td><td>r &lt; 1+ε</td><td>未裁剪项</td><td class="num">≠ 0</td></tr>
+          <tr><td>Â &gt; 0</td><td>r ≥ 1+ε</td><td>裁剪项</td><td class="num">0</td></tr>
+          <tr><td>Â &lt; 0</td><td>r &gt; 1−ε</td><td>未裁剪项</td><td class="num">≠ 0</td></tr>
+          <tr><td>Â &lt; 0</td><td>r ≤ 1−ε</td><td>裁剪项</td><td class="num">0</td></tr>
+        </tbody>
+      </table></div>
+
+      <pre><span class="label lang">python</span><span class="c"># 裁剪后的代理目标</span>
+<span class="k">def</span> <span class="f">clipped_objective</span>(ratio, adv, eps=<span class="n">0.2</span>):
+    unclipped = ratio * adv
+    clipped = torch.<span class="f">clamp</span>(ratio, <span class="n">1</span> - eps, <span class="n">1</span> + eps) * adv
+    <span class="k">return</span> torch.<span class="f">min</span>(unclipped, clipped).<span class="f">mean</span>()  <span class="c"># 取悲观下界</span>
+log.<span class="f">info</span>(<span class="s">"surrogate=%.4f"</span>, value)</pre>
+
+      <h2>实验对照</h2>
+      <p>在 CartPole 与 HalfCheetah 上比较三种设置，每组 5 个随机种子，报告最终回报的均值。</p>
+      <div class="table"><table>
+        <thead><tr><th>设置</th><th style="text-align:right">CartPole</th><th style="text-align:right">HalfCheetah</th><th style="text-align:right">KL 均值</th></tr></thead>
+        <tbody>
+          <tr><td>无裁剪</td><td class="num">412.6</td><td class="num">1 803</td><td class="num">0.091</td></tr>
+          <tr class="best"><td>裁剪 ε = 0.2</td><td class="num">498.1</td><td class="num">2 417</td><td class="num">0.012</td></tr>
+          <tr><td>KL 惩罚 β = 1</td><td class="num">471.3</td><td class="num">2 106</td><td class="num">0.018</td></tr>
+        </tbody>
+      </table></div>
+
+      <figure>
+        <div class="plot"><svg viewBox="0 0 600 200" width="100%" role="img" aria-label="三条回报曲线">
+          <g stroke="var(--pg-divider)" stroke-width="1" fill="none"><path d="M40 20V170H590"/><path d="M40 120H590M40 70H590" stroke-dasharray="2 4"/></g>
+          <path d="M40 165C120 150 180 120 260 100S420 70 590 62" fill="none" stroke="var(--pg-text-3)" stroke-width="2" stroke-dasharray="5 4"/>
+          <path d="M40 165C120 140 190 95 270 70S430 40 590 34" fill="none" stroke="var(--pg-ink)" stroke-width="2.5"/>
+          <path d="M40 165C120 146 190 110 270 86S430 54 590 48" fill="none" stroke="var(--pg-ink-soft)" stroke-width="2"/>
+          <g font-family="JetBrains Mono,monospace" font-size="11" fill="var(--pg-text-3)"><text x="40" y="188">0</text><text x="560" y="188">1M</text></g>
+        </svg>
+        <div class="ramp"><span><i style="background:var(--pg-ink)"></i>裁剪 ε=0.2</span><span><i style="background:var(--pg-ink-soft)"></i>KL 惩罚</span><span><i style="background:var(--pg-text-3)"></i>无裁剪（虚线）</span></div></div>
+        <figcaption><b>图 9.3</b>HalfCheetah 上的训练回报。多分组先用同色相明度阶与线型区分，不引入第二种颜色。</figcaption>
+      </figure>
+
+      <figure>
+        <div class="flow">
+          <div><i>1</i><strong>采样</strong><span>旧策略收集一批轨迹</span></div>
+          <div><i>2</i><strong>估计优势</strong><span>GAE，λ = 0.95</span></div>
+          <div><i>3</i><strong>多轮更新</strong><span>小批量优化裁剪目标</span></div>
+          <div><i>4</i><strong>替换策略</strong><span>新策略成为下一轮的旧策略</span></div>
+        </div>
+        <figcaption><b>图 9.4</b>PPO 的一次迭代。</figcaption>
+      </figure>
+
+      <details><summary>展开：完整训练配置</summary><div class="in">learning_rate = 3e-4，n_epochs = 10，batch_size = 64，clip_range = 0.2，gae_lambda = 0.95。</div></details>
+
+      <section class="related">
+        <div class="label">继续阅读</div>
+        <div class="grid">
+          <a class="rcard" href="#"><span class="label">第 10 章</span><b>价值函数的裁剪有必要吗</b></a>
+          <a class="rcard" href="#"><span class="label">论文精读</span><b>GRPO：去掉价值网络之后</b></a>
+          <a class="rcard" href="#"><span class="label">每日调研</span><b>大模型 RLHF 中的 KL 预算</b></a>
+        </div>
+      </section>
+    </article>
+  </div>
+</main>
+
+<!-- ============ 浮层与控件 ============ -->
+<main class="view" id="v-ui">
+  <div class="wrap sheet">
+    <h2>搜索、风格手册与目录抽屉</h2>
+    <p class="sub">浮层用实底面板、1px 细线和一道投影；搜索顶端 4px 原色条，命中词用 wash-strong 底。</p>
+    <div class="stage">
+      <div class="dialog" role="dialog" aria-label="搜索示例">
+        <div class="q"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg><span>裁剪目标<i class="caret"></i></span><kbd>Esc</kbd></div>
+        <ul class="results">
+          <li class="act"><span class="t">PPO 的<mark>裁剪目标</mark>到底限制了什么</span><span class="p">强化学习讲义 · 比率越界后梯度为零，<mark>裁剪目标</mark>因此是悲观下界…</span></li>
+          <li><span class="t">价值函数的裁剪有必要吗</span><span class="p">强化学习讲义 · 与策略的<mark>裁剪目标</mark>不同，价值裁剪…</span></li>
+          <li><span class="t">GRPO：去掉价值网络之后</span><span class="p">论文精读 · 组内相对优势代替 GAE…</span></li>
+        </ul>
+        <div class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
+      </div>
+      <div class="switcher" role="dialog" aria-label="风格手册示例">
+        <div class="label" style="margin-bottom:10px">风格手册</div>
+        <div class="covers">
+          <div class="cover">分形<br><small>现有封面</small></div>
+          <div class="cover">雪山<br><small>现有封面</small></div>
+          <div class="cover pg sel"><b>Pigment</b><span class="cover-strip" data-strip></span><small>历史名色 · 6 种</small></div>
+        </div>
+        <p class="sub" style="margin:14px 0 0;font-size:12.5px">手册里只有一张 Pigment 封面；六种颜料在沉浸首页右下角切换，和分形的六个场景一样。</p>
+      </div>
+      <div class="drawer">
+        <div class="label">栏目目录 · 强化学习讲义</div>
+        <ol class="picks" style="margin-top:10px">
+          <li><span class="no">08</span><a href="#">时序差分学习</a></li>
+          <li class="cur"><span class="no">09</span><a href="#">PPO 的裁剪目标</a></li>
+          <li><span class="no">10</span><a href="#">价值函数的裁剪</a></li>
+        </ol>
+      </div>
+    </div>
+
+    <h2>按钮、标签与表单</h2>
+    <p class="sub">主要按钮是全站唯一用原色实底的控件；其余控件只用中性色和 ink。</p>
+    <div class="grid-sheet">
+      <div class="box"><div class="label">按钮</div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-primary" href="#">主要</a><a class="btn btn-secondary" href="#">次级</a><a class="btn btn-text" href="#">文字</a></div><button class="btn btn-primary" disabled>不可用</button></div>
+      <div class="box"><div class="label">标签筛选</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="tag" aria-pressed="true">PPO<span class="n">12</span></button><button class="tag" aria-pressed="false">DPO<span class="n">8</span></button><button class="tag" aria-pressed="false">CUDA<span class="n">21</span></button></div></div>
+      <div class="box"><div class="label">输入与切换</div><input class="input" placeholder="按标题筛选"><div class="toggle"><button aria-pressed="true">列表</button><button aria-pressed="false">卡片</button></div></div>
+      <div class="box"><div class="label">链接、行内代码与选区</div><p style="margin:0">一段正文中的<a href="#">站内链接</a>与 <code>torch.clamp</code>，<span style="background:var(--pg-wash-strong)">这是选中的文字</span>。</p></div>
+      <div class="box"><div class="label">键盘焦点</div><a class="btn btn-secondary" href="#" style="outline:2px solid var(--pg-ink);outline-offset:2px">焦点状态</a></div>
+      <div class="box"><div class="label">二级标题色票</div><div class="doc" style="padding-left:22px"><h2 style="margin:0">二级标题</h2></div></div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ 色板总表 ============ -->
+<main class="view" id="v-palette">
+  <div class="wrap sheet">
+    <h2>六色共用一条明度梯度</h2>
+    <p class="sub">每列是同一个 token；横向比较可以看到明度一致、只换色相。原色列保持历史色值不变。</p>
+    <div class="table"><table class="matrix" id="matrix"></table></div>
+  </div>
+</main>
+
+<script>
+const P = {
+  'tyrian':        {name:'泰尔紫',  en:'Tyrian Purple · 帝王紫', year:'c.1200 BCE', origin:'腓尼基 · 泰尔', story:'上万只骨螺只够染一道衣边。罗马把整身紫袍留给皇帝，拜占庭称皇子“生于紫室”；1453 年君士坦丁堡陷落后，这门手艺随之失传。'},
+  'vermilion':     {name:'朱砂',    en:'Vermilion · Cinnabar', year:'Neolithic', origin:'中国 · 硫化汞', story:'新石器时代的陶器与墓葬已用朱砂涂饰。雕漆把它调进大漆刷上数十至上百层再雕刻；以汞与硫合成银朱的方法沿丝路西传，成了手抄本里的红。'},
+  'indian-yellow': {name:'印度黄',  en:'Indian Yellow · Peori', year:'Mughal era', origin:'印度 · 优黄酸盐', story:'透明、在日光下泛荧光的橙黄，莫卧儿细密画与透纳都爱用。19 世纪的报告称它取自只喂芒果叶的牛的尿液，“被禁产”一说则至今缺少原始法令。'},
+  'prussian':      {name:'普鲁士蓝',en:'Prussian Blue · 柏林蓝', year:'1706', origin:'柏林 · 亚铁氰化铁', story:'迪斯巴赫本想调胭脂红，借来的碳酸钾被动物油污染，析出的却是深蓝——第一种现代合成颜料。一百多年后，它成了北斋笔下的大浪。'},
+  'paris-green':   {name:'巴黎绿',  en:'Paris Green · Emerald Green', year:'1814', origin:'施魏因富特 · 乙酰亚砷酸铜', story:'比舍勒绿更鲜亮也更稳定，铺满了维多利亚时代的墙纸、布料与人造花。潮湿时霉菌会让它放出砷气，后来干脆被当作杀虫剂——美丽而致命。'},
+  'klein':         {name:'克莱因蓝',en:'International Klein Blue', year:'1960', origin:'巴黎 · 合成群青 + 树脂', story:'合成群青裹进会收缩的 Rhodopas 树脂，颗粒保留粉末般的丝绒质感。克莱因把配方存进索洛信封第 63471 号——存证的是做法，不是颜色本身。'},
+};
+const IDS = Object.keys(P);
+let T = null;   // tokens.json, loaded below for hex/oklch labels and the matrix
+
+const GLYPH = {
+  'cs336':      '<rect x="6" y="6" width="8" height="8"/><rect x="16" y="6" width="8" height="8"/><rect x="26" y="6" width="8" height="8"/><rect x="6" y="16" width="8" height="8"/><rect class="solid" x="16" y="16" width="8" height="8" stroke="none"/><rect x="26" y="16" width="8" height="8"/><rect x="6" y="26" width="8" height="8"/><rect x="16" y="26" width="8" height="8"/><rect x="26" y="26" width="8" height="8"/>',
+  'rl-book':    '<path d="M31 14A12 12 0 1 0 32 24"/><path d="M27 13h5V8"/><circle class="solid" cx="20" cy="20" r="4" stroke="none"/>',
+  'westlake-rl':'<path d="M20 5L35 33H5z"/><path class="solid" d="M20 21L26 33H14z" stroke="none"/>',
+  'papers':     '<rect x="9" y="5" width="20" height="26"/><rect x="13" y="9" width="20" height="26" fill="var(--pg-bg)"/><rect class="solid" x="13" y="9" width="20" height="5" stroke="none"/>',
+  'research':   '<circle cx="17" cy="17" r="10"/><path d="M25 25l9 9"/><circle class="solid" cx="17" cy="17" r="3.5" stroke="none"/>',
+  'rust-notes': '<path d="M20 4l14 8v16l-14 8-14-8V12z"/><path class="solid" d="M20 14l6 3.5v7L20 28l-6-3.5v-7z" stroke="none"/>',
+  'linux-notes':'<rect x="6" y="7" width="28" height="6"/><rect class="solid" x="6" y="17" width="28" height="6" stroke="none"/><rect x="6" y="27" width="28" height="6"/>',
+  'tags':       '<path d="M20 4l16 16-16 16L4 20z"/><circle class="solid" cx="20" cy="20" r="4" stroke="none"/>',
+};
+const SECTIONS = [
+  ['cs336','CS336 语言模型','从分词器到对齐，按讲次整理的课程笔记'],
+  ['rl-book','强化学习讲义','多臂老虎机到 PPO，保留原书编号'],
+  ['westlake-rl','西湖 RL 讲义','LaTeX 导入的数学讲义与证明'],
+  ['papers','论文精读','逐段对照原文的长篇精读'],
+  ['research','每日调研','按日归档的论文与方向速览'],
+  ['rust-notes','Rust 笔记','所有权、生命周期与异步'],
+  ['linux-notes','Linux 笔记','隔离机制、内核与系统调用'],
+  ['tags','标签','跨栏目按主题筛选'],
+];
+const svg = (k, cls='glyph') => `<svg class="${cls}" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${GLYPH[k]}</svg>`;
+document.getElementById('sections').innerHTML = SECTIONS.map(([k,t,d]) => `<a href="#">${svg(k)}<h3>${t}</h3><p>${d}</p></a>`).join('');
+document.querySelectorAll('svg[data-glyph]').forEach(el => { el.outerHTML = svg(el.dataset.glyph); });
+document.getElementById('cards').innerHTML = [
+  ['01','多臂老虎机','探索与利用的最小模型，ε-贪心与 UCB。','基础'],['02','有限马尔可夫决策过程','回报、价值函数与贝尔曼方程。','基础'],
+  ['03','动态规划','策略迭代与价值迭代的收敛。','表格方法'],['04','蒙特卡洛方法','不需要模型的回报估计。','表格方法'],
+  ['05','时序差分学习','TD(0)、Sarsa 与 Q-learning。','表格方法'],['09','PPO 的裁剪目标','裁剪限制的是比率在优势方向上的收益。','近似方法'],
+].map(([n,t,d,g]) => `<a class="card" href="#"><span class="label" style="color:var(--pg-ink)">${n}</span><h3>${t}</h3><p>${d}</p><div class="foot"><span class="label">${g}</span><span class="label">12 min</span></div></a>`).join('');
+
+const root = document.documentElement;
+function swatchButtons(cur) {
+  return IDS.map((id, i) => `<button role="radio" aria-checked="${id===cur}" aria-label="${P[id].name}" data-id="${id}" style="background:${T ? T[id].base : '#888'}" tabindex="${id===cur?0:-1}"></button>`).join('');
+}
+function render() {
+  const id = root.dataset.pigment, p = P[id], t = T && T[id];
+  const fill = { name:p.name, en:p.en, year:p.year, origin:p.origin, story:p.story,
+    base: t ? t.base : '', oklch: t ? `${t.oklch[0]} ${t.oklch[1]} ${Math.round(t.oklch[2])}` : '',
+    no: `No.0${IDS.indexOf(id)+1} · Pigment` };
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = fill[el.dataset.t] ?? ''; });
+  document.querySelectorAll('[data-swatches]').forEach(el => { el.innerHTML = swatchButtons(id); });
+  document.querySelectorAll('[data-index]').forEach(el => { el.innerHTML = IDS.map(i => `<button role="radio" aria-checked="${i===id}" data-id="${i}" tabindex="${i===id?0:-1}"><i style="background:${T ? T[i].base : '#888'}"></i>${P[i].name}<small>${P[i].year}</small></button>`).join(''); });
+  document.querySelectorAll('[data-strip]').forEach(el => { el.innerHTML = IDS.map(i => `<i style="background:${T ? T[i].base : '#888'}"></i>`).join(''); });
+  document.querySelectorAll('[data-dots]').forEach(el => { el.innerHTML = IDS.map(i => `<button class="im-dot${i===id?' is-active':''}" role="tab" aria-selected="${i===id}" aria-label="切换到颜料：${P[i].name}" data-id="${i}" data-hover="${i}" tabindex="${i===id?0:-1}" style="--dot:${T ? T[i].base : '#888'}"></button>`).join(''); });
+  caption(id);
+  document.getElementById('proto-sw').innerHTML = IDS.map(i => `<button class="sw" aria-pressed="${i===id}" title="${P[i].name}" data-id="${i}" style="background:${T ? T[i].base : '#888'}"></button>`).join('');
+  document.getElementById('nav-chips').innerHTML = T ? `<i style="background:${t.base}"></i><i style="background:var(--pg-wash-strong)"></i>` : '';
+}
+
+function caption(id) {
+  const t = T && T[id];
+  document.getElementById('im-cap-name').textContent = P[id].name;
+  document.getElementById('im-cap-sub').textContent = `${t ? t.base : ''} · ${P[id].year}`;
+}
+document.addEventListener('pointerover', e => { const d = e.target.closest('[data-hover]'); caption(d ? d.dataset.hover : root.dataset.pigment); });
+function transition(update, x, y, kind) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!document.startViewTransition || reduce) { update(); return; }
+  const vt = document.startViewTransition(update);
+  vt.ready.then(() => {
+    if (kind === 'stain') {
+      const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 520, easing: 'cubic-bezier(.2,.7,.2,1)', pseudoElement: '::view-transition-new(root)' });
+    } else {
+      root.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0 0 0 0)'] },
+        { duration: 360, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' });
+    }
+  });
+}
+function setPigment(id, ev) {
+  if (!P[id] || id === root.dataset.pigment) return;
+  const b = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
+  const x = b ? b.left + b.width / 2 : innerWidth / 2, y = b ? b.top + b.height / 2 : 0;
+  transition(() => { root.dataset.pigment = id; render(); }, x, y, 'stain');
+}
+function toggleDark() {
+  transition(() => {
+    root.classList.toggle('dark');
+    document.getElementById('proto-dark').setAttribute('aria-pressed', root.classList.contains('dark'));
+  }, 0, 0, 'flip');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-id]');
+  if (b) { setPigment(b.dataset.id, { currentTarget: b }); return; }
+  const v = e.target.closest('[data-view]');
+  if (v) {
+    document.querySelectorAll('.view').forEach(x => x.classList.remove('on'));
+    document.body.classList.toggle('is-stage', v.dataset.view === 'stage');
+    document.querySelectorAll('.proto-bar [data-view]').forEach(x => x.setAttribute('aria-pressed', x.dataset.view === v.dataset.view));
+    const el = document.getElementById('v-' + v.dataset.view);
+    el.classList.add('on'); el.classList.remove('arrive'); void el.offsetWidth; el.classList.add('arrive');
+    scrollTo({ top: 0 }); updateProgress();
+  }
+  if (e.target.closest('#proto-dark, #nav-dark, #im-dark')) toggleDark();
+  // Like the existing immersive stage: a click on empty stage advances the scene.
+  if (e.target.closest('.im') && !e.target.closest('button, a, .im-caption')) setPigment(IDS[(IDS.indexOf(root.dataset.pigment) + 1) % 6], { currentTarget: { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, width: 0, height: 0 }) } });
+  if (e.target.closest('a[href="#"]')) e.preventDefault();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input')) return;
+  const n = +e.key; if (n >= 1 && n <= 6) setPigment(IDS[n - 1]);
+  if (e.key === ']') setPigment(IDS[(IDS.indexOf(root.dataset.pigment) + 1) % 6]);
+  if (e.key === 'd' || e.key === 'D') toggleDark();
+  const g = e.target.closest('[role=radiogroup], [role=tablist]');
+  if (g && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) {
+    e.preventDefault();
+    const i = IDS.indexOf(root.dataset.pigment);
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? 5 : (i + (/Right|Down/.test(e.key) ? 1 : 5)) % 6;
+    setPigment(IDS[j]);
+    requestAnimationFrame(() => g.querySelector(`[data-id="${IDS[j]}"]`)?.focus());
+  }
+});
+function updateProgress() {
+  const on = document.getElementById('v-article').classList.contains('on');
+  const h = document.documentElement.scrollHeight - innerHeight;
+  document.getElementById('progress').style.width = on && h > 0 ? (scrollY / h * 100) + '%' : '0';
+}
+addEventListener('scroll', updateProgress, { passive: true });
+
+function matrix() {
+  const keys = ['base','bg','bg-alt','bg-soft','divider','text-3','text-2','text-1','wash','wash-strong','ink-soft','ink','ink-strong','chip'];
+  const row = (id, mode) => `<tr><td class="name">${P[id].name}<div class="label">${mode === 'day' ? '日间' : '夜间'}</div></td>` + keys.map(k => {
+    const c = k === 'base' ? T[id].base : T[id][mode][k];
+    const lum = h => { const v = [1,3,5].map(i => parseInt(h.substr(i,2),16)/255).map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4); return .2126*v[0]+.7152*v[1]+.0722*v[2]; };
+    return `<td><div class="cell" style="background:${c};color:${lum(c) > .18 ? '#14110D' : '#FFFFFF'}">${c.slice(1)}</div></td>`;
+  }).join('') + '</tr>';
+  document.getElementById('matrix').innerHTML = `<thead><tr><th></th>${keys.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>` +
+    IDS.map(id => row(id, 'day') + row(id, 'night')).join('') + '</tbody>';
+}
+
+// tokens.js mirrors tokens.json so the prototype also works from file://.
+T = window.__TOKENS__ || null;
+// Deep link for review screenshots: #p=klein&v=article&d=1
+const q = new URLSearchParams(location.hash.slice(1));
+if (P[q.get('p')]) root.dataset.pigment = q.get('p');
+if (q.get('d') === '1') { root.classList.add('dark'); document.getElementById('proto-dark').setAttribute('aria-pressed', 'true'); }
+if (q.get('v')) document.querySelector(`[data-view="${q.get('v')}"]`)?.click();
+render(); if (T) matrix();
+if (q.get('dbg')) {   // review aid: list elements wider than the viewport
+  const vw = document.documentElement.clientWidth, hits = [];
+  document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.width && r.right > vw + 1 && el.offsetParent) hits.push(`${el.tagName.toLowerCase()}.${[...el.classList].join('.')}:${Math.round(r.right)}`); });
+  document.body.dataset.overflow = `vw=${vw} ` + hits.slice(0, 12).join(' ');
+}
+</script>
+</body>
+</html>

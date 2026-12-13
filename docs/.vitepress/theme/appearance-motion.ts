@@ -55,6 +55,13 @@ export function warmAppearancePicture(style: VisualStyle, dark: boolean, priorit
   image.decode?.().catch(release)
 }
 
+// The pigment stain grows from the swatch (or point) the reader chose.
+export function setStainOrigin(x?: number, y?: number) {
+  const style = document.documentElement.style
+  style.setProperty('--pigment-x', x === undefined ? '50%' : `${Math.round(x)}px`)
+  style.setProperty('--pigment-y', y === undefined ? '50%' : `${Math.round(y)}px`)
+}
+
 // Only deliberate choices call this helper. Restoring preferences on load or
 // synchronizing another tab must not animate the page someone is reading.
 let active: { transition: ViewTransition; commit: () => void } | undefined
@@ -133,6 +140,9 @@ export function changeAppearance(kind: VisualStyle['iconSet'], update: () => voi
     return
   }
   let appearance: string = graceLight ?? kind
+  // Pigment: a new pigment stains outward from the chosen swatch; day and night
+  // only turn the paper, so the pigment itself never changes with the light.
+  if (kind === 'pigment' && light) appearance = 'pigment-flip'
   if (kind === 'cinema') {
     // When there is a visible picture, dissolve only the two shots. For an
     // article use an opaque projection gate so text keeps its contrast.

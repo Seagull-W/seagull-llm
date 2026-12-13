@@ -1,12 +1,23 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
+import { changeAppearance, setStainOrigin } from '../theme/appearance-motion'
 import { closingImageFor, heroMobileMedia, useVisualStyle } from '../theme/visual-styles'
 import { useHomeModeControls } from '../theme/immersive-home'
+import { pigmentFor, pigments, pigmentScenePrefix, type PigmentId } from '../theme/pigment'
 import FilmClosingScene from './FilmClosingScene.vue'
 
 const style = useVisualStyle()
 const homeMode = useHomeModeControls()
 const { isDark } = useData()
+const activePigment = computed(() => pigmentFor(homeMode?.activeSceneFor('pigment').id))
+
+function pickPigment(id: PigmentId, event: MouseEvent) {
+  if (!homeMode || id === activePigment.value.id) return
+  const box = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect()
+  if (box) setStainOrigin(box.left + box.width / 2, box.top + box.height / 2)
+  changeAppearance('pigment', () => homeMode.selectScene('pigment', pigmentScenePrefix + id))
+}
 
 function openGraph() {
   window.dispatchEvent(new Event('seagull-graph'))
@@ -32,6 +43,28 @@ function enterImmersive() {
         <img class="closing-crest" :src="withBase(style.assets.logo)" width="34" height="34" alt="" />
         <p class="closing-motto">自由探索、坚韧前行、始终热爱</p>
         <small>Explore Freely · Persevere · Stay Passionate</small>
+      </div>
+    </div>
+
+    <div v-else-if="style.iconSet === 'pigment'" class="pigment-colophon-card">
+      <div class="pigment-colophon-head">
+        <span class="pigment-colophon-label">卷尾 · Colophon</span>
+        <h3>这一页的颜色：{{ activePigment.name }}</h3>
+      </div>
+      <div class="pigment-colophon-body">
+        <p>{{ activePigment.story }}</p>
+        <div class="pigment-colophon-swatches" role="radiogroup" aria-label="换一种颜料">
+          <button
+            v-for="item in pigments"
+            :key="item.id"
+            type="button"
+            role="radio"
+            :aria-checked="item.id === activePigment.id"
+            :aria-label="item.name"
+            :style="{ background: item.hex }"
+            @click="pickPigment(item.id, $event)"
+          />
+        </div>
       </div>
     </div>
 
@@ -195,9 +228,58 @@ function enterImmersive() {
 .home-colophon[data-index='paper'] .closing-mark { font-family: 'Seagull Academic Serif', SimSun, serif; letter-spacing: .04em; }
 .home-colophon[data-index='pixel'] .closing-mark { font-family: var(--mh-serif); letter-spacing: .05em; }
 .home-colophon[data-index='grace'] .closing-mark { font-family: var(--grace-serif); color: var(--vp-c-brand-1); letter-spacing: .06em; }
+.home-colophon[data-index='pigment'] .closing-mark { font-family: var(--vp-font-family-mono); letter-spacing: .08em; }
+.pigment-colophon-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px 44px;
+  padding: clamp(28px, 4vw, 48px) clamp(22px, 3.6vw, 44px);
+  border-radius: 2px;
+  background: var(--pg-base);
+  color: var(--pg-on);
+  box-shadow: inset 0 0 0 1px var(--pg-field-edge);
+}
+.pigment-colophon-label {
+  display: block;
+  font: 500 11px/1.4 var(--vp-font-family-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pg-on-muted);
+}
+.pigment-colophon-head h3 {
+  margin: 10px 0 0;
+  font: 600 clamp(26px, 3vw, 36px)/1.2 'Seagull Academic Serif', 'Noto Serif SC', serif;
+  color: var(--pg-on);
+}
+.pigment-colophon-body p {
+  margin: 0 0 18px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--pg-on);
+}
+.pigment-colophon-swatches {
+  display: flex;
+  flex-wrap: wrap;
+}
+.pigment-colophon-swatches button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--pg-on) 35%, transparent);
+}
+.pigment-colophon-swatches button[aria-checked='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -8px 0;
+  height: 3px;
+  background: var(--pg-on);
+}
 
 @media (max-width: 639px) {
   .mh-closing-scene { height: 190px; }
   .closing-line { padding-inline: 0; }
+  .pigment-colophon-card { grid-template-columns: 1fr; }
 }
 </style>

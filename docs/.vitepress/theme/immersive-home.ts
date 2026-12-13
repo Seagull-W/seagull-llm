@@ -1,9 +1,10 @@
 import { inject, onMounted, onUnmounted, ref, type InjectionKey, type Ref } from 'vue'
 import { themeImagePath, type VisualStyleId } from './visual-styles.ts'
+import { defaultPigment, pigments, pigmentScenePrefix } from './pigment.ts'
 
 export type HomeMode = 'immersive' | 'standard'
 
-export type SceneKind = 'hybrid' | 'shader' | 'video' | 'sculpture' | 'fractal'
+export type SceneKind = 'hybrid' | 'shader' | 'video' | 'sculpture' | 'fractal' | 'pigment'
 
 export type FractalId =
   | 'mandelbrot'
@@ -33,7 +34,7 @@ export type ShaderWorld =
   | 'cinema-home'
   | 'cinema-journey'
   | 'cinema-generative'
-
+  | 'pigment-field'
 export type ParticlePreset =
   | 'grace-leaves'
   | 'embers'
@@ -49,7 +50,7 @@ export type ParticlePreset =
 
 export type SceneTone = 'dark' | 'light' | 'auto'
 
-export type SceneAccent = 'gold' | 'ember' | 'crimson' | 'astral' | 'teal' | 'cobalt' | 'warm' | 'fractal'
+export type SceneAccent = 'gold' | 'ember' | 'crimson' | 'astral' | 'teal' | 'cobalt' | 'warm' | 'fractal' | 'pigment'
 
 export interface ImmersiveScene {
   id: string
@@ -95,6 +96,10 @@ export function resolveHomeMode(value: unknown): HomeMode {
 }
 
 export const homeModeBoot = `(()=>{let m='${defaultHomeMode}';try{const v=localStorage.getItem('${homeModeStorageKey}');if(v==='standard'||v==='immersive')m=v}catch{}document.documentElement.dataset.homeMode=m})()`
+
+// Pigment scenes also set the site palette. Restore it before first paint; only a
+// known pigment may become an attribute.
+export const pigmentBoot = `(()=>{let p='${defaultPigment}';try{const s=JSON.parse(localStorage.getItem('${homeSceneStorageKey}')||'{}');const v=s&&typeof s.pigment==='string'?s.pigment.slice(${pigmentScenePrefix.length}):'';if(${JSON.stringify(pigments.map(item => item.id))}.includes(v))p=v}catch{}document.documentElement.dataset.pigment=p})()`
 
 export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
   'grace-archive': [
@@ -492,6 +497,21 @@ export const immersiveScenes: Record<VisualStyleId, ImmersiveScene[]> = {
       accent: 'warm',
     },
   ],
+
+  // Six pigments, in historical order. The field is pure CSS: no image or canvas.
+  pigment: pigments.map(item => ({
+    id: pigmentScenePrefix + item.id,
+    styleId: 'pigment' as const,
+    title: item.name,
+    eyebrow: item.en.toUpperCase(),
+    subtitle: `${item.hex} · ${item.year}`,
+    badge: '历史名色',
+    kind: 'pigment' as const,
+    shaderWorld: 'pigment-field' as const,
+    particlePreset: 'none' as const,
+    tone: 'auto' as const,
+    accent: 'pigment' as const,
+  })),
 }
 
 export const immersiveSculptureCutouts = [
@@ -529,7 +549,9 @@ export function resolvedSceneFocal(scene: ImmersiveScene, dark: boolean): [numbe
 
 export function sceneForId(styleId: VisualStyleId, sceneId?: string | null): ImmersiveScene {
   const list = immersiveScenes[styleId] || immersiveScenes['paper-coast']
-  return list.find(item => item.id === sceneId) || list[0]
+  return list.find(item => item.id === sceneId)
+    || (styleId === 'pigment' ? list.find(item => item.id === pigmentScenePrefix + defaultPigment) : undefined)
+    || list[0]
 }
 
 export interface HomeModeControls {

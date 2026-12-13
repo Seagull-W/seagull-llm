@@ -19,6 +19,14 @@
     transform-origin: left center;
     animation: seagull-arrive-folio 600ms cubic-bezier(.18,.68,.23,1);
   }
+  /* Pigment: the opening simply settles; colour fields lay down from the left. */
+  [data-route-arrival='pigment'] {
+    animation: seagull-arrive-pigment 420ms cubic-bezier(.2,.7,.2,1);
+  }
+  [data-route-arrival='pigment'] .pigment-field {
+    transform-origin: left center;
+    animation: seagull-pigment-lay 420ms cubic-bezier(.2,.7,.2,1);
+  }
   [data-route-arrival='grace-archive']::before {
     content: '';
     position: absolute;
@@ -53,4 +61,12 @@
 @keyframes seagull-folio-gilding {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
+}
+@keyframes seagull-arrive-pigment {
+  from { translate: 0 4px; opacity: .6; }
+  to { translate: 0 0; opacity: 1; }
+}
+@keyframes seagull-pigment-lay {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }

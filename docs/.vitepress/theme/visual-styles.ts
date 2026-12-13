@@ -7,7 +7,7 @@ export interface VisualStyle {
   collectionTitle: string
   closingTitle: string
   version: number
-  iconSet: 'paper' | 'pixel' | 'cinema' | 'grace'
+  iconSet: 'paper' | 'pixel' | 'cinema' | 'grace' | 'pigment'
   assets: { heroLight: string; heroDark: string; mobile: string; mobileDark?: string; coverLight: string; coverDark: string; closing: string; closingDark?: string; closingMobile?: string; closingMobileDark?: string; logo: string; shuffleDie?: string }
   icons?: Record<string, string>
   sectionArt?: Record<string, string>
@@ -109,6 +109,23 @@ export const visualStyles = {
       closingMobileDark: '/images/grace-archive/closing/rest-night-small.webp',
     },
   },
+  // Pigment paints its fields with CSS. The SVG covers serve the style handbook,
+  // and the hero slots point at them only to satisfy the shared asset shape.
+  pigment: {
+    id: 'pigment', name: 'Pigment', version: 1.0, iconSet: 'pigment',
+    description: '六种历史名色的纯色', collectionTitle: '色票索引', closingTitle: '卷尾',
+    assets: {
+      logo: '/logo-pigment.svg',
+      heroLight: '/images/pigment/cover-day.svg',
+      heroDark: '/images/pigment/cover-night.svg',
+      mobile: '/images/pigment/cover-day.svg',
+      mobileDark: '/images/pigment/cover-night.svg',
+      coverLight: '/images/pigment/cover-day.svg',
+      coverDark: '/images/pigment/cover-night.svg',
+      closing: '/images/pigment/cover-day.svg',
+      closingDark: '/images/pigment/cover-night.svg',
+    },
+  },
 } satisfies Record<string, VisualStyle>
 
 // The build injects the same image map into the browser and SSR bundles.
@@ -148,9 +165,11 @@ export function closingImageFor(style: VisualStyle, dark: boolean, mobile = fals
 // Runs before stylesheets and VitePress's own appearance script, so use the
 // persisted preference (or the system scheme) rather than the initial DOM.
 export function pageArtPreload(base: string, resolveImage: (path: string) => string = themeImagePath, isHome = true) {
-  const styles = isHome
+  const styles = (isHome
     ? Object.values(visualStyles)
-    : [visualStyles['grace-archive'], visualStyles['pixel-voyage'], visualStyles['paper-coast']]
+    : [visualStyles['grace-archive'], visualStyles['pixel-voyage'], visualStyles['paper-coast']])
+    // Pigment has no picture to preload; its first paint is pure CSS.
+    .filter(style => style.iconSet !== 'pigment')
   const paths = Object.fromEntries(styles.map(style => [
     style.id,
     [false, true].map(mobile => [false, true].map(dark =>

@@ -7,7 +7,7 @@
     pointer-events: none;
   }
 
-  .academic-reading:is([data-visual-style='paper-coast'], [data-visual-style='pixel-voyage']) .vp-doc h2[id]::after {
+  .academic-reading:is([data-visual-style='paper-coast'], [data-visual-style='pixel-voyage'], [data-visual-style='pigment']) .vp-doc h2[id]::after {
     inset-inline-start: -12px;
     top: .7em;
     transform: translateY(-50%);
@@ -29,8 +29,14 @@
     transform: translateY(-50%) rotate(45deg);
     background: var(--pixel-signal);
   }
+  .academic-reading[data-visual-style='pigment'] .vp-doc h2[id]::after {
+    width: 8px;
+    height: 8px;
+    border-radius: 0;
+    background: var(--pg-chip);
+  }
   /* The permalink uses the same gutter when the reader points to a heading or tabs to it. */
-  .academic-reading:is([data-visual-style='paper-coast'], [data-visual-style='pixel-voyage']) .vp-doc h2[id]:is(:hover, :has(.header-anchor:focus-visible))::after {
+  .academic-reading:is([data-visual-style='paper-coast'], [data-visual-style='pixel-voyage'], [data-visual-style='pigment']) .vp-doc h2[id]:is(:hover, :has(.header-anchor:focus-visible))::after {
     visibility: hidden;
   }
 
@@ -57,7 +63,7 @@
 }
 
 @media screen and (max-width: 639px) {
-  .academic-reading:is([data-visual-style='paper-coast'], [data-visual-style='pixel-voyage']) .vp-doc h2[id]::after {
+  .academic-reading:is([data-visual-style='paper-coast'], [data-visual-style='pixel-voyage'], [data-visual-style='pigment']) .vp-doc h2[id]::after {
     inset-inline-start: -8px;
   }
 }

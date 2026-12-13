@@ -18,6 +18,7 @@ import { supportsHtmlNotebook, usesAcademicReading, usesPaperNotebook } from './
 import { sectionFor } from '../content-catalog'
 import { createVisualStyleControls, gracePortraitMedia, heroImageFor, heroMobileMedia, visualStyles, visualStyleKey, visualStyleControlsKey } from './visual-styles'
 import { createHomeModeControls, homeModeControlsKey } from './immersive-home'
+import { pigmentFor } from './pigment'
 import './styles/route-arrival.css'
 import { showPageArrival } from './page-arrival'
 const HtmlNotebook = defineAsyncComponent(() => import('../components/HtmlNotebook.vue'))
@@ -57,6 +58,11 @@ onMounted(() => {
   watch(immersiveHome, active => {
     document.documentElement.classList.toggle('immersive-home-lock', active)
   }, { immediate: true })
+  // The Pigment scene chosen on the home stage is also the site palette.
+  // Sync so a view transition snapshots the new colour in its update callback.
+  watch(() => pigmentFor(homeModeControls.activeSceneFor('pigment').id).id, id => {
+    document.documentElement.dataset.pigment = id
+  }, { immediate: true, flush: 'sync' })
 })
 onUnmounted(() => {
   stopHomeOpening?.()

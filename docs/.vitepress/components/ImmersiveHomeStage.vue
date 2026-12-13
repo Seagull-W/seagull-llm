@@ -17,7 +17,8 @@ import {
   visualStyles,
   type VisualStyleId,
 } from '../theme/visual-styles'
-import { changeAppearance, warmAppearancePicture } from '../theme/appearance-motion'
+import { changeAppearance, setStainOrigin, warmAppearancePicture } from '../theme/appearance-motion'
+import { pigmentFor } from '../theme/pigment'
 import { graceCharacterFor, portraitPath } from './grace-characters'
 import { ImmersiveStageEngine } from './immersive/immersive-engine'
 import FractalCanvas from './immersive/FractalCanvas.vue'
@@ -44,6 +45,10 @@ let engine: ImmersiveStageEngine | undefined
 
 const styleId = computed(() => style.value.id as VisualStyleId)
 const isFractalStyle = computed(() => styleId.value === 'paper-coast')
+// Pigment scenes are flat CSS colour fields: no canvas, image or engine frame.
+const isPigmentStyle = computed(() => styleId.value === 'pigment')
+const activePigment = computed(() => pigmentFor(activeScene.value.id))
+const usesEngine = computed(() => !isFractalStyle.value && !isPigmentStyle.value)
 const scenes = computed(() => immersiveScenes[styleId.value] || immersiveScenes['paper-coast'])
 const activeScene = computed<ImmersiveScene>(() => {
   if (homeMode) return homeMode.activeSceneFor(styleId.value)
@@ -75,9 +80,9 @@ const directoryLabel = computed(() => style.value.collectionTitle || '栏目索�
 
 // Vivid, unmistakable medallion artwork for each circular style orb (never dark empty boxes!)
 const styleOrbList = computed(() => {
-  const ids: VisualStyleId[] = ['paper-coast', 'pixel-voyage', 'along-the-way', 'grace-archive']
+  const ids: VisualStyleId[] = ['paper-coast', 'pixel-voyage', 'along-the-way', 'grace-archive', 'pigment']
   // Quarter-circle orbital fan fanning cleanly down-left from the top-right trigger orb
-  const angles = [174, 146, 118, 90]
+  const angles = [180, 157.5, 135, 112.5, 90]
   return ids.map((id, idx) => {
     const info = visualStyles[id]
     const rad = (angles[idx] * Math.PI) / 180
@@ -93,6 +98,9 @@ const styleOrbList = computed(() => {
     } else if (id === 'along-the-way') {
       thumb = withBase(themeImagePath('/images/along-way/train-rest.webp'))
       bg = '#242219'
+    } else if (id === 'pigment') {
+      thumb = withBase(themeImagePath('/images/pigment/orb.svg'))
+      bg = '#14110d'
     } else {
       thumb = withBase(themeImagePath('/images/grace-archive/immersive/scadutree-2k.webp'))
       bg = '#1c1810'
@@ -116,7 +124,7 @@ const activeOrbThumb = computed(() => styleOrbList.value.find(o => o.id === styl
 
 function syncEngine() {
   if (!engine) return
-  if (isFractalStyle.value) {
+  if (!usesEngine.value) {
     engine.setPaused(true)
     return
   }
@@ -158,20 +166,39 @@ function chooseStyle(id: VisualStyleId) {
   changeAppearance(visualStyles[id].iconSet, () => styleControls.select(id))
 }
 
-function chooseScene(id: string) {
-  homeMode?.selectScene(styleId.value, id)
+function chooseScene(id: string, origin?: { x: number; y: number } | Event) {
+  if (!homeMode) return
+  if (!isPigmentStyle.value) {
+    homeMode.selectScene(styleId.value, id)
+    return
+  }
+  if (id === activeScene.value.id) return
+  // A new pigment stains outward from the swatch (or the point) that chose it.
+  let point: { x: number; y: number } | undefined
+  if (origin instanceof Event) {
+    const box = (origin.currentTarget as HTMLElement | null)?.getBoundingClientRect()
+    if (box) point = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+  } else {
+    point = origin
+  }
+  setStainOrigin(point?.x, point?.y)
+  changeAppearance('pigment', () => homeMode.selectScene(styleId.value, id))
 }
 
-function nextScene() {
+function nextScene(origin?: { x: number; y: number }) {
+  if (isPigmentStyle.value) {
+    stepScene(1, origin)
+    return
+  }
   homeMode?.cycleScene(styleId.value)
 }
 
-function stepScene(delta: number) {
+function stepScene(delta: number, origin?: { x: number; y: number }) {
   const list = scenes.value
   if (list.length <= 1) return
   const idx = list.findIndex(item => item.id === activeScene.value.id)
   const next = list[(idx + delta + list.length) % list.length]
-  if (next) chooseScene(next.id)
+  if (next) chooseScene(next.id, origin)
 }
 
 let touchSwipeStart: { x: number; y: number } | null = null
@@ -211,6 +238,11 @@ function onStagePointerDown(event: PointerEvent) {
     return
   }
   closePopovers()
+  if (isPigmentStyle.value) {
+    // Click or tap on the bare field: next pigment. A horizontal swipe steps.
+    touchSwipeStart = { x: event.clientX, y: event.clientY }
+    return
+  }
   if (isFractalStyle.value) {
     touchSwipeStart = null
     try {
@@ -230,6 +262,17 @@ function onStagePointerDown(event: PointerEvent) {
 function onStagePointerUp(event: PointerEvent) {
   if (isFractalStyle.value) {
     fractalStage.value?.onPointerUp(event)
+    return
+  }
+  if (isPigmentStyle.value) {
+    if (!touchSwipeStart) return
+    const dx = event.clientX - touchSwipeStart.x
+    const dy = event.clientY - touchSwipeStart.y
+    touchSwipeStart = null
+    if (event.type === 'pointercancel') return
+    const point = { x: event.clientX, y: event.clientY }
+    if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.35) stepScene(dx < 0 ? 1 : -1, point)
+    else if (Math.hypot(dx, dy) < 14) nextScene(point)
     return
   }
   if (!touchSwipeStart || event.pointerType !== 'touch') return
@@ -350,8 +393,10 @@ onUnmounted(() => {
       @ready="fractalReady = true"
       @telemetry="onFractalTelemetry"
     />
-    <canvas v-show="!isFractalStyle" ref="glCanvas" class="im-gl" aria-hidden="true" />
-    <canvas v-show="!isFractalStyle" ref="fxCanvas" class="im-fx" aria-hidden="true" />
+    <!-- Pigment: the scene is the pure historical colour, painted by CSS -->
+    <div v-if="isPigmentStyle" class="im-pigment-field pigment-field" aria-hidden="true" />
+    <canvas v-show="usesEngine" ref="glCanvas" class="im-gl" aria-hidden="true" />
+    <canvas v-show="usesEngine" ref="fxCanvas" class="im-fx" aria-hidden="true" />
     <div class="im-scrim" aria-hidden="true" />
 
     <!-- Top-Left Whisper Brand (bare logo mark, name floats on hover) -->
@@ -531,9 +576,15 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- Pigment specimen label: what the field is, printed like a colour card -->
+    <p v-if="isPigmentStyle" class="im-pigment-specimen" aria-live="polite">
+      <span>No.0{{ scenes.findIndex(item => item.id === activeScene.id) + 1 }} · Pigment</span>
+      <span>{{ activePigment.en }}</span><span>{{ activePigment.hex }}</span><span>{{ activePigment.year }}</span>
+    </p>
+
     <!-- Minimal Scene Indicator Bar (Bars only at rest; frameless subtitle floats cleanly on hover) -->
     <div v-if="scenes.length > 1" class="im-caption">
-      <div class="im-caption-text" :class="{ 'is-visible': Boolean(hoveredScene) }">
+      <div class="im-caption-text" :class="{ 'is-visible': Boolean(hoveredScene) || isPigmentStyle }">
         <strong>{{ sceneTitle }}</strong>
         <span>{{ sceneSubtitle }}</span>
       </div>
@@ -552,11 +603,12 @@ onUnmounted(() => {
           :class="{ 'is-active': item.id === activeScene.id }"
           :aria-label="`切换到剧目：${isDark && item.titleDark ? item.titleDark : item.title}`"
           :aria-selected="item.id === activeScene.id"
+          :style="isPigmentStyle ? { '--dot': pigmentFor(item.id).hex } : undefined"
           role="tab"
           @pointerenter="(e) => { if (e.pointerType === 'mouse') hoveredScene = item }"
           @focus="hoveredScene = item"
           @blur="hoveredScene = null"
-          @click="chooseScene(item.id)"
+          @click="chooseScene(item.id, $event)"
         />
       </div>
     </div>
@@ -1418,6 +1470,134 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
 .im-gal-arrow { color: var(--im-accent); opacity: 0.45; font-size: 13px; transition: transform 0.24s var(--im-ease), opacity 0.22s ease; }
 .im-gal-item:hover .im-gal-arrow { opacity: 1; transform: translate(2px, -2px); }
 
+/* ===== PIGMENT: PURE FLAT COLOUR FIELD ===== */
+.immersive-stage[data-style='pigment'] {
+  --im-ink: var(--pg-on);
+  --im-muted: var(--pg-on-muted);
+  --im-accent: var(--pg-on);
+  --im-accent-soft: color-mix(in oklab, var(--pg-on) 14%, transparent);
+  --im-accent-line: color-mix(in oklab, var(--pg-on) 48%, transparent);
+  --im-panel: var(--pg-bg);
+  --im-panel-edge: var(--pg-divider);
+  --im-shadow: none;
+  background: var(--pg-bg);
+  cursor: pointer;
+}
+.immersive-stage[data-style='pigment'][data-tone='dark'] {
+  --im-ink: var(--pg-text-1);
+  --im-muted: var(--pg-text-2);
+  --im-accent: var(--pg-ink);
+  --im-accent-soft: var(--pg-wash);
+  --im-accent-line: var(--pg-divider);
+  --im-panel: var(--pg-bg-alt);
+  --im-panel-edge: var(--pg-divider);
+}
+.immersive-stage[data-style='pigment'] .im-scrim { display: none; }
+.im-pigment-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--pg-base);
+  transition: inset 360ms var(--im-ease);
+}
+.immersive-stage[data-style='pigment'][data-tone='dark'] .im-pigment-field {
+  inset: 9% 7% 15% 46%;
+  box-shadow: inset 0 0 0 1px var(--pg-field-edge);
+}
+.immersive-stage[data-style='pigment'] :is(.im-wordmark, .im-motto, .im-action-code, .im-action-hint, .im-caption-text strong, .im-caption-text span) {
+  text-shadow: none;
+}
+.immersive-stage[data-style='pigment'] .im-caption-text strong {
+  color: var(--im-ink);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+.immersive-stage[data-style='pigment'] .im-caption-text span {
+  font-family: var(--im-mono);
+}
+.immersive-stage[data-style='pigment'] .im-orb-btn {
+  border-radius: 2px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border: 1px solid color-mix(in oklab, var(--im-ink) 42%, transparent);
+  color: var(--im-ink);
+}
+.immersive-stage[data-style='pigment'] .im-orb-btn:hover {
+  background: color-mix(in oklab, var(--im-ink) 12%, transparent);
+}
+.immersive-stage[data-style='pigment'] .im-trigger-preview {
+  border-radius: 1px;
+}
+.immersive-stage[data-style='pigment'] .im-trigger-orbit { display: none; }
+.immersive-stage[data-style='pigment'] .im-sigil {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  transform: none;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+.immersive-stage[data-style='pigment'] .im-action.is-primary .im-sigil,
+.immersive-stage[data-style='pigment'] .im-action:hover .im-sigil,
+.immersive-stage[data-style='pigment'] .im-action:focus-visible .im-sigil {
+  background: currentColor;
+  transform: none;
+}
+.immersive-stage[data-style='pigment'] .im-action::before {
+  border-radius: 0;
+  background: color-mix(in oklab, var(--im-ink) 10%, transparent);
+  border-color: transparent;
+}
+.im-pigment-specimen {
+  position: fixed;
+  left: clamp(24px, 6vw, 88px);
+  bottom: clamp(18px, 2.8vh, 28px);
+  z-index: 20;
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  font: 500 11px/1.4 var(--im-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--im-muted);
+  pointer-events: none;
+}
+.immersive-stage[data-style='pigment'] .im-scene-dots { gap: 4px; padding: 0; }
+.immersive-stage[data-style='pigment'] .im-dot { width: 30px; height: 24px; }
+.immersive-stage[data-style='pigment'] .im-dot::before {
+  left: 0;
+  right: 0;
+  top: 9px;
+  height: 6px;
+  border-radius: 0;
+  background: var(--dot);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--im-ink) 38%, transparent);
+}
+.immersive-stage[data-style='pigment'] .im-dot.is-active { width: 44px; }
+.immersive-stage[data-style='pigment'] .im-dot.is-active::before {
+  top: 7px;
+  height: 10px;
+  background: var(--dot);
+  box-shadow: 0 0 0 1.5px var(--im-ink);
+}
+.immersive-stage[data-style='pigment'] .im-gallery-inner {
+  --im-ink: var(--pg-text-1);
+  --im-muted: var(--pg-text-2);
+  --im-accent: var(--pg-ink);
+  --im-accent-soft: var(--pg-wash);
+  --im-accent-line: var(--pg-divider);
+  background: var(--pg-bg);
+  border: 1px solid var(--pg-divider);
+  border-top: 4px solid var(--pg-base);
+  border-radius: 2px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.immersive-stage[data-style='pigment'] .im-gal-item { border-radius: 2px; }
+.immersive-stage[data-style='pigment'] .im-gal-orb { border-radius: 2px; }
+
 /* ===== RESPONSIVE & REDUCED MOTION ===== */
 @media (max-width: 720px) {
   .im-compass { --orbit-r: 108px; }
@@ -1436,6 +1616,10 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   }
   .im-foreground { align-items: flex-end; padding: 16px 20px 68px; }
   .immersive-stage[data-style='paper-coast'] .im-foreground { padding-bottom: 86px; }
+  .immersive-stage[data-style='pigment'] .im-foreground { align-items: flex-start; padding-top: 88px; }
+  .immersive-stage[data-style='pigment'][data-tone='dark'] .im-pigment-field { inset: 58% 6% 14% 6%; }
+  .im-pigment-specimen { display: none; }
+  .immersive-stage[data-style='pigment'] .im-caption-text { display: block; }
   .im-fractal-hud { font-size: 11px; }
   .im-entry-cluster { max-width: 100%; }
   .im-title { font-size: clamp(38px, 11vw, 52px); }

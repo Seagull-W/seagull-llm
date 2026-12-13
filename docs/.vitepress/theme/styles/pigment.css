@@ -1,0 +1,126 @@
+/* Pigment: one historical colour per page; neutral paper carries reading contrast. */
+:root[data-visual-style='pigment'],
+.Layout.Layout[data-visual-style='pigment'] {
+  --vp-c-bg: var(--pg-bg);
+  --vp-c-bg-alt: var(--pg-bg-alt);
+  --vp-c-bg-soft: var(--pg-bg-soft);
+  --vp-c-text-1: var(--pg-text-1);
+  --vp-c-text-2: var(--pg-text-2);
+  --vp-c-text-3: var(--pg-text-3);
+  --vp-c-brand-1: var(--pg-ink);
+  --vp-c-brand-2: var(--pg-ink-strong);
+  --vp-c-brand-3: var(--pg-ink-soft);
+  --vp-c-divider: var(--pg-divider);
+  --vp-c-border: var(--pg-divider);
+  --vp-c-border-hover: var(--pg-border-hover);
+  --vp-nav-bg-color: var(--pg-bg);
+  --vp-button-brand-bg: var(--pg-base);
+  --vp-button-brand-hover-bg: color-mix(in oklab, var(--pg-base) 88%, var(--pg-text-1));
+  --vp-button-brand-text: var(--pg-on);
+  --vp-button-brand-hover-text: var(--pg-on);
+
+  /* Flat surfaces: no Aero glass, sheen or pill chrome. */
+  --ui-radius-sm: 2px;
+  --ui-radius: 2px;
+  --ui-radius-panel: 2px;
+  --ui-radius-pill: 2px;
+  --ui-edge: var(--pg-divider);
+  --ui-control-bg: var(--pg-bg-alt);
+  --ui-control-hover: var(--pg-wash);
+  --ui-control-active: var(--pg-wash-strong);
+  --ui-surface-glass: var(--pg-bg);
+  --ui-dialog-glass: var(--pg-bg);
+  --ui-aero-blur: none;
+  --ui-aero-dialog-blur: none;
+  --ui-aero-sheen: none;
+  --ui-aero-btn-gloss: none;
+  --ui-sheen: none;
+  --ui-shadow-sm: none;
+  --ui-shadow: 0 18px 48px -24px rgb(0 0 0 / .32);
+  --grad-accent: var(--pg-ink);
+  --grad-accent-soft: var(--pg-wash);
+
+  /* Shared illustration & diagram surfaces follow the single hue. */
+  --illustration-paper: var(--pg-wash);
+  --illustration-mist: var(--pg-bg-soft);
+  --illustration-ink: var(--pg-ink);
+  --illustration-light: var(--pg-bg);
+  --illustration-shade: var(--pg-border-hover);
+  --illustration-accent: var(--pg-chip);
+}
+
+:root[data-visual-style='pigment'] ::selection {
+  background: var(--pg-wash-strong);
+  color: var(--pg-text-1);
+}
+
+/* Navbar stays opaque and flat with a hairline rule. */
+.Layout[data-visual-style='pigment'] .VPNavBar {
+  background: var(--pg-bg);
+  border-bottom: 1px solid var(--pg-divider);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Serif display headings on home and articles. */
+.Layout[data-visual-style='pigment'] :is(.home-heading h2, .vp-doc h1, .vp-doc h2) {
+  font-family: 'Seagull Academic Serif', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+}
+
+/* Directory intro gets a 6px pure-pigment band at top. */
+.Layout[data-visual-style='pigment'].chapter-index .vp-doc .illustrated-directory-intro {
+  border-top: 6px solid var(--pg-base);
+  border-radius: 2px;
+}
+
+/* Reading links use a quiet tinted underline that sharpens on hover. */
+.Layout[data-visual-style='pigment'].academic-reading .vp-doc a {
+  text-decoration-color: var(--pg-wash-strong);
+  text-underline-offset: 3px;
+}
+.Layout[data-visual-style='pigment'].academic-reading .vp-doc a:hover {
+  text-decoration-color: var(--pg-ink);
+}
+
+/* Monochrome code blocks: preserve syntax luminance hierarchy without foreign hues. */
+.Layout[data-visual-style='pigment'] .vp-doc div[class*='language-'] {
+  background: var(--pg-bg-alt);
+  border: 1px solid var(--pg-divider);
+  border-radius: 2px;
+}
+.Layout[data-visual-style='pigment'] .vp-doc div[class*='language-'] pre code {
+  filter: grayscale(1);
+}
+
+/* Lecture boxes (Westlake RL & academic notes): crisp lines + single-hue chip. */
+.Layout[data-visual-style='pigment'] .academic-lecture .definitionbox {
+  background: var(--pg-bg-alt);
+  border-left: 2px solid var(--pg-chip);
+}
+.Layout[data-visual-style='pigment'] .academic-lecture .theorembox {
+  border: 1px solid var(--pg-divider);
+  border-top: 2px solid var(--pg-text-1);
+}
+.Layout[data-visual-style='pigment'] .academic-lecture :is(.proofbox, .remarkbox) {
+  border-left: 1px solid var(--pg-divider);
+}
+
+/* Search dialog and overlays get a 4px top bar in the true pigment. */
+.Layout[data-visual-style='pigment'] .search-dialog {
+  border-top: 4px solid var(--pg-base);
+}
+.Layout[data-visual-style='pigment'] mark {
+  background: var(--pg-wash-strong);
+  color: inherit;
+}
+
+/* Related reading cards carry a 3px top pigment edge. */
+.Layout[data-visual-style='pigment'] .related-link {
+  border-top: 3px solid var(--pg-base);
+  border-radius: 2px;
+}
+
+/* Reading progress hairline in chip colour. */
+.Layout[data-visual-style='pigment'] .reading-progress-fill {
+  background: var(--pg-chip);
+}

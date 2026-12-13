@@ -3,7 +3,7 @@ import { withMermaid } from 'vitepress-plugin-mermaid'
 import { sidebar } from './sidebar'
 import { join } from 'node:path'
 import { writeImageCacheHeaders } from './image-cache-headers.mts'
-import { homeModeBoot } from './theme/immersive-home'
+import { homeModeBoot, pigmentBoot } from './theme/immersive-home'
 import { pageArtPreload, visualStyleBoot } from './theme/visual-styles'
 import { createThemeImageBuild } from './versioned-theme-images.mts'
 import texDelimiters from './markdown/tex-delimiters.mjs'
@@ -211,7 +211,7 @@ const config = withMermaid({
 
   // ===== 主题外观 =====
   appearance: true, // 亮色/暗色双模式，跟随系统 + 手动切换
-  head: [['script', {}, visualStyleBoot], ['script', {}, homeModeBoot]],
+  head: [['script', {}, visualStyleBoot], ['script', {}, homeModeBoot], ['script', {}, pigmentBoot]],
   transformHtml(html, _file, { pageData, siteData }) {
     const isHome = pageData.frontmatter.layout === 'home'
     const preload = pageArtPreload(siteData.base, themeImages.pathFor, isHome)

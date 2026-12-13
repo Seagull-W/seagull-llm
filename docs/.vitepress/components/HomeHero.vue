@@ -6,6 +6,7 @@ import { FRACTAL_DEFS, type FractalId } from './immersive/fractal-engine'
 import FractalCanvas from './immersive/FractalCanvas.vue'
 import FilmHero from './FilmHero.vue'
 import GraceHero from './GraceHero.vue'
+import PigmentHero from './PigmentHero.vue'
 
 const { isDark, frontmatter } = useData()
 const style = useVisualStyle()
@@ -87,6 +88,7 @@ const paperSources = {
   <div ref="frame">
     <FilmHero v-if="style.iconSet === 'cinema'" :load-image="loadImage" />
     <GraceHero v-else-if="style.iconSet === 'grace'" />
+    <PigmentHero v-else-if="style.iconSet === 'pigment'" />
     <div
       v-else
       class="home-illustrated-hero"
