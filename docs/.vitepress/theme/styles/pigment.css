@@ -62,6 +62,34 @@
   -webkit-backdrop-filter: none;
 }
 
+/* Reading sheet: the same geometry as the other editions' paper (padding,
+   1px edge and mobile bleed), so saved box annotations, which are stored as
+   fractions of their anchor section, land on the same words in every style.
+   Pigment keeps it flat: page-coloured sheet, hairline edge, 2px corners. */
+.Layout:not(.chapter-index)[data-visual-style='pigment'] .VPDoc .content-container {
+  background: var(--pg-bg);
+  padding: clamp(18px, 2.6vw, 40px);
+  border: 1px solid var(--pg-divider);
+  border-radius: 2px;
+}
+@media screen and (min-width: 768px) {
+  .Layout.academic-reading[data-visual-style='pigment'] .VPDoc .content-container {
+    padding-inline: clamp(32px, 4vw, 56px);
+  }
+}
+@media screen and (max-width: 767px) {
+  .Layout.academic-reading[data-visual-style='pigment'] .VPDoc .content-container {
+    margin-inline: -12px;
+    padding: 16px 12px;
+    border-radius: 0;
+  }
+}
+@media (max-width: 639px) {
+  .Layout:not(.academic-reading):not(.chapter-index)[data-visual-style='pigment'] .VPDoc .content-container {
+    padding: 14px 12px;
+  }
+}
+
 /* Serif display headings on home and articles. */
 .Layout[data-visual-style='pigment'] :is(.home-heading h2, .vp-doc h1, .vp-doc h2) {
   font-family: 'Seagull Academic Serif', 'Noto Serif SC', 'Songti SC', Georgia, serif;
