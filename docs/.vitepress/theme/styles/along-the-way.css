@@ -71,3 +71,22 @@ html[data-visual-style='along-the-way'] .Layout:not([data-visual-style='along-th
   .Layout[data-visual-style='along-the-way'] .section-grid .section-photograph { width:96px; margin:0; aspect-ratio:4 / 3; }
   .Layout[data-visual-style='along-the-way'] .section-grid p { font-size:12px; }
 }
+
+/* Reading sheet with the shared paper geometry (padding, 1px edge, mobile bleed).
+   Box annotations are stored as fractions of their anchor section, so every
+   edition must give the reading column the same width for them to line up. */
+.Layout:not(.chapter-index)[data-visual-style='along-the-way'] .VPDoc .content-container {
+  background:var(--vp-c-bg-alt);
+  padding:clamp(18px, 2.6vw, 40px);
+  border:1px solid var(--vp-c-divider);
+  border-radius:4px;
+}
+@media screen and (min-width:768px) {
+  .Layout.academic-reading[data-visual-style='along-the-way'] .VPDoc .content-container { padding-inline:clamp(32px, 4vw, 56px); }
+}
+@media screen and (max-width:767px) {
+  .Layout.academic-reading[data-visual-style='along-the-way'] .VPDoc .content-container { margin-inline:-12px; padding:16px 12px; border-radius:0; }
+}
+@media(max-width:639px) {
+  .Layout:not(.academic-reading):not(.chapter-index)[data-visual-style='along-the-way'] .VPDoc .content-container { padding:14px 12px; }
+}
