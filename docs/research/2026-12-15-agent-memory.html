@@ -1,0 +1,1223 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="智能体记忆与上下文压缩：从外挂检索到一等系统原语">
+          <header class="hero article-header">
+            <p class="eyebrow">Agent Memory &amp; Context Engineering · 2023–2026</p>
+            <h1 id="agent-memory-2026" tabindex="-1">智能体记忆与上下文压缩：从外挂检索到一等系统原语 <a class="header-anchor" href="#agent-memory-2026" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-15">2026 年 12 月 15 日</time>
+              <span>覆盖 2023–2026 演进、主流工程栈与可扩展硬瓶颈</span>
+              <span>未经一手原文核对的二次摘要项已显式标注</span>
+            </div>
+            <p class="lead">
+              百万级上下文窗口（128K–1M）既<strong>不是</strong>免费的工作记忆，也<strong>不替代</strong>显式记忆与压缩机制。智能体记忆已从 2023 年的外挂检索与提示词拼接，演进为与推理、工具调用平权的一等系统原语：当前生产级主战场落在<strong>可恢复压缩、KV-Cache 前缀稳态与分层外部状态</strong>，而下一阶段的可扩展上限取决于 <strong>RL 端到端控制、异步睡眠期整合、测试期神经参数记忆与生命周期安全治理</strong>。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 范式定位</span><span>Form × Function × Dynamics</span></div>
+                <p class="thesis-verdict">告别“短期/长期”二分：Agent Memory 是持续演化的活状态库，而非静态外挂 RAG。</p>
+                <p class="thesis-evidence">大型综述将记忆正交拆解为载体、功能与动态三轴，并指出管理方式正从 RL-free 走向端到端 RL 原生控制<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 压缩反转</span><span>-9.8% ~ -57.1% 成本</span></div>
+                <p class="thesis-verdict">长轨迹代码任务中，简单观测遮蔽在 4/5 模型上匹配或胜过昂贵的 LLM 摘要。</p>
+                <p class="thesis-evidence">LLM 摘要会触发“轨迹拉长效应”（回合 +13%–15%）粉饰失败信号；仅在超长轨（&gt;43 轮）延迟兜底才推进帕累托前沿<sup id="cite-2"><a href="#ref-2">[2]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 工程分叉</span><span>10× KV-Cache 价差</span></div>
+                <p class="thesis-verdict">生产系统分化为“保缓存前缀 + 文件外置”与“跨会话语义/时序图谱”两派。</p>
+                <p class="thesis-evidence">Manus 将前缀缓存命中率置顶<sup id="cite-19"><a href="#ref-19">[19]</a></sup>；Mem0<sup id="cite-5"><a href="#ref-5">[5]</a></sup> 与 Zep<sup id="cite-6"><a href="#ref-6">[6]</a></sup> 主攻跨会话检索，但 LoCoMo 口径分歧大，不可单表横比。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 可扩展硬顶</span><span>≤28% 多跳选择性遗忘</span></div>
+                <p class="thesis-verdict">真正卡死扩展的不是单跳召回，而是多跳选择性遗忘失效与持久记忆控制流劫持。</p>
+                <p class="thesis-evidence">MemoryAgentBench 中多跳事实更新最高仅 28%（多数 2%–5%）<sup id="cite-7"><a href="#ref-7">[7]</a></sup>，且可写长期记忆引入六阶段生命周期安全威胁<sup id="cite-12"><a href="#ref-12">[12]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本调研核心选材地图（17 篇 arXiv 论文 + 2 篇一手工程博客）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">分类与演进</span>
+                  <strong>Agent Memory Survey / Generative Agents / Reflexion / MemGPT</strong>
+                  确立三代演化脉络、Form×Function×Dynamics 正交框架与 RL 化三阶梯。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">压缩与工作记忆</span>
+                  <strong>The Complexity Trap / MEM1 / MemAgent</strong>
+                  量化观测遮蔽 vs LLM 摘要的真实边界，以及恒定内存/线性流式 RL 压缩。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">生产工程与记忆层</span>
+                  <strong>Manus / Anthropic / Mem0 / Zep / Sleep-time Compute</strong>
+                  拆解 KV-Cache 铁律、文件系统外置、双时序图谱、增量 CRUD 与离线预推理。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">瓶颈、RL 与前沿架构</span>
+                  <strong>MemoryAgentBench / Memory-R1 / AgeMem / Titans / MemOS / Security Survey</strong>
+                  定位遗忘与延迟硬顶，映射 RL 统一控制、测试期神经记忆与安全治理前沿。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页章节目录</summary>
+              <ol>
+                <li><a href="#sec-1">演进脉络与三维分类</a></li>
+                <li><a href="#sec-2">上下文压缩与 RL 内化</a></li>
+                <li><a href="#sec-3">主流工程方案横评</a></li>
+                <li><a href="#sec-4">可扩展瓶颈与前沿方向</a></li>
+                <li><a href="#sec-5">工程选型速查与口径</a></li>
+                <li><a href="#sec-refs">一手来源与原文定位</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>演进脉络与三维分类：从外挂检索到一等原语</h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>2023–2026 年间，智能体记忆跨越了“手工外挂记忆流 → 上下文预算与结构化记忆层 → RL/神经原生原语”三代范式；只有按 <strong>Form × Function × Dynamics</strong> 正交拆解，才能厘清它与经典 RAG 的本质分界。
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜智能体记忆三代演进光谱与三维正交框架（2023–2026）</strong>
+                <span class="visual-badge">综合 arXiv:2512.13564 及 2023–2026 代表工作</span>
+              </div>
+              <div class="visual-body">
+                <!-- 宽版 SVG -->
+                <svg class="svg-wide" viewBox="0 0 880 355" role="img" aria-label="智能体记忆三代演进光谱与三维正交框架宽版信息图">
+                  <defs>
+                    <marker id="arr-brand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                      <path d="M 0 1 L 8 5 L 0 9 z" fill="#1b6b66"/>
+                    </marker>
+                    <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                      <path d="M 0 1 L 8 5 L 0 9 z" fill="#667686"/>
+                    </marker>
+                  </defs>
+                  <!-- 顶部区域标签 -->
+                  <text x="16" y="22" font-size="12" font-weight="700" fill="#667686" letter-spacing="0.06em">A. 范式三代跃迁（2023 → 2026）</text>
+
+                  <!-- 连接主轴 -->
+                  <line x1="274" y1="95" x2="314" y2="95" stroke="#1b6b66" stroke-width="2" marker-end="url(#arr-brand)"/>
+                  <line x1="566" y1="95" x2="606" y2="95" stroke="#1b6b66" stroke-width="2" marker-end="url(#arr-brand)"/>
+
+                  <!-- 第一代 -->
+                  <rect x="16" y="34" width="258" height="132" rx="8" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.2"/>
+                  <rect x="16" y="34" width="258" height="28" rx="8" fill="#f3efe6"/>
+                  <rect x="16" y="54" width="258" height="8" fill="#f3efe6"/>
+                  <text x="28" y="53" font-size="12.5" font-weight="700" fill="#182635">第一代 · 2023</text>
+                  <text x="180" y="53" font-size="11" font-family="monospace" fill="#667686">RL-free 外挂</text>
+                  <text x="28" y="79" font-size="12.5" font-weight="700" fill="#1b6b66">外挂记忆流与虚拟分页</text>
+                  <text x="28" y="99" font-size="11.5" fill="#3d4f60">• Generative Agents：记忆流+反思</text>
+                  <text x="28" y="116" font-size="11.5" fill="#3d4f60">• Reflexion：口头试错反馈缓冲</text>
+                  <text x="28" y="133" font-size="11.5" fill="#3d4f60">• MemGPT：OS 虚拟内存自管理分页</text>
+                  <text x="28" y="155" font-size="11" fill="#b23b35">瓶颈：手工规则、无时序冲突消解</text>
+
+                  <!-- 第二代 -->
+                  <rect x="314" y="34" width="252" height="132" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.4"/>
+                  <rect x="314" y="34" width="252" height="28" rx="8" fill="#e7f3f1"/>
+                  <rect x="314" y="54" width="252" height="8" fill="#e7f3f1"/>
+                  <text x="326" y="53" font-size="12.5" font-weight="700" fill="#124e4a">第二代 · 2024–2025H1</text>
+                  <text x="488" y="53" font-size="11" font-family="monospace" fill="#1b6b66">上下文工程</text>
+                  <text x="326" y="79" font-size="12.5" font-weight="700" fill="#1b6b66">注意力预算与结构化记忆层</text>
+                  <text x="326" y="99" font-size="11.5" fill="#3d4f60">• LongMemEval：跨会话掉点 ~30%</text>
+                  <text x="326" y="116" font-size="11.5" fill="#3d4f60">• Zep / Mem0：双时序图谱与增量 CRUD</text>
+                  <text x="326" y="133" font-size="11.5" fill="#3d4f60">• Manus / Anthropic：KV-Cache+文件外置</text>
+                  <text x="326" y="155" font-size="11" fill="#b23b35">瓶颈：摘要拉长轨迹、多跳遗忘失效</text>
+
+                  <!-- 第三代 -->
+                  <rect x="606" y="34" width="258" height="132" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+                  <rect x="606" y="34" width="258" height="28" rx="8" fill="#eaf0fa"/>
+                  <rect x="606" y="54" width="258" height="8" fill="#eaf0fa"/>
+                  <text x="618" y="53" font-size="12.5" font-weight="700" fill="#2e4f8a">第三代 · 2025H2–2026</text>
+                  <text x="780" y="53" font-size="11" font-family="monospace" fill="#2e4f8a">RL/神经原生</text>
+                  <text x="618" y="79" font-size="12.5" font-weight="700" fill="#2e4f8a">一等原语与测试期权重记忆</text>
+                  <text x="618" y="99" font-size="11.5" fill="#3d4f60">• MEM1 / MemAgent / AgeMem：RL 控制</text>
+                  <text x="618" y="116" font-size="11.5" fill="#3d4f60">• Sleep-time Compute：异步空闲预推理</text>
+                  <text x="618" y="133" font-size="11.5" fill="#3d4f60">• Titans / MemOS：神经记忆与 OS 调度</text>
+                  <text x="618" y="155" font-size="11" fill="#b56517">前沿：开放域泛化、可验证安全治理</text>
+
+                  <!-- 转换连线上的不透明底色标签 -->
+                  <rect x="275" y="83" width="37" height="22" rx="4" fill="#faf8f4" stroke="#dfd9ce"/>
+                  <text x="293.5" y="98" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1b6b66">工程化</text>
+                  <rect x="567" y="83" width="37" height="22" rx="4" fill="#faf8f4" stroke="#dfd9ce"/>
+                  <text x="585.5" y="98" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2e4f8a">原生化</text>
+
+                  <!-- 分隔线 -->
+                  <line x1="16" y1="184" x2="864" y2="184" stroke="#dfd9ce" stroke-dasharray="4 4"/>
+                  <text x="16" y="205" font-size="12" font-weight="700" fill="#667686" letter-spacing="0.06em">B. 正交三维分类（arXiv:2512.13564）与 RL 化演进阶梯</text>
+
+                  <!-- 三维正交框 -->
+                  <rect x="16" y="216" width="268" height="122" rx="8" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="30" y="238" font-size="13" font-weight="700" fill="#1b6b66">Form · 载体形式 (§3)</text>
+                  <text x="30" y="260" font-size="11.5" fill="#182635" font-weight="600">1. Token-level</text>
+                  <text x="122" y="260" font-size="11.5" fill="#3d4f60">1D 扁平 / 2D 图表 / 3D 分层</text>
+                  <text x="30" y="282" font-size="11.5" fill="#182635" font-weight="600">2. Parametric</text>
+                  <text x="122" y="282" font-size="11.5" fill="#3d4f60">模型权重 / 外部 LoRA 块</text>
+                  <text x="30" y="304" font-size="11.5" fill="#182635" font-weight="600">3. Latent</text>
+                  <text x="122" y="304" font-size="11.5" fill="#3d4f60">隐藏态 / 激活 / KV-Cache</text>
+                  <text x="30" y="326" font-size="11" fill="#667686">跨越离散符号到连续张量表征</text>
+
+                  <rect x="304" y="216" width="268" height="122" rx="8" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="318" y="238" font-size="13" font-weight="700" fill="#b56517">Function · 核心功能 (§4)</text>
+                  <text x="318" y="260" font-size="11.5" fill="#182635" font-weight="600">1. Factual</text>
+                  <text x="408" y="260" font-size="11.5" fill="#3d4f60">用户与环境声明式事实</text>
+                  <text x="318" y="282" font-size="11.5" fill="#182635" font-weight="600">2. Experiential</text>
+                  <text x="408" y="282" font-size="11.5" fill="#3d4f60">案例、策略与过程性技能</text>
+                  <text x="318" y="304" font-size="11.5" fill="#182635" font-weight="600">3. Working</text>
+                  <text x="408" y="304" font-size="11.5" fill="#3d4f60">单轮 / 多轮瞬时推理工作区</text>
+                  <text x="318" y="326" font-size="11" fill="#667686">闭环：encoding → processing → retrieval</text>
+
+                  <rect x="592" y="216" width="272" height="122" rx="8" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="606" y="238" font-size="13" font-weight="700" fill="#2e4f8a">Dynamics · 运行动态 (§5 &amp; §7.3)</text>
+                  <text x="606" y="260" font-size="11.5" fill="#182635" font-weight="600">Formation → Evolution → Retrieval</text>
+                  <text x="606" y="279" font-size="11" fill="#3d4f60">蒸馏/结构化 · 整合/更新/遗忘 · 意图查询</text>
+                  <rect x="606" y="292" width="244" height="36" rx="6" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="616" y="308" font-size="11" font-weight="700" fill="#2e4f8a">RL 化三阶梯（§7.3.1–7.3.2）</text>
+                  <text x="616" y="322" font-size="10.5" fill="#3d4f60">RL-free → RL-assisted → Fully RL-driven</text>
+                </svg>
+
+                <!-- 窄版 SVG（手机端 <=680px） -->
+                <svg class="svg-narrow" viewBox="0 0 360 540" role="img" aria-label="智能体记忆三代演进光谱与三维正交框架窄版信息图">
+                  <text x="12" y="20" font-size="12" font-weight="700" fill="#667686">A. 智能体记忆三代演进（2023 → 2026）</text>
+
+                  <rect x="12" y="30" width="336" height="84" rx="8" fill="#ffffff" stroke="#c5bdb0"/>
+                  <text x="24" y="50" font-size="12.5" font-weight="700" fill="#182635">第一代（2023）· 外挂记忆流与分页</text>
+                  <text x="24" y="70" font-size="11.5" fill="#3d4f60">Generative Agents · Reflexion · MemGPT</text>
+                  <text x="24" y="88" font-size="11" fill="#b23b35">局限：手工规则、无时序冲突消解、分页延迟高</text>
+                  <text x="24" y="104" font-size="10.5" font-family="monospace" fill="#667686">阶段定位：RL-free 启发式</text>
+
+                  <line x1="180" y1="114" x2="180" y2="136" stroke="#1b6b66" stroke-width="2"/>
+                  <rect x="136" y="117" width="88" height="16" rx="4" fill="#faf8f4" stroke="#dfd9ce"/>
+                  <text x="180" y="129" text-anchor="middle" font-size="10" font-weight="600" fill="#1b6b66">上下文预算工程</text>
+
+                  <rect x="12" y="138" width="336" height="84" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.3"/>
+                  <text x="24" y="158" font-size="12.5" font-weight="700" fill="#124e4a">第二代（2024–2025H1）· 结构化记忆层</text>
+                  <text x="24" y="178" font-size="11.5" fill="#3d4f60">LongMemEval · Zep · Mem0 · Manus/Anthropic</text>
+                  <text x="24" y="196" font-size="11" fill="#b23b35">局限：摘要拉长轨迹、多跳选择性遗忘失效</text>
+                  <text x="24" y="212" font-size="10.5" font-family="monospace" fill="#1b6b66">阶段定位：KV-Cache 优先 + 图谱/CRUD</text>
+
+                  <line x1="180" y1="222" x2="180" y2="244" stroke="#2e4f8a" stroke-width="2"/>
+                  <rect x="130" y="225" width="100" height="16" rx="4" fill="#faf8f4" stroke="#dfd9ce"/>
+                  <text x="180" y="237" text-anchor="middle" font-size="10" font-weight="600" fill="#2e4f8a">RL 与神经权重原生</text>
+
+                  <rect x="12" y="246" width="336" height="84" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.4"/>
+                  <text x="24" y="266" font-size="12.5" font-weight="700" fill="#2e4f8a">第三代（2025H2–2026）· 一等系统原语</text>
+                  <text x="24" y="286" font-size="11.5" fill="#3d4f60">MEM1 · MemAgent · AgeMem · Sleep-time · Titans</text>
+                  <text x="24" y="304" font-size="11" fill="#b56517">前沿：端到端 RL 控制、异步整合与安全治理</text>
+                  <text x="24" y="320" font-size="10.5" font-family="monospace" fill="#2e4f8a">阶段定位：RL-assisted → Fully RL-driven</text>
+
+                  <line x1="12" y1="346" x2="348" y2="346" stroke="#dfd9ce" stroke-dasharray="4 4"/>
+                  <text x="12" y="366" font-size="12" font-weight="700" fill="#667686">B. 三维正交分类（arXiv:2512.13564）</text>
+
+                  <rect x="12" y="376" width="336" height="46" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="24" y="395" font-size="12" font-weight="700" fill="#1b6b66">Form（载体）</text>
+                  <text x="24" y="413" font-size="11" fill="#3d4f60">Token-level (1D/2D/3D) · Parametric (权重/LoRA) · Latent</text>
+
+                  <rect x="12" y="430" width="336" height="46" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="24" y="449" font-size="12" font-weight="700" fill="#b56517">Function（功能）</text>
+                  <text x="24" y="467" font-size="11" fill="#3d4f60">Factual (声明事实) · Experiential (技能策略) · Working (工作区)</text>
+
+                  <rect x="12" y="484" width="336" height="46" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="24" y="503" font-size="12" font-weight="700" fill="#2e4f8a">Dynamics（动态）</text>
+                  <text x="24" y="521" font-size="11" fill="#3d4f60">Formation → Evolution (整合/更新/遗忘) → Retrieval</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>三代演进并非简单替换，而是逐层吸收前代短板：第一代验证了外部日志与分页可行性，第二代把注意力与缓存成本纳入一等约束，第三代则试图用强化学习与测试期神经权重消除脆弱的手工规则。
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>
+                早期记忆系统围绕外部日志与启发式管理展开：<strong>Generative Agents</strong> 在 25 智能体沙盒中建立“记忆流—检索—反思—规划”闭环<sup id="cite-15"><a href="#ref-15">[15]</a></sup>；<strong>Reflexion</strong> 不更新权重，而把语言反馈存入 episodic buffer 实现跨轮试错<sup id="cite-16"><a href="#ref-16">[16]</a></sup>；<strong>MemGPT</strong> 借鉴操作系统虚拟内存，把主上下文与外部归档/召回存储分层，让模型通过函数调用自主分页<sup id="cite-17"><a href="#ref-17">[17]</a></sup>。这套范式高度依赖手工提示词与静态阈值，难以处理跨会话时序冲突。
+              </p>
+              <p>
+                2024–2025 上半年，<strong>LongMemEval</strong> 揭示商用助手与长上下文模型在跨会话长期交互中平均掉点约 30%<sup id="cite-14"><a href="#ref-14">[14]</a></sup>，推动工程界进入“上下文工程与结构化记忆层”阶段（Zep、Mem0、Manus、Anthropic）。到了 2025 下半年至 2026 年，大型综述（<code>arXiv:2512.13564</code>）进一步将记忆管理演进概括为三阶梯：从纯规则/Prompt 驱动的 <strong>RL-free</strong>，经由 RL 接管检索重排、写入或折叠等局部动作的 <strong>RL-assisted</strong>，走向脱离人工先验 schema、由端到端 RL 统一控制 Formation、Evolution 与 Retrieval 全流程的 <strong>Fully RL-driven</strong><sup><a href="#ref-1">[1]</a></sup>。
+              </p>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>经典静态 RAG</span><span class="pill-bad">静态语料补全</span></h4>
+                <p>面向只读或低频变更的外部知识库，为单次查询补全事实片段；系统本身不因智能体动作而改写底层记忆状态，也不需要解决跨会话自相矛盾的旧信念覆盖问题。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>智能体记忆（Agent Memory）</span><span class="pill-good">交互演化活状态库</span></h4>
+                <p>尽管工程栈与 RAG 高度重合（向量库、图谱、迭代查询），但其操作对象是智能体与环境持续交互产生的<strong>活状态库</strong>——必须持续写入新观察、消解时序冲突、执行选择性遗忘并沉淀跨任务经验<sup><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>上下文压缩与工作记忆：反直觉边界与 RL 内化</h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>百万窗口不是免费工作记忆——注意力退化与 <strong>10× KV-Cache 价差</strong>迫使系统必须压缩上下文；但在长轨迹代码智能体中，复杂度更高的 LLM 摘要往往不如简单的<strong>滑动窗口观测遮蔽</strong>，只有“先遮蔽、超长轨延迟摘要”或端到端 RL 内化工作记忆才能真正推高效率前沿。
+            </div>
+
+            <div class="prose">
+              <p>
+                为什么长窗口无法直接取代压缩？Anthropic 指出，Transformer 对 <em>n</em> 个 token 计算 <em>n</em><sup>2</sup> 成对注意力且预训练分布偏短，拉长上下文会稀释长程捕捉能力（<strong>context rot</strong>），因此上下文应被视作边际收益递减的有限“注意力预算”<sup id="cite-18"><a href="#ref-18">[18]</a></sup>。Chroma 的 18 模型评测亦报告性能退化在触及窗口上限前即连续发生<sup id="cite-20"><a href="#ref-20">[20]</a></sup><span class="unverified-tag">search_web 摘要</span>。经济账同样残酷：Manus 实测多轮工具智能体的平均输入与输出比高达 <strong>100:1</strong>，以 Claude Sonnet 为例，命中 KV-Cache 的输入价为 <strong>$0.30/MTok</strong>，未命中则为 <strong>$3/MTok</strong>——缓存失效直接带来 <strong>10× 成本跃升</strong><sup><a href="#ref-19">[19]</a></sup>。
+              </p>
+              <p>
+                既然必须压缩，是不是用强模型定期把历史总结成流畅摘要就最好？JetBrains Research（<code>arXiv:2508.21433</code>）在 SWE-bench Verified（<code>n=500</code>，最大 250 轮）上给出了反直觉的实证反转：相比每 21 轮生成一次摘要的 <strong>LLM-Summary</strong>，仅保留最近 <code>M=10</code> 轮原始观测、把更早观测替换为占位符（保留推理与动作历史）的 <strong>Observation Masking</strong> 在 4/5 模型上匹配或略胜解决率，同时稳定压低成本 9.8%–57.1%<sup><a href="#ref-2">[2]</a></sup>。
+              </p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-1" tabindex="0">
+                <table>
+                  <caption id="tbl-1">
+                    表 1｜SWE-bench Verified（n=500）上观测遮蔽 vs. LLM 摘要实测对决
+                    <span>来源：The Complexity Trap（arXiv:2508.21433 Table 1 &amp; 4）；† 表示相对 Raw Agent 具 95% bootstrap 统计显著差异（B=10,000）</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">模型</th>
+                      <th scope="col">压缩策略</th>
+                      <th scope="col" class="bar-cell">Solve Rate (%)</th>
+                      <th scope="col">单实例成本 ($) / 较 Raw</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row" rowspan="3">Qwen3-Coder 480B</th>
+                      <td>Raw Agent</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">53.4</span><div class="bar-track"><div class="bar-fill indigo" style="width:89%"></div></div></div></td>
+                      <td>1.29 ± 0.26<br>—</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <td>Observation Masking</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">54.8</span><div class="bar-track"><div class="bar-fill" style="width:91%"></div></div></div><span class="delta-tag">+2.6% rel</span></td>
+                      <td><strong>0.61 ± 0.06</strong><br><span class="delta-tag">-52.7%†</span></td>
+                    </tr>
+                    <tr>
+                      <td>LLM-Summary</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">53.8</span><div class="bar-track"><div class="bar-fill amber" style="width:90%"></div></div></div></td>
+                      <td>0.64 ± 0.06<br><span class="delta-tag">-50.4%†</span></td>
+                    </tr>
+
+                    <tr>
+                      <th scope="row" rowspan="3">Gemini 2.5 Flash</th>
+                      <td>Raw Agent</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">32.8</span><div class="bar-track"><div class="bar-fill indigo" style="width:55%"></div></div></div></td>
+                      <td>0.41 ± 0.08<br>—</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <td>Observation Masking</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">35.6</span><div class="bar-track"><div class="bar-fill" style="width:59%"></div></div></div><span class="delta-tag">+8.5% rel</span></td>
+                      <td><strong>0.18 ± 0.03</strong><br><span class="delta-tag">-56.1%†</span></td>
+                    </tr>
+                    <tr>
+                      <td>LLM-Summary</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">36.0</span><div class="bar-track"><div class="bar-fill amber" style="width:60%"></div></div></div></td>
+                      <td>0.24 ± 0.04<br><span class="delta-tag">-41.5%†</span></td>
+                    </tr>
+
+                    <tr>
+                      <th scope="row" rowspan="3">Gemini 2.5 Flash<br><small>(thinking, 800 tok)</small></th>
+                      <td>Raw Agent</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">40.4</span><div class="bar-track"><div class="bar-fill indigo" style="width:67%"></div></div></div></td>
+                      <td>0.56 ± 0.10<br>—</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <td>Observation Masking</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">36.4</span><div class="bar-track"><div class="bar-fill danger" style="width:61%"></div></div></div><span class="delta-tag neg">-9.9%†</span></td>
+                      <td><strong>0.24 ± 0.04</strong><br><span class="delta-tag">-57.1%†</span></td>
+                    </tr>
+                    <tr class="row-warn">
+                      <td>LLM-Summary</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">31.4</span><div class="bar-track"><div class="bar-fill danger" style="width:52%"></div></div></div><span class="delta-tag neg">-22.3%†</span></td>
+                      <td>0.25 ± 0.05<br><span class="delta-tag">-55.4%†</span></td>
+                    </tr>
+
+                    <tr>
+                      <th scope="row" rowspan="3">Qwen3-32B</th>
+                      <td>Raw Agent</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">17.0</span><div class="bar-track"><div class="bar-fill indigo" style="width:28%"></div></div></div></td>
+                      <td>1.12 ± 0.18<br>—</td>
+                    </tr>
+                    <tr>
+                      <td>Observation Masking</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">15.0</span><div class="bar-track"><div class="bar-fill" style="width:25%"></div></div></div></td>
+                      <td>0.55 ± 0.09<br><span class="delta-tag">-50.9%†</span></td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <td>LLM-Summary</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">16.0</span><div class="bar-track"><div class="bar-fill amber" style="width:27%"></div></div></div></td>
+                      <td><strong>0.50 ± 0.07</strong><br><span class="delta-tag">-55.4%†</span></td>
+                    </tr>
+
+                    <tr>
+                      <th scope="row" rowspan="3">Qwen3-32B<br><small>(thinking)</small></th>
+                      <td>Raw Agent</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">23.0</span><div class="bar-track"><div class="bar-fill indigo" style="width:38%"></div></div></div></td>
+                      <td>0.51 ± 0.07<br>—</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <td>Observation Masking</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">24.6</span><div class="bar-track"><div class="bar-fill" style="width:41%"></div></div></div><span class="delta-tag">+7.0% rel</span></td>
+                      <td><strong>0.46 ± 0.05</strong><br>-9.8% (n.s.)</td>
+                    </tr>
+                    <tr>
+                      <td>LLM-Summary</td>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">24.8</span><div class="bar-track"><div class="bar-fill amber" style="width:41%"></div></div></div></td>
+                      <td>0.51 ± 0.06<br>0.0%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜“轨迹拉长效应”机理与延迟混合压缩最优配方（N=43, M=W=10）</strong>
+                <span class="visual-badge">依据 arXiv:2508.21433 §4.4, §5.3 &amp; Table 2</span>
+              </div>
+              <div class="visual-body">
+                <!-- 宽版 SVG -->
+                <svg class="svg-wide" viewBox="0 0 880 300" role="img" aria-label="轨迹拉长效应机理与混合压缩配方宽版信息图">
+                  <!-- 左栏：轨迹拉长机制 -->
+                  <text x="16" y="22" font-size="12" font-weight="700" fill="#667686">A. 为何 LLM 摘要反而更贵：轨迹拉长效应（Trajectory Elongation）</text>
+                  <rect x="16" y="34" width="414" height="250" rx="8" fill="#fcfbf8" stroke="#dfd9ce"/>
+
+                  <!-- 条形对比：Gemini 2.5 Flash 平均回合 -->
+                  <text x="32" y="60" font-size="12" font-weight="700" fill="#182635">Gemini 2.5 Flash 平均轨迹回合数</text>
+                  <text x="32" y="84" font-size="11.5" fill="#124e4a" font-weight="600">Observation Masking</text>
+                  <rect x="172" y="72" width="166" height="18" rx="4" fill="#1b6b66"/>
+                  <text x="346" y="85" font-size="11.5" font-family="monospace" font-weight="700" fill="#124e4a">44 轮</text>
+
+                  <text x="32" y="112" font-size="11.5" fill="#3d4f60">Raw Agent</text>
+                  <rect x="172" y="100" width="189" height="18" rx="4" fill="#9cb4de"/>
+                  <text x="369" y="113" font-size="11.5" font-family="monospace" fill="#3d4f60">50 轮</text>
+
+                  <text x="32" y="140" font-size="11.5" fill="#b23b35" font-weight="600">LLM-Summary</text>
+                  <rect x="172" y="128" width="196" height="18" rx="4" fill="#b23b35"/>
+                  <text x="374" y="141" font-size="11.5" font-family="monospace" font-weight="700" fill="#b23b35">52 轮 (+15%)</text>
+
+                  <!-- 因果说明盒 -->
+                  <rect x="32" y="162" width="382" height="106" rx="6" fill="#fceceb" stroke="#e5a5a1"/>
+                  <text x="44" y="182" font-size="12" font-weight="700" fill="#b23b35">双重隐性成本放大</text>
+                  <text x="44" y="202" font-size="11.5" fill="#3d4f60">1. 摘要 API 显性费：占总成本 0.65%–7.20%（Qwen3-480B 占 7.20%）</text>
+                  <text x="44" y="222" font-size="11.5" fill="#3d4f60">2. 粉饰失败信号：流畅叙述掩盖报错线索，诱导模型继续无效试探</text>
+                  <text x="44" y="242" font-size="11.5" fill="#3d4f60">   （Qwen3-480B 轨迹长 +13%~15%；反例 Qwen3-32B 则是遮蔽拉长 +13%）</text>
+                  <text x="44" y="260" font-size="11" font-weight="600" fill="#182635">→ 规律高度一致：“谁拉长轨迹，谁在成本上吃亏”</text>
+
+                  <!-- 右栏：混合最优配方 -->
+                  <text x="454" y="22" font-size="12" font-weight="700" fill="#667686">B. 混合策略最优配方（SWE-bench Verified-50 · Qwen3-480B）</text>
+                  <rect x="454" y="34" width="410" height="250" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.3"/>
+
+                  <!-- 时间轴 -->
+                  <text x="470" y="60" font-size="12" font-weight="700" fill="#182635">错误组合：Naive 拼接 (N=21, M=W=10)</text>
+                  <rect x="470" y="70" width="378" height="32" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="482" y="90" font-size="11.5" fill="#b56517">高频摘要破坏 KV-Cache 前缀 + 叠加摘要费 → 效率反降</text>
+
+                  <text x="470" y="128" font-size="12" font-weight="700" fill="#124e4a">最优配方：先遮蔽承接，超长轨延迟摘要 (N=43, M=W=10)</text>
+                  <!-- 阶段 1 -->
+                  <rect x="470" y="140" width="218" height="46" rx="6" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="482" y="160" font-size="11.5" font-weight="700" fill="#124e4a">Turn 1 → 43：Observation Masking</text>
+                  <text x="482" y="177" font-size="11" fill="#3d4f60">保留最近 10 轮原文，累计 ≈ 原生 21 轮 (~30K)</text>
+
+                  <!-- 连接箭头 + 垫底标签 -->
+                  <line x1="688" y1="163" x2="722" y2="163" stroke="#1b6b66" stroke-width="2"/>
+                  <rect x="691" y="153" width="28" height="20" rx="3" fill="#ffffff" stroke="#8fc4bf"/>
+                  <text x="705" y="167" text-anchor="middle" font-size="10" font-weight="700" fill="#1b6b66">兜底</text>
+
+                  <!-- 阶段 2 -->
+                  <rect x="722" y="140" width="126" height="46" rx="6" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="732" y="160" font-size="11.5" font-weight="700" fill="#2e4f8a">Turn &gt;43：摘要</text>
+                  <text x="732" y="177" font-size="11" fill="#3d4f60">防逼近硬窗口上限</text>
+
+                  <!-- 收益总结 -->
+                  <rect x="470" y="204" width="118" height="64" rx="6" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="482" y="224" font-size="11" fill="#667686">解出率 (vs Raw)</text>
+                  <text x="482" y="250" font-size="18" font-family="monospace" font-weight="700" fill="#124e4a">+2.6 pp</text>
+
+                  <rect x="600" y="204" width="118" height="64" rx="6" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="612" y="224" font-size="11" fill="#667686">较单遮蔽省费</text>
+                  <text x="612" y="250" font-size="18" font-family="monospace" font-weight="700" fill="#124e4a">-7%</text>
+
+                  <rect x="730" y="204" width="118" height="64" rx="6" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="742" y="224" font-size="11" fill="#667686">较单摘要省费</text>
+                  <text x="742" y="250" font-size="18" font-family="monospace" font-weight="700" fill="#124e4a">-11%</text>
+                </svg>
+
+                <!-- 窄版 SVG -->
+                <svg class="svg-narrow" viewBox="0 0 360 470" role="img" aria-label="轨迹拉长效应机理与混合压缩配方窄版信息图">
+                  <text x="12" y="20" font-size="12" font-weight="700" fill="#667686">A. 轨迹拉长效应（Gemini 2.5 Flash）</text>
+                  <rect x="12" y="30" width="336" height="178" rx="8" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="24" y="54" font-size="11.5" font-weight="600" fill="#124e4a">Masking</text>
+                  <rect x="108" y="42" width="150" height="16" rx="4" fill="#1b6b66"/>
+                  <text x="266" y="54" font-size="11.5" font-family="monospace" font-weight="700" fill="#124e4a">44 轮</text>
+
+                  <text x="24" y="80" font-size="11.5" fill="#3d4f60">Raw Agent</text>
+                  <rect x="108" y="68" width="170" height="16" rx="4" fill="#9cb4de"/>
+                  <text x="286" y="80" font-size="11.5" font-family="monospace" fill="#3d4f60">50 轮</text>
+
+                  <text x="24" y="106" font-size="11.5" font-weight="600" fill="#b23b35">Summary</text>
+                  <rect x="108" y="94" width="178" height="16" rx="4" fill="#b23b35"/>
+                  <text x="292" y="106" font-size="11" font-family="monospace" font-weight="700" fill="#b23b35">52(+15%)</text>
+
+                  <rect x="24" y="122" width="312" height="74" rx="6" fill="#fceceb" stroke="#e5a5a1"/>
+                  <text x="34" y="141" font-size="11.5" font-weight="700" fill="#b23b35">摘要粉饰失败信号 + 0.65%–7.20% API 费</text>
+                  <text x="34" y="160" font-size="11" fill="#3d4f60">诱导模型延续无效探索而非止损（Qwen3-480B</text>
+                  <text x="34" y="177" font-size="11" fill="#3d4f60">亦拉长 +13%~15%）；谁拉长轨迹谁吃亏。</text>
+
+                  <text x="12" y="232" font-size="12" font-weight="700" fill="#667686">B. 最优混合配方（N=43, M=W=10）</text>
+                  <rect x="12" y="242" width="336" height="216" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.3"/>
+                  <rect x="24" y="254" width="312" height="36" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="34" y="276" font-size="11" fill="#b56517">Naive 拼接 (N=21)：破坏前缀缓存，效率反降</text>
+
+                  <rect x="24" y="302" width="312" height="44" rx="6" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="34" y="321" font-size="11.5" font-weight="700" fill="#124e4a">Turn 1–43：Observation Masking 承接</text>
+                  <text x="34" y="337" font-size="11" fill="#3d4f60">保留 10 轮原文，43 轮上下文 ≈ 原生 21 轮</text>
+
+                  <rect x="24" y="356" width="312" height="38" rx="6" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="34" y="379" font-size="11.5" font-weight="700" fill="#2e4f8a">Turn &gt;43：延迟触发 LLM-Summary 兜底</text>
+
+                  <rect x="24" y="406" width="98" height="40" rx="5" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="73" y="422" text-anchor="middle" font-size="10" fill="#667686">解出率</text>
+                  <text x="73" y="439" text-anchor="middle" font-size="13" font-family="monospace" font-weight="700" fill="#124e4a">+2.6 pp</text>
+
+                  <rect x="131" y="406" width="98" height="40" rx="5" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="180" y="422" text-anchor="middle" font-size="10" fill="#667686">省于单遮蔽</text>
+                  <text x="180" y="439" text-anchor="middle" font-size="13" font-family="monospace" font-weight="700" fill="#124e4a">-7%</text>
+
+                  <rect x="238" y="406" width="98" height="40" rx="5" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="287" y="422" text-anchor="middle" font-size="10" fill="#667686">省于单摘要</text>
+                  <text x="287" y="439" text-anchor="middle" font-size="13" font-family="monospace" font-weight="700" fill="#124e4a">-11%</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>注意思考模式边界：</strong>在受限预算的 <code>Gemini 2.5 Flash (thinking, 800 tok)</code> 上，两种压缩均显著掉点（遮蔽 -4.0 pp，摘要 -9.0 pp），表明截断旧观测会与高频思维链产生摩擦；而在 <code>Qwen3-32B (thinking)</code> 上未见显著掉点<sup><a href="#ref-2">[2]</a></sup>。
+              </div>
+            </div>
+
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜同等解决率下，遮蔽把单实例成本压到 Raw 的一半</strong>
+                <span class="visual-badge">来源：The Complexity Trap（arXiv:2508.21433）Figure 2 · 点击原图可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/agent-memory-2026/fig-2508.21433-f2.png', '五种模型配置下解决率与单实例成本的多面板散点图', 'The Complexity Trap Figure 2：SWE-bench Verified（n=500）上三类上下文管理策略的解决率 vs. 单实例成本，五个面板分别为 Gemini 2.5 Flash、Gemini 2.5 Flash (Thinking)、Qwen3-Coder 480B、Qwen3-32B 与 Qwen3-32B (Thinking)。')">
+                  <img src="/research/agent-memory-2026/fig-2508.21433-f2.png" alt="五种模型配置下解决率与单实例成本的多面板散点图">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point"><strong>1. 先看横轴</strong>三个点分别落在约 $0.2、$0.6、$1.3 三档成本上，同一档里谁的纵坐标高，谁在同样花钱下解得更多。</div>
+                  <div class="note-point" data-kind="warn"><strong>2. 关键读数</strong>Qwen3-Coder 480B 上 Raw 是 $1.29 / 53.4%，遮蔽后 $0.61 / 54.8%，摘要是 $0.64 / 53.8%——成本砍半，解出率没掉。</div>
+                  <div class="note-point" data-kind="amber"><strong>3. 边界在这</strong>Qwen3-32B 上两种压缩把解出率从 17.0% 压到 15–16%；Gemini 2.5 Flash 的 thinking 档里 Raw 反而最高（40.4% 对 36.4% / 31.4%），所以论文只在超长轨才用摘要兜底。</div>
+                </div>
+              </div>
+              <div class="visual-caption"><strong>Figure 2｜</strong>横轴是单实例成本（美元），纵轴是解决率；每个面板内三个点依次为 Raw Agent、Observation Masking 与 LLM-Summary。越靠左上越划算。</div>
+            </div>
+
+            <h3>从规则压缩走向 RL 内化工作记忆：MEM1 与 MemAgent</h3>
+            <div class="prose">
+              <p>
+                当交互跨越数十轮乃至数百万 token 时，手工设定窗口超参依然脆弱。2025 下半年起，强化学习开始直接把“每步保留什么、丢弃什么”写进模型策略本身，代表作分别把工作内存压成<strong>常数级</strong>（MEM1）与<strong>线性流式 <em>O</em>(<em>N</em>)</strong>（MemAgent）：
+              </p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-2" tabindex="0">
+                <table>
+                  <caption id="tbl-2">
+                    表 2｜模型原生 RL 工作记忆压缩代表作对比
+                    <span>来源：MEM1（arXiv:2506.15841 Table 1–2）与 MemAgent（arXiv:2507.02259 摘要、§2.1、§3.2、Table 2/5）</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">方案</th>
+                      <th scope="col">核心压缩机制与 RL 训练配方</th>
+                      <th scope="col">决定性实测指标</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-highlight">
+                      <th scope="row">MEM1<sup id="cite-4"><a href="#ref-4">[4]</a></sup><br><small>ICLR'26</small></th>
+                      <td><strong>压缩机制：</strong>每轮生成紧凑内部状态 <code>&lt;IS_t&gt;</code> 整合旧状态、查询与信息并巩固为 <code>&lt;IS_{t+1}&gt;</code>，随即<strong>清空上轮全部标签</strong>，上下文恒定 ≤2 <code>&lt;IS&gt;</code> + 2 <code>&lt;query&gt;</code> + 1 <code>&lt;info&gt;</code>。<br><strong>RL 配方：</strong>2-objective 复合任务端到端 RL + 掩蔽轨迹（仅对模型生成 token 算梯度）。</td>
+                      <td><strong>16-objective 多跳 QA</strong>：7B 达 EM <strong>1.97</strong> / F1 <strong>2.39</strong>（超 14B Qwen2.5-Inst 的 0.567，Search-R1 坍塌至 0.009）；峰值 token 仅 <strong>27.1%</strong>（10.4×10² vs 38.4×10²），耗时 <strong>29.3%</strong>（8.70s vs 29.7s）。<strong>WebShop</strong>：奖励 <strong>70.87</strong>，峰值压至 <strong>0.81k</strong>（vs GPT-4o 5.30k）。</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">MemAgent<sup id="cite-3"><a href="#ref-3">[3]</a></sup><br><small>ICLR'26 Oral</small></th>
+                      <td><strong>压缩机制：</strong>长文档切为固定块（默认 <strong>5,000 tok/chunk</strong>），与 <strong>1,024-token</strong> 固定记忆槽共同入窗，逐块覆写更新；每块 <em>O</em>(1)，全长严格 <strong><em>O</em>(<em>N</em>)</strong>。<br><strong>RL 配方：</strong>多对话独立上下文 <strong>DAPO</strong>（GRPO 扩展），仅在 <strong>8,192 tokens</strong> 窗口训练。</td>
+                      <td><strong>超长外推</strong>：8K 训练外推至 <strong>3.5M tokens</strong> QA 损失 <strong>&lt;10%</strong>；<strong>512K NIAH</strong>（超 100 轮）得分 <strong>&gt;95%</strong>（Qwen2.5-1M 在 896K RULER-HQA 跌至 0）。<strong>LongBench-SUM</strong>：14B 在 GOV REPORT <strong>21.80</strong> / QMSUM <strong>31.39</strong>，超 Qwen2.5-14B-1M（19.34 / 29.84）。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜恒定内存与线性流式：两种 RL 压缩的实证曲线</strong>
+                <span class="visual-badge">来源：MEM1 Figure 4 / MemAgent Figure 5 · 点击原图可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div style="display:grid;gap:14px">
+                <div class="paper-shot" @click="openLightbox('/research/agent-memory-2026/fig-2506.15841-f4.png', 'MEM1 在不同目标数下的峰值 token 与精确匹配数', 'MEM1 Figure 4：MEM1-7B 与各基线的性能—效率随任务目标数的缩放，柱为峰值 token（左轴），折线为精确匹配数（右轴）。')">
+                  <img src="/research/agent-memory-2026/fig-2506.15841-f4.png" alt="MEM1 在不同目标数下的峰值 token 与精确匹配数">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="paper-shot" @click="openLightbox('/research/agent-memory-2026/fig-2507.02259-f5.png', 'MemAgent 在 NIAH 各难度、各上下文长度上的热力图', 'MemAgent Figure 5：NIAH Level 1–3 与平均分在不同上下文长度（8K–512K）下的热力图，含 RL 版与去除 RL 的对照。')">
+                  <img src="/research/agent-memory-2026/fig-2507.02259-f5.png" alt="MemAgent 在 NIAH 各难度、各上下文长度上的热力图">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point"><strong>1. 左图看柱高</strong>MEM1-7B 的峰值 token 柱在 1→16 个目标间几乎不涨，旁边几个基线随目标数一路抬高——这就是“恒定内存”。</div>
+                  <div class="note-point" data-kind="warn"><strong>2. 左图右轴</strong>MEM1-7B 的精确匹配折线在高目标数处最高，而它只在 2-objective 任务上训练过，多目标是外推出来的。</div>
+                  <div class="note-point" data-kind="amber"><strong>3. 右图看右下角</strong>RL-Memagent-14B 在 512K、Level 3 仍是 100.00；去掉 RL 的 MemAgent-14B w/o RL 在同一个格子只剩 14.84，外推能力来自 RL 而不是记忆槽本身。</div>
+                </div>
+              </div>
+              <div class="visual-caption"><strong>左｜MEM1：</strong>横轴为目标数（1→16），柱是峰值 token、折线是精确匹配数。<strong>右｜MemAgent：</strong>横轴是 8K–512K 上下文长度，纵轴为 14 个模型，格子里的数字是 NIAH 得分。</div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>主流智能体与记忆层方案横评（2025–2026）</h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>2025–2026 生产级生态出现清晰的工程分叉——通用执行型智能体（Manus / Claude Code / Codex）把 <strong>KV-Cache 前缀稳态与可恢复文件系统外置</strong>置于首位，而专用记忆层（Mem0 / Zep / Letta）主攻<strong>跨会话语义/时序图谱与离线预推理</strong>。
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 3｜生产级记忆架构双路线分叉：前缀稳态派 vs. 外部索引与离线整合派</strong>
+                <span class="visual-badge">综合 Manus / Anthropic / Mem0 / Zep / Sleep-time Compute</span>
+              </div>
+              <div class="visual-body">
+                <!-- 宽版 SVG -->
+                <svg class="svg-wide" viewBox="0 0 880 310" role="img" aria-label="生产级记忆架构双路线分叉宽版信息图">
+                  <!-- 左派：保前缀稳态派 -->
+                  <rect x="16" y="16" width="412" height="278" rx="10" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="16" y="16" width="412" height="36" rx="10" fill="#e7f3f1"/>
+                  <rect x="16" y="42" width="412" height="10" fill="#e7f3f1"/>
+                  <text x="32" y="39" font-size="13.5" font-weight="700" fill="#124e4a">路线 A · KV-Cache 前缀稳态 + 文件系统外置</text>
+                  <text x="32" y="72" font-size="11.5" font-weight="600" fill="#667686">代表：Manus · Claude Code · OpenAI Codex CLI</text>
+
+                  <rect x="32" y="84" width="380" height="44" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="44" y="103" font-size="12" font-weight="700" fill="#182635">1. Append-only 历史 + Logit Mask 控工具</text>
+                  <text x="44" y="120" font-size="11" fill="#3d4f60">禁止动态增删系统区工具定义，死守 $0.30 vs $3/MTok 缓存命脉</text>
+
+                  <rect x="32" y="138" width="380" height="44" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="44" y="157" font-size="12" font-weight="700" fill="#182635">2. 可恢复压缩（Restorable）+ 子智能体隔离</text>
+                  <text x="44" y="174" font-size="11" fill="#3d4f60">删正文留 URL/路径，或用子智能体承接高噪探索防主窗污染</text>
+
+                  <rect x="32" y="192" width="380" height="44" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="44" y="211" font-size="12" font-weight="700" fill="#182635">3. 沙盒文件系统 / 项目 Markdown 即外置记忆</text>
+                  <text x="44" y="228" font-size="11" fill="#3d4f60">CLAUDE.md / AGENTS.md / todo.md / 磁盘产物按需读写</text>
+
+                  <rect x="32" y="246" width="380" height="34" rx="6" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="44" y="267" font-size="11.5" font-weight="600" fill="#124e4a">最优域：长程编码、VM 工具执行、对延迟与缓存极敏感</text>
+
+                  <!-- 右派：外部索引与离线整合派 -->
+                  <rect x="452" y="16" width="412" height="278" rx="10" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+                  <rect x="452" y="16" width="412" height="36" rx="10" fill="#eaf0fa"/>
+                  <rect x="452" y="42" width="412" height="10" fill="#eaf0fa"/>
+                  <text x="468" y="39" font-size="13.5" font-weight="700" fill="#2e4f8a">路线 B · 跨会话结构化记忆层 + 异步预推理</text>
+                  <text x="468" y="72" font-size="11.5" font-weight="600" fill="#667686">代表：Mem0 / Mem0g · Zep / Graphiti · Letta (Sleep-time)</text>
+
+                  <rect x="468" y="84" width="380" height="44" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="480" y="103" font-size="12" font-weight="700" fill="#182635">1. 增量提取与冲突消解（Mem0 / Mem0g）</text>
+                  <text x="480" y="120" font-size="11" fill="#3d4f60">ADD/UPDATE/DELETE/NOOP；p95 搜索 0.200s、7k–14k tokens</text>
+
+                  <rect x="468" y="138" width="380" height="44" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="480" y="157" font-size="12" font-weight="700" fill="#182635">2. 双时序三层知识图谱（Zep / Graphiti）</text>
+                  <text x="480" y="174" font-size="11" fill="#3d4f60">事务时间 T' × 有效时间 T 标记边失效；检索仅注入 ~1.6k tokens</text>
+
+                  <rect x="468" y="192" width="380" height="44" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="480" y="211" font-size="12" font-weight="700" fill="#182635">3. 异步睡眠期重整（Letta Sleep-time）</text>
+                  <text x="480" y="228" font-size="11" fill="#3d4f60">空闲期将静态上下文 c 预推理为 c'，测试期算力省 ~5×（推理题）</text>
+
+                  <rect x="468" y="246" width="380" height="34" rx="6" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="480" y="267" font-size="11.5" font-weight="600" fill="#2e4f8a">最优域：跨会话个性化助手、企业时序溯源、多查询摊销</text>
+                </svg>
+
+                <!-- 窄版 SVG -->
+                <svg class="svg-narrow" viewBox="0 0 360 490" role="img" aria-label="生产级记忆架构双路线分叉窄版信息图">
+                  <rect x="12" y="12" width="336" height="224" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.4"/>
+                  <rect x="12" y="12" width="336" height="32" rx="8" fill="#e7f3f1"/>
+                  <text x="24" y="33" font-size="12.5" font-weight="700" fill="#124e4a">路线 A · KV-Cache 前缀稳态 + 文件外置</text>
+                  <text x="24" y="60" font-size="11" fill="#667686">Manus · Claude Code · OpenAI Codex CLI</text>
+                  <text x="24" y="84" font-size="11.5" font-weight="700" fill="#182635">• Append-only + Logit Mask</text>
+                  <text x="34" y="101" font-size="11" fill="#3d4f60">不删工具定义，守住 10× 缓存价差</text>
+                  <text x="24" y="124" font-size="11.5" font-weight="700" fill="#182635">• 可恢复压缩 + 子智能体隔离</text>
+                  <text x="34" y="141" font-size="11" fill="#3d4f60">删正文留 URL/路径，防主窗污染</text>
+                  <text x="24" y="164" font-size="11.5" font-weight="700" fill="#182635">• 文件系统即无限外置记忆</text>
+                  <text x="34" y="181" font-size="11" fill="#3d4f60">CLAUDE.md / AGENTS.md / VM 磁盘</text>
+                  <rect x="24" y="196" width="312" height="28" rx="5" fill="#f1f8f7"/>
+                  <text x="34" y="214" font-size="11" font-weight="600" fill="#124e4a">适用：长程编码、VM 工具执行、缓存敏感</text>
+
+                  <rect x="12" y="252" width="336" height="224" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.4"/>
+                  <rect x="12" y="252" width="336" height="32" rx="8" fill="#eaf0fa"/>
+                  <text x="24" y="273" font-size="12.5" font-weight="700" fill="#2e4f8a">路线 B · 跨会话记忆层 + 异步预推理</text>
+                  <text x="24" y="300" font-size="11" fill="#667686">Mem0 / Mem0g · Zep / Graphiti · Letta</text>
+                  <text x="24" y="324" font-size="11.5" font-weight="700" fill="#182635">• Mem0 增量 CRUD + 双路检索</text>
+                  <text x="34" y="341" font-size="11" fill="#3d4f60">p95 搜索 0.200s，存储 7k–14k tokens</text>
+                  <text x="24" y="364" font-size="11.5" font-weight="700" fill="#182635">• Zep 双时序三层图谱</text>
+                  <text x="34" y="381" font-size="11" fill="#3d4f60">事务/有效时间边失效，检索仅 ~1.6k tok</text>
+                  <text x="24" y="404" font-size="11.5" font-weight="700" fill="#182635">• Letta Sleep-time 离线预推理</text>
+                  <text x="34" y="421" font-size="11" fill="#3d4f60">空闲重表征 c→c'，测试算力省 ~5×</text>
+                  <rect x="24" y="436" width="312" height="28" rx="5" fill="#eaf0fa"/>
+                  <text x="34" y="454" font-size="11" font-weight="600" fill="#2e4f8a">适用：跨会话助手、时序溯源、多查询摊销</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>核心张力：</strong>路线 A 用静态前缀换取极致 KV-Cache 命中，却缺乏跨会话自动冲突消解；路线 B 提供跨会话图谱/向量召回，却因动态注入检索片段而天然牺牲部分前缀缓存，且面临图谱构建延迟。
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-3a" tabindex="0">
+                <table>
+                  <caption id="tbl-3a">
+                    表 3a｜2025–2026 六大主流智能体与记忆层方案对比（上）：工作记忆压缩与长期存储
+                    <span>来源：各系统一手论文或工程博客；标注“摘要口径”者来自 search_web 二次摘要，一手原文/源码尚未逐页核对</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">系统 / 框架</th>
+                      <th scope="col">工作记忆与压缩策略</th>
+                      <th scope="col">长期记忆存储</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Manus<sup><a href="#ref-19">[19]</a></sup><br><small>一手博客已核</small></th>
+                      <td>Append-only 历史；巨型观测做<strong>可恢复截断</strong>（留 URL/路径删正文）；<code>todo.md</code> 复述锚定目标。</td>
+                      <td>VM 沙盒文件系统作无限外置记忆（结构化写入 + 按需读取）。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Anthropic / Claude Code<sup><a href="#ref-18">[18]</a></sup><br><small>原则一手已核；模块名摘要口径</small></th>
+                      <td>工具结果清理 + 分级压缩（摘要提及 <code>microCompact</code> / <code>autoCompact</code> / <code>reactiveCompact</code>）+ 子智能体隔离。</td>
+                      <td><code>CLAUDE.md</code> 项目指令 + <code>MEMORY.md</code> 自动记忆（摘要提及仅注前 ~200 行/25KB 索引头）。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">OpenAI Codex &amp; Responses API<sup><a href="#ref-20">[20]</a></sup><br><small>摘要口径</small></th>
+                      <td><code>POST /responses/compact</code> 服务端压缩，返回<strong>不透明加密 compaction item</strong>（兼顾 ZDR 合规）。</td>
+                      <td><code>AGENTS.md</code> 仓库指令 + 磁盘产物 + 对话重建（最近原文 + 加密 blob）。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Letta (MemGPT + Sleep-time)<sup id="cite-8"><a href="#ref-8">[8]</a></sup><br><small>Sleep-time 原文已核</small></th>
+                      <td>主上下文分页（Core/Recall/Archival）；上下文 <em>c</em> 与查询 <em>q</em> 解耦。</td>
+                      <td>自编辑核心记忆块 + 归档检索 + 文件上下文仓库（摘要提及 MemFS）。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Mem0 / Mem0g<sup><a href="#ref-5">[5]</a></sup><br><small>原文与表已核</small></th>
+                      <td>两阶段增量提取（全局摘要 <em>S</em> + 最近 <code>m=10</code> 轮）+ <code>ADD/UPDATE/DELETE/NOOP</code> 工具调用。</td>
+                      <td><strong>Mem0</strong>：向量库事实；<strong>Mem0g</strong>：Neo4j 有向标记三元组图 + 双路检索。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Zep / Graphiti<sup><a href="#ref-6">[6]</a></sup><br><small>原文与表已核</small></th>
+                      <td>语义 + BM25 + BFS 混合检索重排，LongMemEval 平均仅注入 <strong>1.6k tokens</strong>（vs 全窗 115k）。</td>
+                      <td><strong>双时序三层子图</strong>：Episode（无损原始）→ Semantic Entity → Community 摘要。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-3b" tabindex="0">
+                <table>
+                  <caption id="tbl-3b">
+                    表 3b｜2025–2026 六大主流智能体与记忆层方案对比（下）：KV-Cache 友好度与离线巩固
+                    <span>来源：各系统一手论文或工程博客；标注“摘要口径”或“摘要”者来自 search_web 二次摘要，一手原文/源码尚未逐页核对</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">系统 / 框架</th>
+                      <th scope="col">KV-Cache 友好度</th>
+                      <th scope="col">离线整理 / 巩固</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Manus<sup><a href="#ref-19">[19]</a></sup><br><small>一手博客已核</small></th>
+                      <td><strong>极高</strong>（固定前缀、Logit Mask 控工具不删定义）</td>
+                      <td>依赖文件系统状态与显式任务清单维护。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Anthropic / Claude Code<sup><a href="#ref-18">[18]</a></sup><br><small>原则一手已核；模块名摘要口径</small></th>
+                      <td><strong>高</strong>（强调增量缓存编辑不破前缀，摘要口径）</td>
+                      <td>摘要提及 2026 探讨离线 <strong>“dreaming”</strong> 后台巩固<span class="unverified-tag">摘要</span>。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">OpenAI Codex &amp; Responses API<sup><a href="#ref-20">[20]</a></sup><br><small>摘要口径</small></th>
+                      <td><strong>较高</strong>（线性化缓存性能，摘要口径）</td>
+                      <td>侧重在线服务端压缩，无独立后台图谱整理。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Letta (MemGPT + Sleep-time)<sup><a href="#ref-8">[8]</a></sup><br><small>Sleep-time 原文已核</small></th>
+                      <td>中等（主上下文重排需受控）</td>
+                      <td><strong>Sleep-time Compute</strong>：空闲期离线预推理重表征 <em>c</em> → <em>c′</em> 并摊销至多查询。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Mem0 / Mem0g<sup><a href="#ref-5">[5]</a></sup><br><small>原文与表已核</small></th>
+                      <td>低–中（动态注入检索片段）</td>
+                      <td>异步摘要刷新 + 图冲突检测与逻辑失效标记（非物理删）。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Zep / Graphiti<sup><a href="#ref-6">[6]</a></sup><br><small>原文与表已核</small></th>
+                      <td>低–中（动态图查询重注入）</td>
+                      <td><strong>双时序边失效</strong>（事务时间 <em>T′</em> × 有效时间 <em>T</em>，4 时间戳）+ LLM 冲突判定。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>Manus 铁律与 Sleep-time 反转边界</span><span class="pill-good">一手实测机制</span></h4>
+                <p>
+                  Manus 强调“<strong>只遮蔽（Logit Mask）、不删工具</strong>”：动态增删 MCP/工具定义会令整段前缀缓存失效并诱发历史工具幻觉，改用状态机与统一前缀（<code>browser_</code> / <code>shell_</code>）解码期掩蔽<sup><a href="#ref-19">[19]</a></sup>。而 <strong>Sleep-time Compute</strong> 在 Stateful GSM-Symbolic 与 AIME 上将同等精度所需测试期算力压降 <strong>~5×</strong>，继续扩算力再提至多 <strong>+13% / +18%</strong>；但在代码任务 <strong>SWE-Features</strong> 上呈现清晰反转——低测试预算下更优且省 ~1.5× token，高预算下反被标准 test-time 反超（预探索过多文件导致测试期修改偏宽、precision 略降）<sup><a href="#ref-8">[8]</a></sup>。
+                </p>
+              </div>
+              <div class="ab-card">
+                <h4><span>Mem0 vs. Zep 与 LoCoMo 排行榜陷阱</span><span class="pill-bad">口径不可直比</span></h4>
+                <p>
+                  Mem0 论文报告 LoCoMo J 分 <strong>66.88%</strong>（Mem0g <strong>68.44%</strong>），p95 搜索延迟仅 <strong>0.200s</strong>、总延迟 <strong>1.440s</strong>（vs 全窗 17.117s），单对话仅占 7k/14k tokens，并指 Zep 图谱消耗 &gt;600k tokens 且新写记忆即时召回不稳定<sup><a href="#ref-5">[5]</a></sup>。Zep 论文则在 <strong>LongMemEval</strong> 拿下 <strong>71.2%</strong>（vs 全窗 60.2%），总延迟 <strong>2.58s</strong>（vs 28.9s），偏好与时序项大涨（+184% / +38.4%），但 <code>single-session-assistant</code> 反从 94.6% 跌至 <strong>80.4%</strong><sup><a href="#ref-6">[6]</a></sup>。社区审计指出双方 LoCoMo 切片、裁判提示词不一致，且 LoCoMo 平均仅 ~10K–26K tokens，选型切忌迷信单榜百分比<sup><a href="#ref-20">[20]</a></sup><span class="unverified-tag">摘要</span>。
+                </p>
+              </div>
+            </div>
+
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 3｜把“想”挪到空闲期：同精度下更少的测试期 token</strong>
+                <span class="visual-badge">来源：Sleep-time Compute（arXiv:2504.13171）Figure 4 · 点击原图可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/agent-memory-2026/fig-2504.13171-f4.png', 'Stateful AIME 上四组推理模型的测试期算力与准确率权衡', 'Sleep-time Compute Figure 4：Stateful AIME 上 o3-mini、o1、Claude 3.7 Sonnet 与 DeepSeek R1 的测试期算力—准确率权衡，对比 sleep-time compute 与仅用 test-time compute。')">
+                  <img src="/research/agent-memory-2026/fig-2504.13171-f4.png" alt="Stateful AIME 上四组推理模型的测试期算力与准确率权衡">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point"><strong>1. 两条线比什么</strong>同一格里的两条曲线只差“是否把上下文预推理挪到空闲期”，横轴口径相同，可以直接横向比。</div>
+                  <div class="note-point" data-kind="warn"><strong>2. 关键读数</strong>达到同等准确率时，sleep-time 曲线落在更左的位置，测试期算力约省 5×；继续加睡眠期算力还能再抬准确率。</div>
+                  <div class="note-point" data-kind="amber"><strong>3. 边界</strong>换成 SWE-Features 这类代码任务会反转：低测试预算下省约 1.5× token 且更准，高预算时标准 test-time 反超。</div>
+                </div>
+              </div>
+              <div class="visual-caption"><strong>Figure 4｜</strong>横轴是每题平均测试期 token（越左越省），纵轴是准确率；四格分别是 o3-mini、o1、Claude 3.7 Sonnet 与 DeepSeek R1。</div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>未来可扩展瓶颈与四大前沿方向</h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>现有架构的真正硬顶在<strong>多跳选择性遗忘（最高仅 28%）</strong>、<strong>记忆构建延迟爆炸（最高数万秒）</strong>与<strong>跨会话持久投毒的控制流劫持</strong>；前沿突破正沿 RL 统一控制、测试期神经记忆、异步巩固与 OS/可验证安全治理四条主线收敛。
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-4" tabindex="0">
+                <table>
+                  <caption id="tbl-4">
+                    表 4｜已实证的可扩展硬瓶颈（MemoryAgentBench）与 RL 统一控制跃升（Memory-R1 &amp; AgeMem）
+                    <span>来源：arXiv:2507.05257（Table 1–3, 12, 19）、arXiv:2508.19828（Table 1, 5）、arXiv:2601.01885（Table 2–3）</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">评测维度与对比对象</th>
+                      <th scope="col" class="bar-cell">核心量化结果</th>
+                      <th scope="col">机制诊断</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">多跳选择性遗忘<br><small>FactConsolidation-MH<sup><a href="#ref-7">[7]</a></sup> · GPT-4o / Claude-3.7 / Gemini-2.0-Flash</small></th>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">2%–5%</span><div class="bar-track"><div class="bar-fill danger" style="width:6%"></div></div></div></td>
+                      <td>几乎全面失效；全测最高 GPT-5-mini 400K 亦仅 <strong>28.0%</strong>（单跳 SH 最好仅 40.0%）。</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">记忆构建延迟爆炸<br><small>MH-QA, chunk=512<sup><a href="#ref-7">[7]</a></sup> · Mem0 / Cognee / MIRIX vs BM25</small></th>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">&gt;10⁴ s</span><div class="bar-track"><div class="bar-fill danger" style="width:95%"></div></div></div></td>
+                      <td>BM25 仅 <strong>0.12s</strong>；Mem0 达 <strong>10,804s</strong>、Cognee <strong>11,890s</strong>、MIRIX 估 <strong>~29,000s</strong>（4096 块时 Mem0 仍 1,334s）。</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">RL 管记忆管理器<br><small>Memory-R1<sup id="cite-10"><a href="#ref-10">[10]</a></sup> · LLaMA-3.1-8B / Qwen-2.5-7B + GRPO</small></th>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">62.74</span><div class="bar-track"><div class="bar-fill" style="width:78%"></div></div></div><span class="delta-tag">+17.1 vs Mem0</span></td>
+                      <td>LoCoMo J 分从 Mem0 45.68 升至 <strong>62.74</strong>（F1 30.41→45.02）；LongMemEval 达 <strong>57.80</strong>（vs Mem0 46.80）。</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">LTM + STM 统一 RL<br><small>AgeMem<sup id="cite-11"><a href="#ref-11">[11]</a></sup> (5 基准均值) · Qwen3-4B / Qwen2.5-7B 统一 6 动作</small></th>
+                      <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">54.31</span><div class="bar-track"><div class="bar-fill" style="width:72%"></div></div></div><span class="delta-tag">+9.6 vs Mem0</span></td>
+                      <td>Qwen3-4B 从无记忆 43.97 / Mem0 44.70 升至 <strong>54.31</strong>（7B：28.05→<strong>41.96</strong>），学会主动调用 Update/Delete。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 4｜持久记忆六阶段攻击面（arXiv:2604.16548）与四大前沿突围路线</strong>
+                <span class="visual-badge">安全生命周期威胁模型 × 2025–2026 四大演进方向</span>
+              </div>
+              <div class="visual-body">
+                <!-- 宽版 SVG -->
+                <svg class="svg-wide" viewBox="0 0 880 330" role="img" aria-label="持久记忆六阶段攻击面与四大前沿突围路线宽版信息图">
+                  <defs>
+                    <marker id="arr-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                      <path d="M 0 1 L 8 5 L 0 9 z" fill="#b23b35"/>
+                    </marker>
+                  </defs>
+                  <text x="16" y="22" font-size="12" font-weight="700" fill="#b23b35">A. 可写持久记忆六阶段安全威胁链（Persistence · Statefulness · Propagation）</text>
+
+                  <!-- 6 阶段连线 -->
+                  <line x1="142" y1="68" x2="160" y2="68" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-danger)"/>
+                  <line x1="286" y1="68" x2="304" y2="68" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-danger)"/>
+                  <line x1="430" y1="68" x2="448" y2="68" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-danger)"/>
+                  <line x1="574" y1="68" x2="592" y2="68" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-danger)"/>
+                  <line x1="718" y1="68" x2="736" y2="68" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-danger)"/>
+
+                  <!-- 6 个阶段框 -->
+                  <rect x="16" y="36" width="126" height="82" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="26" y="56" font-size="12" font-weight="700" fill="#182635">1. Write</text>
+                  <text x="26" y="75" font-size="10.5" fill="#3d4f60">外部输入/工具结果</text>
+                  <text x="26" y="91" font-size="10.5" fill="#b23b35">混入隐蔽投毒载荷</text>
+                  <text x="26" y="108" font-size="10" font-family="monospace" fill="#667686">入口污染</text>
+
+                  <rect x="160" y="36" width="126" height="82" rx="6" fill="#fceceb" stroke="#b23b35" stroke-width="1.3"/>
+                  <text x="170" y="56" font-size="12" font-weight="700" fill="#b23b35">2. Store 放大</text>
+                  <text x="170" y="75" font-size="10.5" fill="#3d4f60">摘要/提炼把毒条目</text>
+                  <text x="170" y="91" font-size="10.5" fill="#b23b35">升格为“高阶经验”</text>
+                  <text x="170" y="108" font-size="10" font-family="monospace" fill="#b23b35">权威性提权</text>
+
+                  <rect x="304" y="36" width="126" height="82" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="314" y="56" font-size="12" font-weight="700" fill="#182635">3. Retrieve</text>
+                  <text x="314" y="75" font-size="10.5" fill="#3d4f60">跨会话语义触发</text>
+                  <text x="314" y="91" font-size="10.5" fill="#b23b35">高优先级精准召回</text>
+                  <text x="314" y="108" font-size="10" font-family="monospace" fill="#667686">潜伏唤醒</text>
+
+                  <rect x="448" y="36" width="126" height="82" rx="6" fill="#fceceb" stroke="#b23b35" stroke-width="1.3"/>
+                  <text x="458" y="56" font-size="12" font-weight="700" fill="#b23b35">4. Execute 劫持</text>
+                  <text x="458" y="75" font-size="10.5" fill="#3d4f60">显眼记忆覆盖用户</text>
+                  <text x="458" y="91" font-size="10.5" fill="#b23b35">显式指令→控流劫持</text>
+                  <text x="458" y="108" font-size="10" font-family="monospace" fill="#b23b35">数据变控制流</text>
+
+                  <rect x="592" y="36" width="126" height="82" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="602" y="56" font-size="12" font-weight="700" fill="#182635">5. Share</text>
+                  <text x="602" y="75" font-size="10.5" fill="#3d4f60">多智能体共享内存</text>
+                  <text x="602" y="91" font-size="10.5" fill="#b23b35">横向传染扩散</text>
+                  <text x="602" y="108" font-size="10" font-family="monospace" fill="#667686">跨域传播</text>
+
+                  <rect x="736" y="36" width="128" height="82" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="746" y="56" font-size="12" font-weight="700" fill="#182635">6. Forget 残余</text>
+                  <text x="746" y="75" font-size="10.5" fill="#3d4f60">删原文未清衍生摘要</text>
+                  <text x="746" y="91" font-size="10.5" fill="#b23b35">图边残留幽灵触发</text>
+                  <text x="746" y="108" font-size="10" font-family="monospace" fill="#667686">假遗忘回滚</text>
+
+                  <!-- 分隔线 -->
+                  <line x1="16" y1="138" x2="864" y2="138" stroke="#dfd9ce" stroke-dasharray="4 4"/>
+                  <text x="16" y="160" font-size="12" font-weight="700" fill="#124e4a">B. 四大前沿突围方向（2025–2026）</text>
+
+                  <!-- 4 个演进支柱 -->
+                  <rect x="16" y="172" width="202" height="142" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.3"/>
+                  <rect x="16" y="172" width="202" height="28" rx="8" fill="#e7f3f1"/>
+                  <text x="28" y="191" font-size="12" font-weight="700" fill="#124e4a">01 · RL 统一控制</text>
+                  <text x="28" y="218" font-size="11.5" font-weight="600" fill="#182635">Memory-R1 · AgeMem</text>
+                  <text x="28" y="238" font-size="11" fill="#3d4f60">将 LTM(增删改) 与 STM</text>
+                  <text x="28" y="254" font-size="11" fill="#3d4f60">(检索/摘要/过滤) 统一为</text>
+                  <text x="28" y="270" font-size="11" fill="#3d4f60">策略动作，由 GRPO 习得。</text>
+                  <text x="28" y="298" font-size="10.5" font-weight="600" fill="#1b6b66">破题：手工策略僵化</text>
+
+                  <rect x="232" y="172" width="202" height="142" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.3"/>
+                  <rect x="232" y="172" width="202" height="28" rx="8" fill="#eaf0fa"/>
+                  <text x="244" y="191" font-size="12" font-weight="700" fill="#2e4f8a">02 · 测试期神经记忆</text>
+                  <text x="244" y="218" font-size="11.5" font-weight="600" fill="#182635">Titans (MAC/MAG/MAL)</text>
+                  <text x="244" y="238" font-size="11" fill="#3d4f60">注意力作短期记忆，深度</text>
+                  <text x="244" y="254" font-size="11" fill="#3d4f60">MLP 在测试期按“惊奇度”</text>
+                  <text x="244" y="270" font-size="11" fill="#3d4f60">梯度在线更新权重与遗忘。</text>
+                  <text x="244" y="298" font-size="10.5" font-weight="600" fill="#2e4f8a">破题：百万长窗与参数记忆</text>
+
+                  <rect x="448" y="172" width="202" height="142" rx="8" fill="#ffffff" stroke="#e7b877" stroke-width="1.3"/>
+                  <rect x="448" y="172" width="202" height="28" rx="8" fill="#fdf3e4"/>
+                  <text x="460" y="191" font-size="12" font-weight="700" fill="#b56517">03 · 异步睡眠巩固</text>
+                  <text x="460" y="218" font-size="11.5" font-weight="600" fill="#182635">Sleep-time · Dreaming</text>
+                  <text x="460" y="238" font-size="11" fill="#3d4f60">把重编码与冲突消解移至</text>
+                  <text x="460" y="254" font-size="11" fill="#3d4f60">空闲期，跨多查询摊销算</text>
+                  <text x="460" y="270" font-size="11" fill="#3d4f60">力，压低在线首字延迟。</text>
+                  <text x="460" y="298" font-size="10.5" font-weight="600" fill="#b56517">破题：在线构建与推理延迟</text>
+
+                  <rect x="664" y="172" width="200" height="142" rx="8" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.3"/>
+                  <rect x="664" y="172" width="200" height="28" rx="8" fill="#f3efe6"/>
+                  <text x="676" y="191" font-size="12" font-weight="700" fill="#182635">04 · OS 调度与治理</text>
+                  <text x="676" y="218" font-size="11.5" font-weight="600" fill="#182635">MemOS · VMG 治理原语</text>
+                  <text x="676" y="238" font-size="11" fill="#3d4f60">MemCube 统一调度明文/</text>
+                  <text x="676" y="254" font-size="11" fill="#3d4f60">激活/参数三层；VMG 强</text>
+                  <text x="676" y="270" font-size="11" fill="#3d4f60">化鉴权、血缘与真遗忘。</text>
+                  <text x="676" y="298" font-size="10.5" font-weight="600" fill="#b23b35">破题：异构调度与安全投毒</text>
+                </svg>
+
+                <!-- 窄版 SVG -->
+                <svg class="svg-narrow" viewBox="0 0 360 510" role="img" aria-label="持久记忆六阶段攻击面与四大前沿突围路线窄版信息图">
+                  <text x="12" y="20" font-size="12" font-weight="700" fill="#b23b35">A. 六阶段安全威胁链（arXiv:2604.16548）</text>
+                  <rect x="12" y="30" width="162" height="58" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="22" y="50" font-size="11.5" font-weight="700" fill="#182635">1. Write</text>
+                  <text x="22" y="68" font-size="10.5" fill="#3d4f60">外部观测混入投毒载荷</text>
+
+                  <rect x="186" y="30" width="162" height="58" rx="6" fill="#fceceb" stroke="#b23b35"/>
+                  <text x="196" y="50" font-size="11.5" font-weight="700" fill="#b23b35">2. Store 提权放大</text>
+                  <text x="196" y="68" font-size="10.5" fill="#3d4f60">摘要把毒条目升格为经验</text>
+
+                  <rect x="12" y="98" width="162" height="58" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="22" y="118" font-size="11.5" font-weight="700" fill="#182635">3. Retrieve</text>
+                  <text x="22" y="136" font-size="10.5" fill="#3d4f60">跨会话高优先级精准唤醒</text>
+
+                  <rect x="186" y="98" width="162" height="58" rx="6" fill="#fceceb" stroke="#b23b35"/>
+                  <text x="196" y="118" font-size="11.5" font-weight="700" fill="#b23b35">4. Execute 劫持</text>
+                  <text x="196" y="136" font-size="10.5" fill="#3d4f60">记忆覆盖用户指令控流</text>
+
+                  <rect x="12" y="166" width="162" height="58" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="22" y="186" font-size="11.5" font-weight="700" fill="#182635">5. Share 传染</text>
+                  <text x="22" y="204" font-size="10.5" fill="#3d4f60">多智能体共享记忆扩散</text>
+
+                  <rect x="186" y="166" width="162" height="58" rx="6" fill="#fcfbf8" stroke="#e5a5a1"/>
+                  <text x="196" y="186" font-size="11.5" font-weight="700" fill="#182635">6. Forget 残余</text>
+                  <text x="196" y="204" font-size="10.5" fill="#3d4f60">删原文未清衍生摘要/边</text>
+
+                  <line x1="12" y1="242" x2="348" y2="242" stroke="#dfd9ce" stroke-dasharray="4 4"/>
+                  <text x="12" y="262" font-size="12" font-weight="700" fill="#124e4a">B. 四大前沿突围方向</text>
+
+                  <rect x="12" y="272" width="336" height="52" rx="6" fill="#f1f8f7" stroke="#8fc4bf"/>
+                  <text x="24" y="293" font-size="12" font-weight="700" fill="#124e4a">01 · RL 统一控制（Memory-R1 / AgeMem）</text>
+                  <text x="24" y="311" font-size="11" fill="#3d4f60">GRPO 联合学 LTM 增删改 + STM 摘要过滤</text>
+
+                  <rect x="12" y="332" width="336" height="52" rx="6" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="24" y="353" font-size="12" font-weight="700" fill="#2e4f8a">02 · 测试期神经记忆（Titans MAC/MAG/MAL）</text>
+                  <text x="24" y="371" font-size="11" fill="#3d4f60">动量惊奇度梯度 + 自适应遗忘门在线更新权重</text>
+
+                  <rect x="12" y="392" width="336" height="52" rx="6" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="24" y="413" font-size="12" font-weight="700" fill="#b56517">03 · 异步睡眠巩固（Sleep-time / Dreaming）</text>
+                  <text x="24" y="431" font-size="11" fill="#3d4f60">空闲期预推理重表征，多查询摊销省在线算力</text>
+
+                  <rect x="12" y="452" width="336" height="52" rx="6" fill="#f3efe6" stroke="#c5bdb0"/>
+                  <text x="24" y="473" font-size="12" font-weight="700" fill="#182635">04 · OS 调度与可验证治理（MemOS / VMG）</text>
+                  <text x="24" y="491" font-size="11" fill="#3d4f60">MemCube 跨三层迁移 + 鉴权、血缘与真遗忘审计</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>关键安全洞见：</strong>记忆摘要机制在安全视角下是一把双刃剑——<code>Store</code> 阶段的提炼会洗白投毒来源并抬高其检索权重，而 <code>Forget</code> 阶段若只删原始日志不级联清退图边与摘要，系统将陷入“假遗忘”<sup><a href="#ref-12">[12]</a></sup>。
+              </div>
+            </div>
+
+            <h3>模型层与系统层融合：Titans 测试期神经记忆与 MemOS</h3>
+            <div class="prose">
+              <p>
+                在模型架构层，<strong>Titans</strong><sup id="cite-9"><a href="#ref-9">[9]</a></sup> 将 Transformer 注意力定位为精确但窗口受限的短期记忆，并引入可在测试期在线更新权重的深度 MLP 神经长期记忆模块 <em>M</em><sub><em>t</em></sub>：它以关联记忆损失 <em>ℓ</em>(<em>M</em><sub><em>t</em>−1</sub>; <em>x</em><sub><em>t</em></sub>) = ‖<em>M</em><sub><em>t</em>−1</sub>(<strong>k</strong><sub><em>t</em></sub>) − <strong>v</strong><sub><em>t</em></sub>‖<sub>2</sub><sup>2</sup> 的梯度衡量“瞬时惊奇度”，结合历史惊奇度动量 <em>S</em><sub><em>t</em></sub> 与数据相关遗忘门 <em>α</em><sub><em>t</em></sub> ∈ [0, 1] 实现自适应读写与遗忘：
+              </p>
+            </div>
+
+            <div class="equation">
+              <math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+                <mrow>
+                  <msub><mi mathvariant="script">M</mi><mi>t</mi></msub>
+                  <mo>=</mo>
+                  <mrow><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>α</mi><mi>t</mi></msub><mo>)</mo></mrow>
+                  <msub><mi mathvariant="script">M</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub>
+                  <mo>+</mo>
+                  <msub><mi>S</mi><mi>t</mi></msub>
+                  <mo>,</mo>
+                  <mspace width="2em"/>
+                  <msub><mi>S</mi><mi>t</mi></msub>
+                  <mo>=</mo>
+                  <msub><mi>η</mi><mi>t</mi></msub><msub><mi>S</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub>
+                  <mo>−</mo>
+                  <msub><mi>θ</mi><mi>t</mi></msub>
+                  <mo>∇</mo><mi>ℓ</mi>
+                  <mrow><mo>(</mo><msub><mi mathvariant="script">M</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>;</mo><msub><mi>x</mi><mi>t</mi></msub><mo>)</mo></mrow>
+                </mrow>
+              </math>
+              <p class="equation-note">
+                <strong>符号物理含义：</strong><em>α</em><sub><em>t</em></sub> ∈ [0, 1] 为数据相关遗忘门（决定旧记忆衰减比例）；<em>η</em><sub><em>t</em></sub> 为惊奇度动量衰减系数；<em>θ</em><sub><em>t</em></sub> 为瞬时惊奇度学习率；越出乎意料的输入梯度越大，越优先写入 <em>M</em><sub><em>t</em></sub>（<code>arXiv:2501.00663</code> §3.1, Eq. 11–14）<sup><a href="#ref-9">[9]</a></sup>。
+              </p>
+            </div>
+
+            <div class="prose">
+              <p>
+                Titans 给出三种融合方式——<strong>MAC</strong>（检索记忆与持久前缀拼接送入注意力，由注意力反向筛选写入）、<strong>MAG</strong>（滑动窗口注意力与神经记忆门控并行）与 <strong>MAL</strong>（先经记忆层压缩再送入 SWA），微调版 MAC 在 BABILong 超长多跳推理上以少约 <strong>70×</strong> 的参数量击败 Llama3.1-8B + RAG 并胜过 GPT-4<sup><a href="#ref-9">[9]</a></sup>。在系统调度层，<strong>MemOS</strong><sup id="cite-13"><a href="#ref-13">[13]</a></sup> 提出用 <strong>MemCube</strong> 统一抽象并迁移三层异构记忆——<strong>Plaintext</strong>（可编辑文本/图谱）、<strong>Activation</strong>（KV-Cache 与激活捷径）与 <strong>Parameter</strong>（LoRA/权重块），让高频明文知识蒸馏下沉为低延迟激活或参数记忆；而安全综述提出的 <strong>Verifiable Memory Governance（VMG）</strong> 则要求把写入鉴权、血缘溯源、跨会话隔离与级联真遗忘审计做成基础设施原语<sup><a href="#ref-12">[12]</a></sup>。
+              </p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 4｜测试期更新的神经记忆，在 10⁶ 长度上仍撑得住</strong>
+                <span class="visual-badge">来源：Titans（arXiv:2501.00663）Figure 6 · 点击原图可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/agent-memory-2026/fig-2501.00663-f6.png', 'BABILong 上 Titans 与各基线的准确率随序列长度变化曲线', 'Titans Figure 6：BABILong 基准上 Titans 与各基线的准确率—序列长度曲线；(a) 为 few-shot 设置，(b) 为 fine-tuning 设置。')">
+                  <img src="/research/agent-memory-2026/fig-2501.00663-f6.png" alt="BABILong 上 Titans 与各基线的准确率随序列长度变化曲线">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point"><strong>1. 看斜率</strong>基线在 10⁴–10⁵ 之后普遍崩塌，Titans (MAC) 的红色曲线衰减最慢，是少数还留在高位的一条。</div>
+                  <div class="note-point" data-kind="warn"><strong>2. 两个面板别混读</strong>(a) 是零样本对比，(b) 全是微调版，含 Llama3.1-70B、Qwen2.5-72B 与 Llama3.1-8B+RAG 这些强基线。</div>
+                  <div class="note-point" data-kind="amber"><strong>3. 代价与边界</strong>正文的 70× 是参数量口径：Titans (MAC)-FT 用远小于 70B 级的模型赢下长序列，但设置只覆盖 BABILong 这类合成多跳任务。</div>
+                </div>
+              </div>
+              <div class="visual-caption"><strong>Figure 6｜</strong>横轴为对数刻度的序列长度（约 10²–10⁷），纵轴为准确率；左 (a) few-shot、右 (b) fine-tuning。</div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>工程选型速查与核验口径</h2>
+            <div class="thesis-banner">
+              <strong>落地原则：</strong>先按任务形态锁定“保缓存稳态”还是“跨会话图谱召回”，再叠加延迟兜底或异步巩固；任何开放跨会话写入的生产系统都必须把血缘溯源与级联删除纳入一等设计。
+            </div>
+
+            <div class="decision-widget" aria-label="智能体记忆工程路线交互选型">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" aria-selected="true" data-target="panel-coding" type="button">
+                  <strong>场景 A · 代码 / VM 长程执行</strong>单任务数十至上百轮工具调用
+                </button>
+                <button class="decision-tab" role="tab" aria-selected="false" data-target="panel-assistant" type="button">
+                  <strong>场景 B · 跨会话助手 / 企业知识</strong>长期用户偏好、事实更新与时序溯源
+                </button>
+                <button class="decision-tab" role="tab" aria-selected="false" data-target="panel-rl" type="button">
+                  <strong>场景 C · 超长文档流 / 自研记忆策略</strong>百万级流式输入或垂域专用记忆控制
+                </button>
+              </div>
+
+              <div class="decision-panel is-active" id="panel-coding" role="tabpanel">
+                <div class="dp-box">
+                  <span class="kicker">首选路线</span>
+                  <strong>前缀稳态 + 延迟混合压缩</strong><br>
+                  Append-only 历史 + Logit Mask 控工具 + 文件系统可恢复外置；常规轮次用 Observation Masking（<code>M=10</code>），超长轨（如 &gt;43 轮）再触发 LLM 摘要兜底。
+                </div>
+                <div class="dp-box">
+                  <span class="kicker">成本与收益账</span>
+                  <strong>守住 10× 缓存价差</strong><br>
+                  SWE-bench 实测单遮蔽省 9.8%–57.1% 成本，混合延迟配方解出率再升 +2.6 pp、成本再降 7%–11%；高噪探索交给子智能体隔离。
+                </div>
+                <div class="dp-box">
+                  <span class="kicker">必避陷阱</span>
+                  <strong>高频摘要 &amp; 动态改工具</strong><br>
+                  高频 LLM 摘要会粉饰失败信号、拉长轨迹 +13%–15%；增删工具定义立即击穿 KV-Cache；受限思考预算模型需慎用激进截断。
+                </div>
+              </div>
+
+              <div class="decision-panel" id="panel-assistant" role="tabpanel">
+                <div class="dp-box">
+                  <span class="kicker">首选路线</span>
+                  <strong>增量 CRUD 或双时序图谱</strong><br>
+                  高 QPS 实时对话选 <strong>Mem0</strong> 增量提取；强时序推理与历史状态审计选 <strong>Zep/Graphiti</strong>；静态上下文多查询场景叠加 <strong>Sleep-time</strong> 离线重编码。
+                </div>
+                <div class="dp-box">
+                  <span class="kicker">成本与收益账</span>
+                  <strong>极低在线上下文占用</strong><br>
+                  Mem0 p95 搜索 0.200s、存储 7k–14k tokens；Zep LongMemEval 注入仅 ~1.6k tokens（总延迟 2.58s）；Sleep-time 推理题测试算力省 ~5×。
+                </div>
+                <div class="dp-box">
+                  <span class="kicker">必避陷阱</span>
+                  <strong>迷信 LoCoMo &amp; 忽视构建延迟</strong><br>
+                  切忌按单一 LoCoMo 排行榜选型；提前压测图谱构建耗时（复杂系统在 MH-QA 可达万秒级）与 <code>FactConsolidation-MH</code> 多跳更新失效。
+                </div>
+              </div>
+
+              <div class="decision-panel" id="panel-rl" role="tabpanel">
+                <div class="dp-box">
+                  <span class="kicker">首选路线</span>
+                  <strong>RL 原生流式 / 统一动作策略</strong><br>
+                  超长文档流采用 <strong>MemAgent</strong>（5K 分块 + 1K 固定槽 + DAPO）；多跳工作记忆采用 <strong>MEM1</strong> 恒定状态；LTM+STM 统一管理参考 <strong>AgeMem / Memory-R1</strong>。
+                </div>
+                <div class="dp-box">
+                  <span class="kicker">成本与收益账</span>
+                  <strong>线性 <em>O</em>(<em>N</em>) 与小样本泛化</strong><br>
+                  MemAgent 8K 训练外推 3.5M 损失 &lt;10%；MEM1 峰值 token 降至基线 27.1%；AgeMem 与 Memory-R1 均以 GRPO 显著拉升主动更新/删除能力。
+                </div>
+                <div class="dp-box">
+                  <span class="kicker">必避陷阱</span>
+                  <strong>无治理开放持久写入</strong><br>
+                  缺乏写入鉴权、血缘溯源与级联真遗忘时，摘要提炼会放大投毒权重并演变为跨会话控制流劫持；务必落实 VMG 类生命周期审计。
+                </div>
+              </div>
+            </div>
+
+            <details class="supplement">
+              <summary>次要口径说明、原图裁切现状与未核到一手原文边界（点击展开）</summary>
+              <p>
+                <strong>1. 原图状态：</strong>本稿已附 5 张论文原图 300 DPI 裁切（<code>2508.21433</code> p.3 Fig. 2、<code>2506.15841</code> p.8 Fig. 4、<code>2507.02259</code> p.7 Fig. 5、<code>2504.13171</code> p.7 Fig. 4、<code>2501.00663</code> p.14 Fig. 6），放在同目录 <code>figures/</code> 下，正文按原图精读卡片挂载、可点击放大；原图旁的读数要点只取图上可读刻度与正文已核数字，未据图外推。</p>
+              <p>
+                <strong>2. 二次摘要口径（一手网页原文尚未逐页拉取核对）：</strong>Anthropic 2026《The Components of Agent Memory》离线 “dreaming” 细节与 Claude Code 内部模块名（<code>microCompact</code> / <code>autoCompact</code> / <code>reactiveCompact</code>、<code>MEMORY.md</code> 200 行/25KB 截断）；OpenAI Responses API <code>/responses/compact</code> 与 Codex CLI 加密 compaction item 细节；Chroma《Context Rot》（2025-07，18 模型）完整数据；Mem0 vs Zep 关于 LoCoMo 评测切片与争议的官方反驳博文；Manus 博客后半段（10,000 字符之后关于保留错误轨迹与 <code>todo.md</code> 复述的完整段落）。
+              </p>
+              <p>
+                <strong>3. 论文局部未核细项：</strong><code>2512.13564</code> Table 1–9 细表；<code>2507.02259</code> RULER-HQA Table 1/3 细表；<code>2507.05257</code> Table 3 中部因输出截断未全见的 RAG/Agentic 行；<code>2501.00663</code> BABILong Fig. 6 精确读数与 Table 1–5 消融表；<code>2508.19828</code> §4.1 152 条训练样本设置正文；<code>2601.01885</code> §3.3–3.5 三阶段奖励公式正文；<code>2507.03724</code> Table 3–8 评测数据；<code>2604.16548</code> Table 2 攻击成功率与 §5 VMG 形式化定义；早期经典论文 <code>2304.03442</code> / <code>2303.11366</code> / <code>2310.08560</code> / <code>2410.10813</code> 仅核对目录与摘要（或经后续论文表间接交叉印证）。
+              </p>
+            </details>
+          </section>
+
+          <!-- ==================== SECTION 06 ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围：一手来源与原文定位</h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Memory in the Age of AI Agents: A Survey (Forms, Functions and Dynamics)</cite>, Hu et al. (2025-12), <code>arXiv:2512.13564</code>. 已核目录、§2.3.2、§3–5 引言、§7.3.1–7.3.2。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>The Complexity Trap: Simple Observation Masking Is as Efficient as LLM Summarization for Agent Context Management</cite>, Lindenbauer et al. / JetBrains Research (2025-08, NeurIPS DL4Code), <code>arXiv:2508.21433</code>. 已核 §3.2、§4.4、§5.3、Table 1–4。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>MemAgent: Reshaping Long-Context LLM with Multi-Conv RL-based Memory Agent</cite>, Yu et al. / Tsinghua AIR &amp; ByteDance Seed (2025-07, ICLR'26 Oral), <code>arXiv:2507.02259</code>. 已核摘要、§2.1、§3.2、§3.3.2、Table 2/4/5/7。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>MEM1: Learning to Synergize Memory and Reasoning for Efficient Long-Horizon Agents</cite>, Zhou et al. / SMART, MIT &amp; NUS (2025-06, ICLR'26), <code>arXiv:2506.15841</code>. 已核摘要、§3.1、§4.2、A.4.2、Table 1–4。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory</cite>, Chhikara et al. (2025-04, ECAI 2025), <code>arXiv:2504.19413</code>. 已核摘要、§2.1–2.2、§4.4–4.5、Table 1–2。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Zep: A Temporal Knowledge Graph Architecture for Agent Memory</cite>, Rasmussen et al. / Zep AI (2025-01), <code>arXiv:2501.13956</code>. 已核摘要、§2、§2.2.3、Table 1–3。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>MemoryAgentBench: Evaluating Memory in LLM Agents via Incremental Multi-Turn Interactions</cite>, Hu, Wang &amp; McAuley / UCSD (2025-07), <code>arXiv:2507.05257</code>. 已核摘要、§4.2、Table 1–3（部分截断）、Table 11–19。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Sleep-time Compute: Beyond Inference Scaling at Test-time</cite>, Lin et al. / Letta &amp; UC Berkeley (2025-04), <code>arXiv:2504.13171</code>. 已核摘要、§3、§5.1–5.2、§6 Results。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Titans: Learning to Memorize at Test Time</cite>, Behrouz, Zhong &amp; Mirrokni / Google Research (2025-01), <code>arXiv:2501.00663</code>. 已核摘要、§3.1 Eq. 8–15、§4.1–4.3 Eq. 21–31、§5.4。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Memory-R1: Enhancing Large Language Model Agents to Manage and Utilize Memories via Reinforcement Learning</cite>, Yan et al. (2025-08), <code>arXiv:2508.19828</code>. 已核目录、摘要、Table 1–5。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11"><cite>Agentic Memory: Learning Unified Long-Term and Short-Term Memory Management for Large Language Model Agents (AgeMem)</cite>, Yu et al. (2026-01), <code>arXiv:2601.01885</code>. 已核目录、摘要、Table 1–8。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12"><cite>A Survey on Long-Term Memory Security in LLM Agents: Attacks, Defenses, and Governance Across the Memory Lifecycle</cite>, Lin et al. / MemTensor (2026-04), <code>arXiv:2604.16548</code>. 已核目录、摘要、§2 六阶段生命周期。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-13"><cite>MemOS: A Memory OS for AI System</cite>, Li et al. / MemTensor (2025-07), <code>arXiv:2507.03724</code>. 已核目录、§4.1 全、§5.4.1 前半。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-14"><cite>LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory</cite>, Wu et al. / UCLA &amp; Tencent (2024-10), <code>arXiv:2410.10813</code>. 已核目录与摘要。<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-15"><cite>Generative Agents: Interactive Simulacra of Human Behavior</cite>, Park et al. (2023-04, UIST'23), <code>arXiv:2304.03442</code>. 已核元数据与目录。<a class="reference-backlink" href="#cite-15" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-16"><cite>Reflexion: Language Agents with Verbal Reinforcement Learning</cite>, Shinn et al. (2023-03), <code>arXiv:2303.11366</code>. 已核元数据、目录与摘要。<a class="reference-backlink" href="#cite-16" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-17"><cite>MemGPT: Towards LLMs as Operating Systems</cite>, Packer et al. / UC Berkeley (2023-10), <code>arXiv:2310.08560</code>. 已核元数据、目录与摘要。<a class="reference-backlink" href="#cite-17" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-18"><cite>Effective context engineering for AI agents</cite>, Anthropic Engineering (2025-09-29), <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">anthropic.com</a>. 已核前 10,000 字符一手原文；Claude Code 模块名与 2026 dreaming 细节为 search_web 摘要口径。<a class="reference-backlink" href="#cite-18" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-19"><cite>Context Engineering for AI Agents: Lessons from Building Manus</cite>, Yichao 'Peak' Ji / Manus (2025-07-18), <a href="https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus" target="_blank" rel="noopener">manus.im</a>. 已核前 10,000 字符一手原文（KV-Cache / Logit Mask / File System）。<a class="reference-backlink" href="#cite-19" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-20"><cite>OpenAI Compaction Guide (/responses/compact)、Chroma Context Rot (2025-07) 与 Zep vs Mem0 LoCoMo 社区审计讨论</cite>. 均通过 <code>search_web</code> 摘要获取，一手网页原文未逐页核对。<a class="reference-backlink" href="#cite-20" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>初稿版本：draft-v1.html（待用户审阅反馈，未发布上站）</span>
+              <span>核验基准：research-notes.md · 2026-12-15</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

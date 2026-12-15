@@ -1,7 +1,7 @@
 {
   "family": "Noto Serif SC",
   "license": "SIL OFL 1.1",
-  "character_count": 1695,
+  "character_count": 1740,
   "pages": [
     {
       "path": "/cs336/a1-bpe.md",
@@ -106,6 +106,10 @@
     {
       "path": "/research/2026-12-07-knowledge-distillation.md",
       "title": "知识蒸馏的技术路线全景：从软标签到推理链"
+    },
+    {
+      "path": "/research/2026-12-15-agent-memory.md",
+      "title": "智能体记忆与上下文压缩：从外挂检索到一等系统原语"
     },
     {
       "path": "/rl-book/cha4对话模板与监督微调.md",
@@ -226,6 +230,18 @@
     {
       "path": "/papers/lambert-cornell-2026/index.md",
       "title": "拓展开放语言模型后训练的前沿（中文译本）"
+    },
+    {
+      "path": "/papers/llm-all-stages-training-framework/index.md",
+      "title": "大模型全阶段训练综合框架综述（中文译本）"
+    },
+    {
+      "path": "/papers/llm-mid-training-survey/index.md",
+      "title": "大语言模型中期训练综述（中文译本）"
+    },
+    {
+      "path": "/papers/llm-post-training-survey/index.md",
+      "title": "大语言模型后训练综述（中文译本）"
     },
     {
       "path": "/papers/mai-gym/index.md",
