@@ -1,7 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { isVisualPart, locateQuote, type Anchor, type Annotation, type Box, type Kind, type Position } from './annotations'
 import { cropPdfBox, imageAt, pageBounds, pdfSelection } from './pdf-selection'
-import { captureHtmlRegion, cropHtmlRegion, locateHtmlRegion, regionBounds as boundsFor, revealHtmlRegion, visibleRegionBounds } from './html-selection'
+import { captureHtmlRegion, cropHtmlRegion, locateHtmlRegion, locateHtmlRegionEnd, regionBounds as boundsFor, revealHtmlRegion, visibleRegionBounds } from './html-selection'
 
 type Mark = { id: string; part: number; number: number; filled: boolean; color?: string; area?: boolean; marginTop?: string; parent: HTMLElement; style: Record<string, string> }
 type Point = { x: number; y: number }
@@ -44,9 +44,10 @@ export function useAnnotationSource(options: {
   const boxMode = ref(false), sourceImages = shallowRef(new Map<string,string>()), connector = ref('')
   const scroller = () => target()?.closest<HTMLElement>('.pdf-scroll')
   const pageAt = (page: number) => target()?.querySelector<HTMLElement>('.page[data-page-number="' + page + '"]')
-  let observer: MutationObserver | undefined, resize: ResizeObserver | undefined, cardResize: ResizeObserver | undefined
+  let observer: MutationObserver | undefined, resize: ResizeObserver | undefined, anchorResize: ResizeObserver | undefined, cardResize: ResizeObserver | undefined
   let geometryFrame = 0, layoutFrame = 0, mounted = false, selecting = false
   let partIndex = 0, observedCard: HTMLElement | undefined
+  let geometrySnapshots: Array<{ el: Element; left: number; top: number; width: number; height: number }> = []
   const rendered = new Map<number,number>()
   const imageStamps = new Map<string,{ id:string; anchor:Anchor; stamp:string }>()
   const ranges = new Map<Anchor, Range>()
@@ -123,6 +124,7 @@ export function useAnnotationSource(options: {
       const parents = new Map<number, HTMLElement>()
       const nextBadgeY = new Map<number, number>()
       const article = kind === 'html' && options.annotations.value.length ? indexedArticle(root) : undefined
+      const trackedAnchors = kind === 'html' && options.annotations.value.length ? new Set<Element>([root]) : undefined
       for (const [i, n] of options.annotations.value.entries()) {
         const base = { id: n.id, number: i + 1, filled: n.highlighted, color: n.highlightColor }
         if (kind === 'pdf') {
@@ -149,6 +151,9 @@ export function useAnnotationSource(options: {
         } else if (n.anchor.region) {
           const region = n.anchor.region, el = locateHtmlRegion(root,region)
           if (!el) { lost.push(n.id); continue }
+          trackedAnchors?.add(el)
+          const endEl = locateHtmlRegionEnd(root, region)
+          if (endEl) trackedAnchors?.add(endEl)
           const r = visibleRegionBounds(el,region,root)
           if (r) result.push({ ...base, part:0, area:true, parent:document.body,
             style: { left:r.x+scrollX+'px', top:r.y+scrollY+'px', width:r.width+'px', height:r.height+'px' } })
@@ -164,6 +169,21 @@ export function useAnnotationSource(options: {
         }
       }
       marks.value = result; missing.value = lost
+      if (kind === 'html') {
+        anchorResize?.disconnect()
+        if (trackedAnchors && trackedAnchors.size) {
+          geometrySnapshots = Array.from(trackedAnchors, el => {
+            const r = el.getBoundingClientRect()
+            return { el, left: r.left + scrollX, top: r.top + scrollY, width: r.width, height: r.height }
+          })
+          anchorResize = new ResizeObserver(rebuild)
+          for (const el of trackedAnchors) {
+            if (el !== root) anchorResize.observe(el)
+          }
+        } else {
+          geometrySnapshots = []
+        }
+      }
       const anchors = new Map(options.annotations.value.map(n => [n.id,n.anchor]))
       for (const [id,v] of imageStamps) {
         if (anchors.get(v.id) !== v.anchor) {
@@ -256,7 +276,20 @@ export function useAnnotationSource(options: {
     }
     next.set(key,data); imageStamps.set(key,{id:n.id,anchor:n.anchor,stamp}); sourceImages.value=next
   }
+  function hasGeometryDrift() {
+    if (kind !== 'html' || !geometrySnapshots.length) return false
+    for (const snap of geometrySnapshots) {
+      if (!snap.el.isConnected) return true
+      const r = snap.el.getBoundingClientRect()
+      if (Math.abs(r.left + scrollX - snap.left) > 0.5 ||
+          Math.abs(r.top + scrollY - snap.top) > 0.5 ||
+          Math.abs(r.width - snap.width) > 0.5 ||
+          Math.abs(r.height - snap.height) > 0.5) return true
+    }
+    return false
+  }
   function updateLayout() {
+    if (hasGeometryDrift()) rebuild()
     const view = visibleArea()
     const visible = (r?: DOMRect): r is DOMRect => !!r && r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right
     if (selection.value) {
@@ -612,8 +645,8 @@ export function useAnnotationSource(options: {
     if (e.key === 'Enter') consumedEnter = false
   }
   function bind() {
-    observer?.disconnect(); resize?.disconnect()
-    articleIndex = undefined
+    observer?.disconnect(); resize?.disconnect(); anchorResize?.disconnect()
+    articleIndex = undefined; geometrySnapshots = []
     const root = target()
     if (!root) return
     observer = new MutationObserver(changes => {
@@ -625,6 +658,10 @@ export function useAnnotationSource(options: {
     })
     observer.observe(root, { childList:true, subtree:true, characterData:kind==='html' })
     resize = new ResizeObserver(rebuild); resize.observe(root)
+    if (kind === 'html') {
+      resize.observe(document.body)
+      resize.observe(document.documentElement)
+    }
     rebuild()
   }
   watch(options.annotations, rebuild)
@@ -645,7 +682,12 @@ export function useAnnotationSource(options: {
     else layout()
   }
   function sourceLoaded(event: Event) {
-    if (event.target instanceof HTMLImageElement && target()?.contains(event.target)) rebuild()
+    if (event.target instanceof HTMLImageElement) rebuild()
+  }
+  function motionSettled(event: Event) {
+    if (kind !== 'html' || !marks.value.length) return
+    const root = target(), node = event.target
+    if (root && node instanceof Element && (root.contains(node) || node.contains(root))) rebuild()
   }
   let events: AbortController
   onMounted(() => {
@@ -658,13 +700,19 @@ export function useAnnotationSource(options: {
     document.addEventListener('keydown',keydown,listener)
     document.addEventListener('keyup',keyup,listener)
     window.addEventListener('scroll',scrollChanged,listener); window.addEventListener('resize',rebuild,{ signal:events.signal })
-    if (kind === 'html') document.addEventListener('load',sourceLoaded,listener)
+    if (kind === 'html') {
+      document.addEventListener('load',sourceLoaded,listener)
+      document.addEventListener('transitionend',motionSettled,{ signal:events.signal })
+      document.addEventListener('animationend',motionSettled,{ signal:events.signal })
+      document.fonts?.addEventListener?.('loadingdone',rebuild,{ signal:events.signal })
+    }
     window.visualViewport?.addEventListener('resize', layout, { signal:events.signal })
     window.visualViewport?.addEventListener('scroll', layout, { signal:events.signal })
     document.fonts.ready.then(rebuild)
   })
   onBeforeUnmount(() => {
-    mounted=false; events?.abort(); observer?.disconnect(); resize?.disconnect(); cardResize?.disconnect()
+    mounted=false; events?.abort(); observer?.disconnect(); resize?.disconnect(); anchorResize?.disconnect(); cardResize?.disconnect()
+    geometrySnapshots = []
     clearTimeout(collapseTimer); cancelAnimationFrame(selectionFrame)
     cancelAnimationFrame(geometryFrame); cancelAnimationFrame(layoutFrame); cancelDrag()
     target()?.classList.remove(boxClass)

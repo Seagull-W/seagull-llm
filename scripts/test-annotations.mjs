@@ -109,6 +109,14 @@ test('HTML region backups preserve local coordinates and an element anchor',()=>
     assert.throws(()=>parseBackup(JSON.parse(jsonBackup([bad],document,'html','论文')),document,'html'))
   }
   assert.throws(()=>parseBackup(JSON.parse(jsonBackup([entry],note.document,'pdf','论文')),note.document,'pdf'))
+  const spanRegion={...region,endPath:[3,4],endFingerprint:'p|12|第二段|第二段',x:0,y:0,w:1,h:1}
+  const spanEntry={...highlight,anchor:{quote:'',boxes:[],start:60,region:spanRegion}}
+  const [restoredSpan]=parseBackup(JSON.parse(jsonBackup([spanEntry],document,'html','论文')),document,'html')
+  assert.deepEqual(restoredSpan.anchor,spanEntry.anchor)
+  for (const invalid of [{...region,endPath:[3,4]}, {...region,endFingerprint:'p|1|a|a'}, {...spanRegion,endPath:[-1]}]) {
+    const bad={...entry,anchor:{...entry.anchor,region:invalid}}
+    assert.throws(()=>parseBackup(JSON.parse(jsonBackup([bad],document,'html','论文')),document,'html'))
+  }
 })
 test('direct image, canvas and mixed selections retain their visual parts through a backup',()=>{
   const text=note.boxes[0], image={...text,page:2,content:'image'}, region={...text,content:'region'}
@@ -187,4 +195,78 @@ test('two tabs converge even when changes to the same record have identical time
   disk.setItem(key,JSON.stringify(first)); b.receive(key,disk.getItem(key))
   assert.equal(JSON.parse(disk.getItem(key)).body,'乙')
   const reopened=open();reopened.load();assert.equal(reopened.records.get('paper').body,'乙')
+})
+
+import { captureHtmlRegion, locateHtmlRegion, locateHtmlRegionEnd } from '../docs/.vitepress/components/html-selection.ts'
+test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and multi-block spans without drifting to section',()=>{
+  const makeRect = (x,y,w,h) => ({ x, y, left:x, top:y, width:w, height:h, right:x+w, bottom:y+h })
+  const prevImg = globalThis.HTMLImageElement
+  class MockImage {}
+  globalThis.HTMLImageElement = MockImage
+  try {
+    const makeEl = (localName, rect, text='', extra={}) => {
+      const el = Object.assign(localName==='img' ? new MockImage() : {}, {
+        localName, textContent:text, children:[], parentElement:null, ...extra,
+        getBoundingClientRect: () => rect,
+        getAttribute: name => extra.attrs?.[name] ?? null,
+        closest: () => null,
+        contains(other) {
+          for (let cur = other; cur; cur = cur.parentElement) if (cur === this) return true
+          return false
+        },
+        querySelectorAll(sel) {
+          const tags = new Set(sel.split(',').map(s => s.trim()))
+          const out = []
+          const walk = node => {
+            for (const c of node.children) {
+              if (tags.has(c.localName)) out.push(c)
+              walk(c)
+            }
+          }
+          walk(this)
+          return out
+        }
+      })
+      return el
+    }
+    const append = (parent, ...kids) => { for (const k of kids) { k.parentElement = parent; parent.children.push(k) } }
+    const root = makeEl('div', makeRect(0, 0, 800, 2000))
+    const section = makeEl('section', makeRect(0, 0, 800, 1200))
+    const card = makeEl('div', makeRect(40, 100, 320, 180), '右图绿线：10 轮重复即见顶')
+    const p1 = makeEl('p', makeRect(40, 320, 720, 120), '真正拉开现代 0.5B-3B 模型代差的，是专用精筛/合成语料与 WSD 退火阶段的耦合。')
+    const p2 = makeEl('p', makeRect(40, 460, 720, 100), '第二段讨论推理成本远大于训练成本。')
+    const img = makeEl('img', makeRect(40, 600, 720, 400), '', { alt:'缩放曲线', attrs:{ src:'/fig1.png' } })
+    append(root, section)
+    append(section, card, p1, p2, img)
+
+    // 1. Loose drag around a paragraph (12px outside on all sides) snaps to <p>, not <section>.
+    const looseP = captureHtmlRegion(root, makeRect(28, 308, 744, 144))
+    assert.equal(looseP.element, p1)
+    assert.deepEqual(looseP.region.path, [0, 1])
+    assert.deepEqual({ x:looseP.region.x, y:looseP.region.y, w:looseP.region.w, h:looseP.region.h }, { x:0, y:0, w:1, h:1 })
+    assert.equal(locateHtmlRegion(root, looseP.region), p1)
+
+    // 2. Loose drag around a card <div> snaps to the card <div>, not <section>.
+    const looseCard = captureHtmlRegion(root, makeRect(32, 92, 336, 196))
+    assert.equal(looseCard.element, card)
+    assert.deepEqual(looseCard.region.path, [0, 0])
+    assert.equal(locateHtmlRegion(root, looseCard.region), card)
+
+    // 3. Sub-region inside an <img> keeps exact proportional coordinates on <img>.
+    const subImg = captureHtmlRegion(root, makeRect(220, 700, 360, 200))
+    assert.equal(subImg.element, img)
+    assert.deepEqual(subImg.region.path, [0, 3])
+    assert.ok(Math.abs(subImg.region.x - 0.25) < 1e-6 && Math.abs(subImg.region.y - 0.25) < 1e-6)
+    assert.ok(Math.abs(subImg.region.w - 0.5) < 1e-6 && Math.abs(subImg.region.h - 0.5) < 1e-6)
+
+    // 4. Multi-block drag spanning p1 and p2 creates a span anchor (path + endPath).
+    const multi = captureHtmlRegion(root, makeRect(30, 315, 740, 250))
+    assert.equal(multi.element, p1)
+    assert.deepEqual(multi.region.path, [0, 1])
+    assert.deepEqual(multi.region.endPath, [0, 2])
+    assert.equal(locateHtmlRegion(root, multi.region), p1)
+    assert.equal(locateHtmlRegionEnd(root, multi.region), p2)
+  } finally {
+    globalThis.HTMLImageElement = prevImg
+  }
 })

@@ -1,7 +1,13 @@
 export type Kind = 'html' | 'pdf'
 export type RegionRect = { x: number; y: number; w: number; h: number }
 export type Box = RegionRect & { page: number; content?: 'image' | 'region' }
-export type HtmlRegion = RegionRect & { path: number[]; fingerprint: string; label: string }
+export type HtmlRegion = RegionRect & {
+  path: number[]
+  fingerprint: string
+  label: string
+  endPath?: number[]
+  endFingerprint?: string
+}
 export type Anchor = { quote: string; boxes: Box[]; start?: number; prefix?: string; suffix?: string; region?: HtmlRegion }
 type Identity = { id: string; created: string; updated: string; deleted?: boolean; revision?: string }
 export type Note = Identity & Anchor & { document: string; kind: Kind; body: string }
@@ -53,11 +59,20 @@ function anchor(n: Anchor, kind: string): Anchor {
   if (!n || !validText(n.quote, 50000) || !Array.isArray(n.boxes) || n.boxes.length > 1000) invalid()
   if (n.region !== undefined) {
     const r = n.region
-    if (!r || kind !== 'html' || n.boxes.length || n.quote || !Array.isArray(r.path) || r.path.length > 128 ||
-        r.path.some(i => !Number.isSafeInteger(i) || i < 0 || i > 10000) ||
+    const validPath = (p: unknown): p is number[] =>
+      Array.isArray(p) && p.length <= 128 && p.every(i => Number.isSafeInteger(i) && i >= 0 && i <= 10000)
+    if (!r || kind !== 'html' || n.boxes.length || n.quote || !validPath(r.path) ||
         !r.fingerprint || !validText(r.fingerprint, 500) || !validText(r.label, 200) ||
         !Number.isSafeInteger(n.start) || n.start! < 0) invalid()
-    return { quote: '', boxes: [], start:n.start, region: { ...rect(r), path:[...r.path], fingerprint:r.fingerprint, label:r.label } }
+    const hasEnd = r.endPath !== undefined || r.endFingerprint !== undefined
+    if (hasEnd && (!validPath(r.endPath) || !r.endFingerprint || !validText(r.endFingerprint, 500))) invalid()
+    return {
+      quote: '', boxes: [], start: n.start,
+      region: {
+        ...rect(r), path: [...r.path], fingerprint: r.fingerprint, label: r.label,
+        ...(hasEnd ? { endPath: [...r.endPath!], endFingerprint: r.endFingerprint! } : {})
+      }
+    }
   }
   const boxes = n.boxes.map(b => {
     if (!b || !Number.isSafeInteger(b.page) || b.page < 1) invalid()
