@@ -234,8 +234,10 @@ test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and m
     const section = makeEl('section', makeRect(0, 0, 800, 1200))
     const card = makeEl('div', makeRect(40, 100, 320, 180), '右图绿线：10 轮重复即见顶')
     const p1 = makeEl('p', makeRect(40, 320, 720, 120), '真正拉开现代 0.5B-3B 模型代差的，是专用精筛/合成语料与 WSD 退火阶段的耦合。')
-    const p2 = makeEl('p', makeRect(40, 460, 720, 100), '第二段讨论推理成本远大于训练成本。')
-    const img = makeEl('img', makeRect(40, 600, 720, 400), '', { alt:'缩放曲线', attrs:{ src:'/fig1.png' } })
+    const p2 = makeEl('p', makeRect(40, 460, 720, 120), 'C4 实测拟合 η=0.121，仅由 aM^η 支付边际算力折损，tokens 语料池。')
+    const inlineMath = makeEl('math', makeRect(180, 480, 40, 20), 'aM^η')
+    append(p2, inlineMath)
+    const img = makeEl('img', makeRect(40, 620, 720, 400), '', { alt:'缩放曲线', attrs:{ src:'/fig1.png' } })
     append(root, section)
     append(section, card, p1, p2, img)
 
@@ -253,14 +255,15 @@ test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and m
     assert.equal(locateHtmlRegion(root, looseCard.region), card)
 
     // 3. Sub-region inside an <img> keeps exact proportional coordinates on <img>.
-    const subImg = captureHtmlRegion(root, makeRect(220, 700, 360, 200))
+    const subImg = captureHtmlRegion(root, makeRect(220, 720, 360, 200))
     assert.equal(subImg.element, img)
     assert.deepEqual(subImg.region.path, [0, 3])
     assert.ok(Math.abs(subImg.region.x - 0.25) < 1e-6 && Math.abs(subImg.region.y - 0.25) < 1e-6)
     assert.ok(Math.abs(subImg.region.w - 0.5) < 1e-6 && Math.abs(subImg.region.h - 0.5) < 1e-6)
 
-    // 4. Multi-block drag spanning p1 and p2 creates a span anchor (path + endPath).
-    const multi = captureHtmlRegion(root, makeRect(30, 315, 740, 250))
+    // 4. Multi-block drag spanning p1 and p2 (which contains inline <math>) anchors to [p1, p2],
+    //    never letting inline <math> evict p2 or cut off the bottom of p2.
+    const multi = captureHtmlRegion(root, makeRect(30, 315, 740, 270))
     assert.equal(multi.element, p1)
     assert.deepEqual(multi.region.path, [0, 1])
     assert.deepEqual(multi.region.endPath, [0, 2])

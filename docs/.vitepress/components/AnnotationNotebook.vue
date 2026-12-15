@@ -255,7 +255,6 @@ function act(n:Annotation|PaperNote,name:CardAction,part=0) {
   if (name==='reanchor') {
     if (!author.value || props.kind!=='html' || !n.anchor.region) return
     active.value=n.id; panel.value?.finish(); panel.value?.collapse()
-    focusSource(n,0,'locate')
     reanchoring.value=n.id; boxMode.value=true
     return
   }

@@ -1,9 +1,10 @@
 import type { HtmlRegion, RegionRect } from './annotations'
 
 const visualTargets = 'img,svg,canvas,video,table,pre'
-const atomicTargets = 'img,svg,canvas,video,table,pre,figure,p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary,.katex-display,mjx-container,math,article,aside,details,div'
-const locateTargets = atomicTargets + ',section,[id]'
-const ignoredSelector = 'button,.notebook-marks,.annotation-mark,.annotation-drag,.math-copy-btn'
+const atomicTargets = 'img,svg,canvas,video,table,pre,figure,p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary,.math-block,.katex-display,mjx-container[display="true"],article,aside,details,div'
+const locateTargets = atomicTargets + ',mjx-container,math,section,[id]'
+const ignoredSelector = 'button,.notebook-marks,.annotation-mark,.annotation-drag,.math-copy-btn,.katex-mathml,.math-inline,sup,sub'
+const inlineHostSelector = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary'
 
 function fingerprint(el: Element) {
   const content = el instanceof HTMLImageElement
@@ -13,7 +14,10 @@ function fingerprint(el: Element) {
 }
 
 function isIgnored(el: Element) {
-  return !!el.closest(ignoredSelector)
+  if (el.closest(ignoredSelector)) return true
+  if ((el.localName === 'math' || el.localName === 'mjx-container' || el.localName === 'svg') &&
+      el.parentElement?.closest(inlineHostSelector)) return true
+  return false
 }
 
 function contains(outer: DOMRect, inner: DOMRect, tol = 0) {
@@ -126,7 +130,8 @@ export function captureHtmlRegion(root: HTMLElement, selection: DOMRect): { elem
     if (better) best = { el: candidate, r, iou, coverEl, coverSel }
   }
   if (best) {
-    const rect = best.coverEl >= 0.82 ? { x: 0, y: 0, w: 1, h: 1 } : clampedFraction(selection, best.r)
+    const snapThreshold = best.el.localName === 'section' ? 0.92 : 0.82
+    const rect = best.coverEl >= snapThreshold ? { x: 0, y: 0, w: 1, h: 1 } : clampedFraction(selection, best.r)
     return {
       element: best.el,
       region: { path: domPath(root, best.el), fingerprint: fingerprint(best.el), label: elementLabel(best.el), ...rect }
@@ -135,20 +140,19 @@ export function captureHtmlRegion(root: HTMLElement, selection: DOMRect): { elem
 
   // 3. Multi-block span: anchor the first and last intersected atomic blocks so
   //    the box dynamically recomputes their union across any viewport width or reflow.
-  const marginY = Math.max(48, selection.height * 0.35)
+  const marginY = Math.min(36, Math.max(16, selection.height * 0.15))
   const rawSpan: Array<{ el: Element; r: DOMRect; coverEl: number }> = []
   for (const candidate of root.querySelectorAll(atomicTargets)) {
     if (candidate === root || isIgnored(candidate)) continue
     const r = candidate.getBoundingClientRect()
     if (r.width < 4 || r.height < 4) continue
     const elArea = r.width * r.height
-    if (elArea > selArea * 2.5) continue
+    if (elArea > selArea * 2.2) continue
     if (r.top < selection.top - marginY || r.bottom > selection.bottom + marginY) continue
     const inter = intersectionArea(r, selection)
     if (inter <= 0) continue
     const coverEl = inter / elArea
-    const coverSel = inter / selArea
-    if (coverEl >= 0.4 || (coverSel >= 0.2 && elArea <= selArea * 2.2)) {
+    if (coverEl >= 0.5) {
       rawSpan.push({ el: candidate, r, coverEl })
     }
   }
