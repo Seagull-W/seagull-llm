@@ -21,7 +21,7 @@ const currentById = computed(() => new Map(records.value.map(n => [n.id,n])))
 const localImports = computed(() => legacy.records.value.filter(n => !n.deleted && !currentById.value.has(n.id)))
 function importLocal() { if (author.value) for (const n of localImports.value) edit(n.type==='annotation' ? {...n,published:false} : n) }
 const host = ref<HTMLElement>(), panel = ref<InstanceType<typeof NotebookPanel>>()
-const section = ref<Entry['type']>('annotation'), active = ref(''), message = ref('')
+const section = ref<Entry['type']>('annotation'), active = ref(''), message = ref(''), reanchoring = ref('')
 const penColor = ref<string>()
 const penPreferenceKey = 'seagull-annotation-pen-color'
 const undo = shallowRef<() => void>()
@@ -31,6 +31,11 @@ const annotations = computed(() => records.value.filter((n): n is Annotation => 
   const x=a.anchor.boxes[0], y=b.anchor.boxes[0]
   return x && y ? x.page-y.page || x.y-y.y || x.x-y.x || a.id.localeCompare(b.id) : (a.anchor.start??0)-(b.anchor.start??0)
 }))
+const reanchoringNumber = computed(() => {
+  if (!reanchoring.value) return 0
+  const idx = annotations.value.findIndex(n => n.id === reanchoring.value)
+  return idx >= 0 ? idx + 1 : 0
+})
 watch(() => annotations.value.length, count => emit('count', count), { immediate:true })
 const papers = computed(() => records.value.filter((n): n is PaperNote => !n.deleted && n.type==='paper').sort((a,b) => Date.parse(b.created)-Date.parse(a.created)))
 const bookmarks = computed(() => records.value.filter((n): n is Bookmark => !n.deleted && n.type==='bookmark').sort((a,b) => a.position.page-b.position.page || a.position.y-b.position.y))
@@ -41,13 +46,13 @@ const markSources = computed<Annotation[]>(previous => {
 const { marks,missing,selection,visualRects,toolPoint,clearSelection,boxMode,connector,sourceImages,layout,pageRendered,focusSource,readingPosition,goToPosition } = useAnnotationSource({
   editable:() => author.value, kind:props.kind, target:() => props.target, annotations:markSources, active, panel:host, showing:() => open.value && section.value==='annotation',
   onMark:openMark,
-  onComment:a => createAnnotation(a,'comment'), notice
+  onComment:a => reanchoring.value ? applyReanchor(a) : createAnnotation(a,'comment'), notice
 })
 watch(author, value => {
   emit('author',value)
-  if (!value) { section.value='annotation'; boxMode.value=false; undo.value=undefined; panel.value?.finish(); clearSelection() }
+  if (!value) { section.value='annotation'; reanchoring.value=''; boxMode.value=false; undo.value=undefined; panel.value?.finish(); clearSelection() }
 })
-watch(boxMode,v => emit('boxMode',v))
+watch(boxMode,v => { emit('boxMode',v); if (!v) reanchoring.value='' })
 watch(() => props.boxActive, v => { if (v !== undefined) boxMode.value=author.value && v }, { immediate:true })
 
 // v2 also stored the automatic default, so a column that opened by itself stayed
@@ -164,6 +169,18 @@ function sameAnchor(a:Anchor,b:Anchor) {
     return x.page===y.page && x.content===y.content && Math.abs(x.x-y.x)<.0001 && Math.abs(x.y-y.y)<.0001 && Math.abs(x.w-y.w)<.0001 && Math.abs(x.h-y.h)<.0001
   })
 }
+function applyReanchor(anchor:Anchor) {
+  const id = reanchoring.value
+  reanchoring.value = ''
+  const old = currentById.value.get(id)
+  if (!old || old.type !== 'annotation') return
+  const updated: Annotation = { ...old, anchor }
+  edit(updated)
+  clearSelection()
+  active.value = updated.id
+  notice('已更新批注框位置')
+  nextTick(layout)
+}
 function createAnnotation(anchor:Anchor, action:'highlight'|'comment'|'favorite') {
   const old=annotations.value.find(n => sameAnchor(n.anchor,anchor))
   const n:Annotation=old ? {...old} : {...meta(),type:'annotation',anchor,highlighted:false,comment:null,favorite:false}
@@ -232,6 +249,13 @@ function act(n:Annotation|PaperNote,name:CardAction,part=0) {
   }
   if (name==='remove') { remove(n); return }
   if (n.type!=='annotation') return
+  if (name==='reanchor') {
+    if (!author.value || props.kind!=='html' || !n.anchor.region) return
+    active.value=n.id; panel.value?.finish(); panel.value?.collapse()
+    focusSource(n,0,'locate')
+    reanchoring.value=n.id; boxMode.value=true
+    return
+  }
   const changed={...n}
   if (name==='publish') changed.published=!n.published
   if (name==='highlight') changed.highlighted=!n.highlighted
@@ -287,7 +311,8 @@ defineExpose({toggleBox,pageRendered})
       <SelectionToolbar v-if="author && selection" :point="toolPoint" :pdf="kind==='pdf'" :image-only="!selection.quote" :highlight-color="penColor" @highlight="createAnnotation(selection,'highlight')" @color="highlightSelection" @comment="createAnnotation(selection,'comment')" @favorite="createAnnotation(selection,'favorite')" @copy="copySelection" @bookmark="bookmarkSelection" @dismiss="clearSelection" />
       <svg v-if="connector" class="annotation-connector" aria-hidden="true"><path :d="connector" /></svg>
       <div v-if="message || boxMode" class="notebook-toast" role="status">
-        <template v-if="boxMode">{{kind==='pdf'?'在 PDF 页内拖动框选区域（支持跨页滑动，按 B 或 Esc 取消）。':'在正文中拖动框选区域（拖至边缘自动滚动，按 B 或 Esc 取消）。'}}<button @click="toggleBox">取消框选</button></template>
+        <template v-if="reanchoring">正在为第 {{reanchoringNumber}} 条批注重新框选位置（保留原有批注记录，按 Esc 取消）。<button @click="toggleBox">取消</button></template>
+        <template v-else-if="boxMode">{{kind==='pdf'?'在 PDF 页内拖动框选区域（支持跨页滑动，按 B 或 Esc 取消）。':'在正文中拖动框选区域（拖至边缘自动滚动，按 B 或 Esc 取消）。'}}<button @click="toggleBox">取消框选</button></template>
         <template v-else>{{message}}</template>
       </div>
     </Teleport>

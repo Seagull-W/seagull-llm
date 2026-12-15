@@ -134,7 +134,7 @@ watch(() => props.shown, shown => {
 })
 onMounted(() => document.addEventListener('pointerdown',outside))
 onBeforeUnmount(() => document.removeEventListener('pointerdown',outside))
-defineExpose({reveal, finish:() => setMode('','read')})
+defineExpose({reveal, finish:() => setMode('','read'), collapse:() => { expanded.value=false }})
 </script>
 <template>
   <aside ref="panel" class="notebook-panel" :class="{'is-writing':editedNote,'is-expanded':expanded}" :inert="!shown" :aria-hidden="!shown" aria-label="阅读笔记" @keydown="escape">

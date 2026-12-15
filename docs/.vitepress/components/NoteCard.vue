@@ -5,7 +5,7 @@ import ReaderIcon from './ReaderIcon.vue'
 import NoteEditor from './NoteEditor.vue'
 import HighlightColorPicker from './HighlightColorPicker.vue'
 export type CardMode = 'read' | 'edit'
-export type CardAction = 'edit' | 'locate' | 'remove' | 'comment' | 'highlight' | 'favorite' | 'publish'
+export type CardAction = 'edit' | 'locate' | 'remove' | 'comment' | 'highlight' | 'favorite' | 'publish' | 'reanchor'
 const props = defineProps<{ author:boolean; note: Annotation | PaperNote; number: number; active: boolean; mode: CardMode; images?: Map<string,string>; missing?: boolean; showTime?: boolean }>()
 const emit = defineEmits<{ action: [name: CardAction,part?:number]; mode: [value: CardMode]; body: [value:string]; color:[value:string|undefined]; layout:[] }>()
 const menu = ref<HTMLDetailsElement>()
@@ -71,6 +71,7 @@ function act(name: CardAction,part?:number) {
         <details ref="menu" class="notebook-menu"><summary aria-label="笔记操作" title="笔记操作"><ReaderIcon name="more" /></summary>
           <div class="menu-items">
             <template v-if="note.type==='annotation'">
+              <button v-if="note.anchor.region" @click="act('reanchor')">重新框选位置</button>
               <button @click="act('publish')">{{note.published?'设为私有':'公开这条批注'}}</button>
               <button @click="act('highlight')">{{note.highlighted?'移除高亮':'添加高亮'}}</button>
               <button @click="act('favorite')">{{note.favorite?'取消收藏':'收藏选文'}}</button>
