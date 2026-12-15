@@ -63,6 +63,7 @@ function act(name: CardAction,part?:number) {
       <time v-if="showTime" class="note-created" :datetime="note.created">{{new Date(note.created).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}}</time>
       <small v-if="author && note.type==='annotation'" class="note-visibility">{{note.published?'公开':'仅自己'}}</small>
       <div v-if="author" class="note-card-actions">
+        <button v-if="mode==='read'" type="button" class="sheet-inline-edit" :aria-label="note.type==='annotation' && !note.comment ? '写批注' : '继续编辑'" :title="note.type==='annotation' && !note.comment ? '写批注' : '继续编辑'" @click="act('edit')"><ReaderIcon name="edit" /></button>
         <button v-if="note.type==='annotation'" ref="trigger" type="button" class="note-color-trigger" aria-label="修改高亮颜色" title="修改高亮颜色"
           :aria-expanded="picking" :aria-controls="pickerId" @click="toggleColor">
           <i aria-hidden="true" :style="{backgroundColor:note.highlightColor}"></i>

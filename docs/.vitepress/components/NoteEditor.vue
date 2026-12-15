@@ -78,7 +78,7 @@ function insert(before: string, after = '', placeholder = '文字') {
 }
 </script>
 <template>
-  <div class="note-editor" :data-mode="mode">
+  <div class="note-editor" :data-mode="mode" :class="{'is-previewing': previewing}">
     <template v-if="mode === 'edit'">
       <div class="note-writing-head">
         <label :for="id + '-body'">{{ kind === 'paper' ? '整篇笔记' : '我的批注' }}</label>
@@ -164,21 +164,45 @@ function insert(before: string, after = '', placeholder = '文字') {
   }
   .note-writing-head { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .note-editor textarea {
-    flex:1; min-height:32px; max-height:none; margin:0; padding:6px 4px; line-height:1.65;
+    flex:1; min-height:32px; max-height:none; margin:0; padding:4px 4px; font-size:15px; line-height:1.6;
     field-sizing:fixed; resize:none;
   }
   .note-editor .note-proof { flex:0 1 auto; min-height:0; max-height:38%; overflow:auto; margin:4px 0; padding:2px 4px; }
   .note-editor .editor-actions {
     order:2; flex:none; flex-wrap:nowrap; gap:2px; align-items:stretch; justify-content:space-between;
-    margin:4px 0 0; padding:4px 0; border-top:1px solid var(--nw-line);
+    margin:2px 0 0; padding:3px 0; border-top:1px solid var(--nw-line);
   }
-  .note-editor .editor-actions button { min-height:42px; min-width:40px; gap:3px; padding:3px 5px; }
+  .note-editor .editor-actions button { min-height:34px; min-width:34px; gap:3px; padding:2px 6px; }
   .note-editor .quick-format { display:inline-flex; }
-  .note-editor .note-done { margin-left:0; }
-  .note-editor .format-tools { flex:none; order:1; margin:2px 0; }
-  .note-editor .format-tools button { min-height:40px; }
+  .note-editor .note-done { margin-left:0; padding-inline:12px; }
+  .note-editor .format-tools { flex:none; order:1; margin:2px 0; padding-top:4px; }
+  .note-editor .format-tools button { min-height:32px; }
   .note-editor :is(.note-done .reader-icon,.note-switch-track,.note-formula [aria-hidden],.desktop-format) { display:none; }
   .note-editor .note-preview-toggle[aria-checked=true] { background:var(--nw-tint); color:var(--nw-accent); }
+  .note-rendered { font-size:14px; line-height:1.65; }
+}
+@container notebook-sheet (min-width:680px) {
+  .note-editor[data-mode="edit"].is-previewing {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) auto auto;
+    column-gap:12px;
+  }
+  .note-editor[data-mode="edit"].is-previewing textarea {
+    grid-column:1; grid-row:1; height:100%;
+  }
+  .note-editor[data-mode="edit"].is-previewing .note-proof {
+    grid-column:2; grid-row:1; max-height:none; height:100%; margin:0;
+    padding:4px 0 4px 12px; border-left:1px solid var(--nw-line);
+  }
+  .note-editor[data-mode="edit"].is-previewing .format-tools { grid-column:1 / -1; grid-row:2; }
+  .note-editor[data-mode="edit"].is-previewing .editor-actions { grid-column:1 / -1; grid-row:3; }
+}
+@media (pointer:coarse) {
+  @container notebook-sheet (min-width:0px) {
+    .note-editor .editor-actions button { min-height:42px; min-width:40px; }
+    .note-editor .format-tools button { min-height:40px; }
+  }
 }
 @media(prefers-reduced-motion:reduce) { .note-switch-track::after { transition:none; } }
 </style>

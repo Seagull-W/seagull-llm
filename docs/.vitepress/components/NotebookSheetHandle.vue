@@ -54,10 +54,10 @@ function end(event:PointerEvent) {
   if (moved) {
     if (flick < -.45) expanded.value = true
     else if (flick > .45) {
-      if (drag.fraction > .68) expanded.value = false
+      if (drag.fraction > .62) expanded.value = false
       else emit('close')
-    } else if (released < .26) emit('close')
-    else expanded.value = released > .68
+    } else if (released < .20) emit('close')
+    else expanded.value = released > .58
   }
   reset()
 }

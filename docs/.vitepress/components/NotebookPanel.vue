@@ -31,11 +31,12 @@ const tabs = computed(() => [
   { key:'paper' as const, label:'整篇笔记', count:props.papers.length },
   ...(props.kind==='pdf'?[{ key:'bookmark' as const, label:'页面书签', count:props.bookmarks.length }]:[])
 ])
+const idleStatus = computed(() => !props.conflict && !props.canUndo && (props.status === '已同步' || props.status === '公开批注 · 只读'))
 
 function setMode(id:string, value:CardMode) {
   if (value==='edit' && mode.value==='read') {
     browsingExpanded=expanded.value
-    expanded.value=true
+    if (window.matchMedia('(pointer: coarse)').matches || window.innerHeight < 640) expanded.value=true
   } else if (value==='read' && mode.value==='edit') expanded.value=browsingExpanded
   editing.value=value==='read'?'':id
   mode.value=value
@@ -56,7 +57,7 @@ async function finishEditing() {
   const card=panel.value?.querySelector<HTMLElement>('.note-card.is-editing')
   setMode('','read')
   await nextTick()
-  const button=card?.querySelector<HTMLButtonElement>('.edit-note')
+  const button=card?.querySelector<HTMLButtonElement>(isBottomSheet() ? '.sheet-inline-edit' : '.edit-note') ?? card?.querySelector<HTMLButtonElement>('.edit-note')
   if (!button) return
   button.focus({preventScroll:true})
   // Other cards return to the list when the compact editor closes.
@@ -101,9 +102,10 @@ function pickFile(e:Event) {
   if (input.files?.[0]) emit('import',input.files[0])
   input.value=''
 }
-function backupAction(action:'json'|'md'|'import') {
+function backupAction(action:'json'|'md'|'import'|'retry') {
   if (backup.value) backup.value.open=false
   if (action==='import') file.value?.click()
+  else if (action==='retry') emit('retry')
   else emit('backup',action)
 }
 function outside(e:Event) {
@@ -137,20 +139,32 @@ defineExpose({reveal, finish:() => setMode('','read')})
 <template>
   <aside ref="panel" class="notebook-panel" :class="{'is-writing':editedNote,'is-expanded':expanded}" :inert="!shown" :aria-hidden="!shown" aria-label="阅读笔记" @keydown="escape">
     <NotebookSheetHandle v-model:expanded="expanded" @close="emit('close')" />
-    <header class="notebook-head">
-      <strong>{{author ? (section==='annotation' ? '页边批注' : '我的笔记') : '作者批注'}}</strong>
+    <header class="notebook-head" :class="{'has-sheet-tabs': author && !editedNote}">
+      <strong class="notebook-title">{{author ? (editedNote ? (editedNote.type==='paper' ? '编辑笔记' : '编辑批注') : (section==='annotation' ? '页边批注' : '我的笔记')) : '作者批注'}}</strong>
+      <nav v-if="author && !editedNote" class="sheet-tabs" aria-label="笔记分类">
+        <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="section===tab.key" @click="section=tab.key;setMode('','read')">{{tab.label}}<span v-if="tab.count">{{tab.count}}</span></button>
+      </nav>
       <template v-if="editedNote">
         <button v-if="editedNote.type==='annotation'" class="sheet-edit-action" @click="locateEdited">定位原文</button>
       </template>
+      <template v-else>
+        <template v-if="section==='annotation' && annotations.length">
+          <button type="button" class="sheet-inline-control sheet-sort-toggle" :title="sort==='position'?'按创建时间排序':'按原文位置排序'" @click="sort=sort==='position'?'time':'position'">{{sort==='position'?(kind==='pdf'?'按页码':'按位置'):'按时间'}}</button>
+          <button v-if="author" type="button" class="sheet-inline-control sheet-fav-toggle" :aria-pressed="favorites" aria-label="只看收藏" title="只看收藏" @click="favorites=!favorites"><ReaderIcon name="star" /></button>
+        </template>
+        <button v-else-if="author && section==='paper'" type="button" class="sheet-inline-control sheet-add-btn" title="写整篇笔记" @click="emit('addPaper')"><ReaderIcon name="plus" /><span>新建</span></button>
+        <button v-else-if="author && kind==='pdf' && section==='bookmark'" type="button" class="sheet-inline-control sheet-add-btn" title="标记当前阅读位置" @click="emit('addBookmark')"><ReaderIcon name="bookmark" /><span>书签</span></button>
+      </template>
       <button v-if="!author" class="notebook-login" title="使用首选网易邮箱或备用邮箱接收验证码" @click="emit('login')">作者登录</button>
       <button v-if="author && kind==='html'" class="notebook-box" :aria-pressed="boxMode" aria-label="框选批注" title="框选批注 (B)" @click="emit('toggleBox')"><ReaderIcon name="box" /></button>
-      <details v-if="author" ref="backup" class="notebook-menu"><summary title="备份与导出" aria-label="备份与导出"><ReaderIcon name="more" /></summary>
-        <div class="menu-items"><button @click="backupAction('json')">导出 JSON 备份</button><button @click="backupAction('md')">导出 Markdown</button><button @click="backupAction('import')">导入笔记备份</button><button @click="emit('logout')">退出登录</button></div>
+      <details v-if="author" ref="backup" class="notebook-menu"><summary title="更多与导出" aria-label="更多与导出"><ReaderIcon name="more" /></summary>
+        <div class="menu-items"><button class="sheet-only-item" @click="backupAction('retry')">刷新同步（{{status}}）</button><button @click="backupAction('json')">导出 JSON 备份</button><button @click="backupAction('md')">导出 Markdown</button><button @click="backupAction('import')">导入笔记备份</button><button @click="emit('logout')">退出登录</button></div>
       </details>
       <input ref="file" type="file" accept=".json,application/json" hidden @change="pickFile" />
+      <button type="button" class="sheet-expand-btn" :aria-expanded="expanded" :aria-label="expanded ? '缩小批注面板' : '展开批注面板'" :title="expanded ? '缩小批注面板' : '展开批注面板'" @click="expanded=!expanded"><ReaderIcon name="previous" /></button>
       <button class="notebook-close" title="收起笔记" aria-label="收起笔记" @click="emit('close')"><ReaderIcon name="close" /></button>
     </header>
-    <div v-if="author && localCount" class="notebook-filters"><button @click="emit('importLocal')">导入本篇 {{localCount}} 条本机笔记为私有</button></div>
+    <div v-if="author && localCount" class="notebook-filters notebook-local-import"><button @click="emit('importLocal')">导入本篇 {{localCount}} 条本机笔记为私有</button></div>
     <nav v-if="author" class="notebook-tabs" aria-label="笔记分类">
       <button v-for="tab in tabs" :key="tab.key" :aria-pressed="section===tab.key" @click="section=tab.key;setMode('','read')">{{tab.label}}<span v-if="tab.count">{{tab.count}}</span></button>
     </nav>
@@ -187,7 +201,7 @@ defineExpose({reveal, finish:() => setMode('','read')})
         </div>
       </div>
     </div>
-    <footer class="notebook-save" role="status">
+    <footer class="notebook-save" :class="{'is-idle': idleStatus}" role="status">
       <span>{{status}}</span>
       <button @click="emit('retry')">刷新</button><button v-if="author && conflict" @click="emit('resolve')">保留云端版本，将本机编辑另存为私有副本</button>
       <button v-if="author && canUndo" class="undo-note" @click="emit('undo')">撤销删除</button>
