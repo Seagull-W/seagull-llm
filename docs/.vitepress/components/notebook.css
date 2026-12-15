@@ -212,7 +212,14 @@ body.annotation-html-open:has(> .notebook-html > .is-expanded) {
 }
 @media(max-width:1099px) {
   :root:has(> body.annotation-html-open), :root:has(.pdf-body > .notebook-open) { overscroll-behavior-y:none; }
-  body.annotation-html-open .VPContent { margin-bottom:calc(max(100lvh,var(--notebook-session-height,0px)) - var(--notebook-sheet-top)); }
+  /* Reserve room for the browsing sheet so the last lines can scroll above it.
+     The reserve is constant: expanding, editing or the keyboard never change the
+     document height, so the page cannot jump when the sheet moves. VitePress
+     sets .VPContent.has-sidebar { margin:0 }, hence the doubled class. */
+  body.annotation-html-open {
+    --notebook-reserve:calc(max(100lvh,var(--notebook-session-height,100svh)) - var(--notebook-session-height,100svh) * .66);
+  }
+  body.annotation-html-open .Layout .VPContent.VPContent { margin-bottom:var(--notebook-reserve); }
   .annotation-notebook.notebook-html {
     container:notebook-sheet / size; left:0; width:100%;
     top:calc(var(--notebook-viewport-top,0px) + var(--notebook-sheet-top)); bottom:var(--notebook-viewport-inset,0px);
@@ -220,7 +227,7 @@ body.annotation-html-open:has(> .notebook-html > .is-expanded) {
     transition:transform .28s var(--ui-ease-out),--notebook-sheet-fraction .3s var(--ui-ease-out),visibility 0s .28s;
   }
   .annotation-notebook.notebook-html.notebook-open { transform:translateY(0); visibility:visible; transition-delay:0s; }
-  .notebook-html.sheet-dragging { transition:none; }
+  .notebook-html.sheet-dragging { transition:none; will-change:transform; }
   .notebook-html .notebook-resizer { display:none; }
 }
 /* The notebook and selection toolbar can live directly under body. */
@@ -288,7 +295,8 @@ body.annotation-html-open:has(> .notebook-html > .is-expanded) {
   .notebook-panel .sheet-tabs [aria-pressed=true]::after {
     position:absolute; content:""; height:2px; background:currentColor; bottom:-2px; left:0; right:0; border-radius:2px;
   }
-  .notebook-panel .sheet-tabs span { font:10px/1.2 var(--vp-font-family-mono,monospace); }
+  .notebook-panel .sheet-tabs .tab-count { font:10px/1.2 var(--vp-font-family-mono,monospace); }
+  .notebook-panel .sheet-tabs .tab-short { display:none; }
   .notebook-head > button, .notebook-menu summary { min-width:32px; min-height:32px; width:32px; height:32px; padding:0; }
   .notebook-menu .menu-items button { min-height:34px; }
   .notebook-panel .sheet-only-item { display:inline-flex; }
@@ -364,10 +372,15 @@ body.annotation-html-open:has(> .notebook-html > .is-expanded) {
     box-shadow:inset 3px 0 var(--nw-binding),0 1px 4px color-mix(in srgb,var(--nw-text) 8%,transparent);
   }
 }
-@container notebook-sheet (max-width:420px) {
-  .notebook-panel .sheet-tabs { gap:8px; }
-  .notebook-panel .sheet-tabs button { font-size:12px; }
+@container notebook-sheet (max-width:440px) {
+  .notebook-panel .sheet-tabs { gap:10px; }
+  .notebook-panel .sheet-tabs button { font-size:13px; }
+  .notebook-panel .sheet-tabs .tab-long { display:none; }
+  .notebook-panel .sheet-tabs .tab-short { display:inline; }
   .notebook-panel .sheet-add-btn span { display:none; }
+  /* The drag handle already toggles the height on phones. */
+  .notebook-panel .sheet-expand-btn { display:none; }
+  .notebook-panel .notebook-head { padding-inline:8px 2px; gap:0; }
 }
 @media (pointer:coarse) {
   @container notebook-sheet (min-width:0px) {

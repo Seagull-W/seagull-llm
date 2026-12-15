@@ -4,7 +4,14 @@ import { onBeforeUnmount, ref } from 'vue'
 const expanded = defineModel<boolean>('expanded', { required:true })
 const emit = defineEmits<{ close:[] }>()
 const handle = ref<HTMLButtonElement>()
-let drag: { host:HTMLElement; id:number; y:number; lastY:number; lastTime:number; velocityY:number; fraction:number; snapHeight:number } | undefined
+// The sheet is pinned at its tallest snap for the whole drag and moved with a
+// transform. Changing its height on every pointer move relaid out the list,
+// the editor and the container queries each frame, which made dragging judder.
+const ceiling = .94
+let drag: {
+  host:HTMLElement; id:number; y:number; lastY:number; lastTime:number; velocityY:number; fraction:number; snapHeight:number
+  base?:number
+} | undefined
 let moved = false
 
 function start(event:PointerEvent) {
@@ -23,10 +30,17 @@ function start(event:PointerEvent) {
   }
   handle.value!.setPointerCapture(event.pointerId)
 }
+function pin(d:NonNullable<typeof drag>) {
+  const before = d.host.getBoundingClientRect().top
+  d.host.classList.add('sheet-dragging')
+  d.host.style.setProperty('--notebook-sheet-fraction', String(ceiling))
+  d.base = before - d.host.getBoundingClientRect().top
+}
 function move(event:PointerEvent) {
   if (!drag || drag.id !== event.pointerId) return
   const distance = drag.y - event.clientY
   if (!moved && Math.abs(distance) < 5) return
+  if (!moved) pin(drag)
   moved = true
   const dt = event.timeStamp - drag.lastTime
   if (dt > 0) {
@@ -37,14 +51,15 @@ function move(event:PointerEvent) {
   drag.lastTime = event.timeStamp
   const raw = drag.fraction + distance / drag.snapHeight
   // Rubber-band resistance when pulling past the expanded ceiling.
-  const fraction = raw > .88 ? Math.min(.94, .88 + (raw - .88) * .22) : Math.max(0, raw)
-  drag.host.style.setProperty('--notebook-sheet-fraction', String(fraction))
-  drag.host.classList.add('sheet-dragging')
+  const fraction = raw > .88 ? Math.min(ceiling, .88 + (raw - .88) * .22) : Math.max(0, raw)
+  const offset = Math.max(0, drag.base! - (fraction - drag.fraction) * drag.snapHeight)
+  drag.host.style.transform = `translate3d(0,${offset}px,0)`
 }
 function reset() {
   if (!drag) return
   drag.host.classList.remove('sheet-dragging')
   drag.host.style.removeProperty('--notebook-sheet-fraction')
+  drag.host.style.removeProperty('transform')
   drag = undefined
 }
 function end(event:PointerEvent) {

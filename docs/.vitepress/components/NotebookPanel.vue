@@ -27,16 +27,18 @@ const order = computed(() => {
   return list
 })
 const tabs = computed(() => [
-  { key:'annotation' as const, label:'原文批注', count:props.annotations.length },
-  { key:'paper' as const, label:'整篇笔记', count:props.papers.length },
-  ...(props.kind==='pdf'?[{ key:'bookmark' as const, label:'页面书签', count:props.bookmarks.length }]:[])
+  { key:'annotation' as const, label:'原文批注', short:'批注', count:props.annotations.length },
+  { key:'paper' as const, label:'整篇笔记', short:'笔记', count:props.papers.length },
+  ...(props.kind==='pdf'?[{ key:'bookmark' as const, label:'页面书签', short:'书签', count:props.bookmarks.length }]:[])
 ])
 const idleStatus = computed(() => !props.conflict && !props.canUndo && (props.status === '已同步' || props.status === '公开批注 · 只读'))
 
 function setMode(id:string, value:CardMode) {
   if (value==='edit' && mode.value==='read') {
     browsingExpanded=expanded.value
-    if (window.matchMedia('(pointer: coarse)').matches || window.innerHeight < 640) expanded.value=true
+    // Writing keeps the half-height sheet so the passage stays visible above it.
+    // Only very short viewports (landscape phones) need the tall editor.
+    if (isBottomSheet()) expanded.value=window.innerHeight < 560
   } else if (value==='read' && mode.value==='edit') expanded.value=browsingExpanded
   editing.value=value==='read'?'':id
   mode.value=value
@@ -142,7 +144,7 @@ defineExpose({reveal, finish:() => setMode('','read'), collapse:() => { expanded
     <header class="notebook-head" :class="{'has-sheet-tabs': author && !editedNote}">
       <strong class="notebook-title">{{author ? (editedNote ? (editedNote.type==='paper' ? '编辑笔记' : '编辑批注') : (section==='annotation' ? '页边批注' : '我的笔记')) : '作者批注'}}</strong>
       <nav v-if="author && !editedNote" class="sheet-tabs" aria-label="笔记分类">
-        <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="section===tab.key" @click="section=tab.key;setMode('','read')">{{tab.label}}<span v-if="tab.count">{{tab.count}}</span></button>
+        <button v-for="tab in tabs" :key="tab.key" type="button" :aria-label="tab.label+(tab.count?' '+tab.count:'')" :aria-pressed="section===tab.key" @click="section=tab.key;setMode('','read')"><span class="tab-long" aria-hidden="true">{{tab.label}}</span><span class="tab-short" aria-hidden="true">{{tab.short}}</span><span v-if="tab.count" class="tab-count" aria-hidden="true">{{tab.count}}</span></button>
       </nav>
       <template v-if="editedNote">
         <button v-if="editedNote.type==='annotation'" class="sheet-edit-action" @click="locateEdited">定位原文</button>

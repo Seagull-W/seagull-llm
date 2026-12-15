@@ -5,7 +5,7 @@ import { captureHtmlRegion, cropHtmlRegion, locateHtmlRegion, locateHtmlRegionEn
 
 type Mark = { id: string; part: number; number: number; filled: boolean; color?: string; area?: boolean; marginTop?: string; parent: HTMLElement; style: Record<string, string> }
 type Point = { x: number; y: number }
-export type SourceAction = 'open-mark' | 'annotate-selection' | 'locate'
+export type SourceAction = 'open-mark' | 'annotate-selection' | 'locate' | 'reveal'
 const bound = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 function textNodes(root: Element) {
@@ -289,7 +289,6 @@ export function useAnnotationSource(options: {
     return false
   }
   function updateLayout() {
-    if (hasGeometryDrift()) rebuild()
     const view = visibleArea()
     const visible = (r?: DOMRect): r is DOMRect => !!r && r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right
     if (selection.value) {
@@ -327,8 +326,18 @@ export function useAnnotationSource(options: {
     const bend = (x2-x1)/2
     connector.value = 'M '+x1+' '+y1+' C '+(x1+bend)+' '+y1+' '+(x2-bend)+' '+y2+' '+x2+' '+y2
   }
+  // Scrolling never moves anchors in document coordinates, so checking for
+  // drift on every scroll frame only forced extra layouts on phones. Check once
+  // the page has been still briefly; observers handle size changes directly.
+  let driftTimer: ReturnType<typeof setTimeout> | undefined
+  function scheduleDriftCheck() {
+    if (kind !== 'html') return
+    clearTimeout(driftTimer)
+    driftTimer = setTimeout(() => { if (mounted && hasGeometryDrift()) rebuild() }, 180)
+  }
   function layout() {
     if (mounted && !layoutFrame) layoutFrame = requestAnimationFrame(() => { layoutFrame = 0; updateLayout() })
+    scheduleDriftCheck()
   }
   function pageRendered(page: number) {
     rendered.set(page,(rendered.get(page) ?? 0)+1)
@@ -338,16 +347,23 @@ export function useAnnotationSource(options: {
     }
   }
   let focusRun = 0
+  function readingBand(view: ReturnType<typeof visibleArea>) {
+    const root = target()
+    const toolbar = root?.closest('.VPDoc')?.querySelector('.reader-navigation')
+    const nav = document.querySelector('.VPNav')
+    const toolbarRect = toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.getBoundingClientRect() : null
+    let top = Math.max(view.top, nav?.getBoundingClientRect().bottom ?? 0)
+    if (toolbarRect && toolbarRect.top <= top + 1) top = Math.max(top, toolbarRect.bottom)
+    return top
+  }
   async function focusSource(n: Annotation, part: number, action: SourceAction) {
     const run = ++focusRun
     partIndex = part
-    // Opening a note from the page should keep the tapped line under the finger.
     const panel = options.panel.value
-    if (action !== 'locate' && panel && getComputedStyle(panel).containerName === 'notebook-sheet') {
-      layout()
-      return
-    }
+    const sheet = !!panel && getComputedStyle(panel).containerName === 'notebook-sheet'
     await nextTick(); await frame(); await frame()
+    // Let the bottom sheet settle at its new height before measuring what it covers.
+    if (sheet && action !== 'locate') await new Promise(resolve => setTimeout(resolve, 320))
     if (!mounted || !options.showing() || run !== focusRun || options.active.value !== n.id) return
     const root = target()
     if (root && n.anchor.region) {
@@ -367,14 +383,29 @@ export function useAnnotationSource(options: {
     const r = rects(n.anchor)[part]
     if (!r) return
     const view = visibleArea()
-    const toolbar = root?.closest('.VPDoc')?.querySelector('.reader-navigation')
-    const nav = document.querySelector('.VPNav')
-    const toolbarRect = toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.getBoundingClientRect() : null
-    let top = Math.max(view.top, nav?.getBoundingClientRect().bottom ?? 0)
-    if (toolbarRect && toolbarRect.top <= top + 1) top = Math.max(top, toolbarRect.bottom)
+    const top = readingBand(view)
     if (top >= view.bottom) return
     const visibleHeight = Math.min(r.bottom, view.bottom) - Math.max(r.top, top)
     if (action === 'annotate-selection' && visibleHeight >= Math.min(r.height,view.bottom-top) - 1 && r.left >= view.left && r.right <= view.right) {
+      layout()
+      return
+    }
+    // On a phone, a tapped mark, a fresh selection or a note opened for writing
+    // stays where the reader left it. Scroll only by the distance needed to
+    // bring it out from under the sheet or the toolbars.
+    if ((sheet && action !== 'locate') || action === 'reveal') {
+      const gap = 12, band = view.bottom - top - gap * 2
+      let delta = 0
+      if (r.height >= band) {
+        // Taller than the free band: make sure its start is readable.
+        if (r.top > view.bottom - gap * 3 || r.bottom < top + gap * 3) delta = r.top - (top + gap)
+      } else if (r.bottom > view.bottom - gap) delta = r.bottom - (view.bottom - gap)
+      else if (r.top < top + gap) delta = r.top - (top + gap)
+      if (Math.abs(delta) >= 1) {
+        const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+        if (scroll) scroll.scrollBy({ top: delta, behavior })
+        else window.scrollBy({ top: delta, behavior })
+      }
       layout()
       return
     }
@@ -712,6 +743,7 @@ export function useAnnotationSource(options: {
   })
   onBeforeUnmount(() => {
     mounted=false; events?.abort(); observer?.disconnect(); resize?.disconnect(); anchorResize?.disconnect(); cardResize?.disconnect()
+    clearTimeout(driftTimer)
     geometrySnapshots = []
     clearTimeout(collapseTimer); cancelAnimationFrame(selectionFrame)
     cancelAnimationFrame(geometryFrame); cancelAnimationFrame(layoutFrame); cancelDrag()

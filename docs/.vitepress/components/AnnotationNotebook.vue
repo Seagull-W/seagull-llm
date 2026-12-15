@@ -117,6 +117,16 @@ watch([open, host], ([shown, element], _, onCleanup) => {
   const viewport = window.visualViewport
   const owner = props.kind === 'html' ? document.body : element.closest<HTMLElement>('.pdf-reader')
   if (!viewport || !owner) return
+  // The HTML sheet is the only consumer of the viewport bounds. Writing them on
+  // the sheet instead of <body> keeps each keyboard or toolbar frame from
+  // restyling the whole article, which made long pages stutter on phones.
+  const bounds = props.kind === 'html' ? element : owner
+  const written = new Map<string, string>()
+  const write = (name: string, value: string) => {
+    if (written.get(name) === value) return
+    written.set(name, value)
+    bounds.style.setProperty(name, value)
+  }
   let snapWidth = 0
   const update = () => {
     const { clientHeight:layoutHeight, clientWidth } = document.documentElement
@@ -132,9 +142,9 @@ watch([open, host], ([shown, element], _, onCleanup) => {
     }
     const ownerBottom = props.kind === 'pdf' ? owner.getBoundingClientRect().bottom : layoutHeight
     const { top, height, inset } = notebookViewport(layoutHeight, viewport, ownerBottom)
-    owner.style.setProperty('--notebook-viewport-top', top + 'px')
-    owner.style.setProperty('--notebook-viewport-inset', inset + 'px')
-    owner.style.setProperty('--notebook-viewport-height', height + 'px')
+    write('--notebook-viewport-top', Math.round(top) + 'px')
+    write('--notebook-viewport-inset', Math.round(inset) + 'px')
+    write('--notebook-viewport-height', Math.round(height) + 'px')
   }
   update()
   viewport.addEventListener('resize', update)
@@ -145,9 +155,7 @@ watch([open, host], ([shown, element], _, onCleanup) => {
     viewport.removeEventListener('scroll', update)
     window.removeEventListener('resize', update)
     owner.style.removeProperty('--notebook-session-height')
-    owner.style.removeProperty('--notebook-viewport-top')
-    owner.style.removeProperty('--notebook-viewport-inset')
-    owner.style.removeProperty('--notebook-viewport-height')
+    for (const name of written.keys()) bounds.style.removeProperty(name)
   })
 }, { flush: 'post' })
 
@@ -250,7 +258,7 @@ function remove(n:Entry) {
 function act(n:Annotation|PaperNote,name:CardAction,part=0) {
   if (name==='locate' || name==='edit') {
     if (n.type==='annotation' && name==='edit' && n.comment===null) edit({...n,comment:''})
-    show(n,name==='edit',name==='locate' ? 'locate' : undefined,part); return
+    show(n,name==='edit',name==='locate' ? 'locate' : n.type==='annotation' ? 'reveal' : undefined,part); return
   }
   if (name==='remove') { remove(n); return }
   if (n.type!=='annotation') return

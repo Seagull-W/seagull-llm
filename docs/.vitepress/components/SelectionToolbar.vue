@@ -5,7 +5,7 @@ import HighlightColorPicker from './HighlightColorPicker.vue'
 const props = defineProps<{ point?: { x: number; y: number; bottom: number }; pdf: boolean; imageOnly:boolean; highlightColor?:string }>()
 const emit = defineEmits<{ highlight: []; color: [value: string | undefined]; comment: []; copy: []; favorite: []; bookmark: []; dismiss: [] }>()
 const root = ref<HTMLElement>(), more = ref(false), width = ref(268), height = ref(38)
-const view = ref({ left:0, top:0, width:0, height:0 })
+const view = ref({ left:0, top:0, width:0, height:0, avoid:0 })
 const picking = ref(false), trigger = ref<HTMLButtonElement>(), picker = ref<InstanceType<typeof HighlightColorPicker>>()
 const pickerId = useId()
 const docked = ref(false)
@@ -20,17 +20,21 @@ let observer: ResizeObserver
 const viewportEvents = new AbortController()
 function measureViewport() {
   const viewport = window.visualViewport
-  view.value = { left:viewport?.offsetLeft ?? 0, top:viewport?.offsetTop ?? 0,
-    width:viewport?.width ?? innerWidth, height:viewport?.height ?? innerHeight }
+  const left = viewport?.offsetLeft ?? 0, top = viewport?.offsetTop ?? 0
+  const width = viewport?.width ?? innerWidth, height = viewport?.height ?? innerHeight
+  // Sit above an open bottom sheet instead of covering its list.
+  const sheet = document.querySelector('.annotation-notebook.notebook-open > .notebook-panel')?.getBoundingClientRect()
+  const avoid = sheet && sheet.width >= width - 2 && sheet.top > top ? Math.max(0, top + height - sheet.top) : 0
+  view.value = { left, top, width, height, avoid }
 }
 const style = computed(() => {
-  const { left, top, width:vw, height:vh } = view.value
+  const { left, top, width:vw, height:vh, avoid } = view.value
   if (!vw || !vh) return { display:'none' }
   if (docked.value) {
-    const inset = Math.max(0, document.documentElement.clientHeight - top - vh)
+    const inset = Math.max(0, document.documentElement.clientHeight - top - vh) + avoid
     return {
       left: (left + vw / 2) + 'px',
-      bottom: `calc(${inset}px + max(8px, env(safe-area-inset-bottom)))`,
+      bottom: avoid ? (inset + 8) + 'px' : `calc(${inset}px + max(8px, env(safe-area-inset-bottom)))`,
       width: Math.min(400, vw - 16) + 'px'
     }
   }
