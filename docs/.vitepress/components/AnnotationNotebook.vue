@@ -29,7 +29,9 @@ let messageTimer: ReturnType<typeof setTimeout>
 function notice(text:string) { message.value=text; clearTimeout(messageTimer); messageTimer=setTimeout(() => { message.value='' },3200) }
 const annotations = computed(() => records.value.filter((n): n is Annotation => !n.deleted && n.type==='annotation').sort((a,b) => {
   const x=a.anchor.boxes[0], y=b.anchor.boxes[0]
-  return x && y ? x.page-y.page || x.y-y.y || x.x-y.x || a.id.localeCompare(b.id) : (a.anchor.start??0)-(b.anchor.start??0)
+  return x && y
+    ? x.page-y.page || x.y-y.y || x.x-y.x || a.id.localeCompare(b.id)
+    : (a.anchor.start??0)-(b.anchor.start??0) || Date.parse(a.created)-Date.parse(b.created) || a.id.localeCompare(b.id)
 }))
 const reanchoringNumber = computed(() => {
   if (!reanchoring.value) return 0
@@ -174,7 +176,8 @@ function applyReanchor(anchor:Anchor) {
   reanchoring.value = ''
   const old = currentById.value.get(id)
   if (!old || old.type !== 'annotation') return
-  const updated: Annotation = { ...old, anchor }
+  const nextAnchor: Anchor = old.anchor.start !== undefined ? { ...anchor, start: old.anchor.start } : anchor
+  const updated: Annotation = { ...old, anchor: nextAnchor }
   edit(updated)
   clearSelection()
   active.value = updated.id
