@@ -164,6 +164,7 @@ function sameAnchor(a:Anchor,b:Anchor) {
   if (a.region || b.region) {
     const x=a.region, y=b.region
     return !!x && !!y && x.fingerprint===y.fingerprint && x.path.join('/')===y.path.join('/') &&
+      (x.endFingerprint??'')===(y.endFingerprint??'') && (x.endPath?.join('/')??'')===(y.endPath?.join('/')??'') &&
       Math.abs(x.x-y.x)<.0001 && Math.abs(x.y-y.y)<.0001 && Math.abs(x.w-y.w)<.0001 && Math.abs(x.h-y.h)<.0001
   }
   return a.quote===b.quote && a.start===b.start && a.boxes.length===b.boxes.length && a.boxes.every((x,i) => {

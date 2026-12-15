@@ -197,7 +197,7 @@ test('two tabs converge even when changes to the same record have identical time
   const reopened=open();reopened.load();assert.equal(reopened.records.get('paper').body,'乙')
 })
 
-import { captureHtmlRegion, locateHtmlRegion, locateHtmlRegionEnd } from '../docs/.vitepress/components/html-selection.ts'
+import { captureHtmlRegion, locateHtmlRegion, locateHtmlRegionEnd, visibleRegionBounds } from '../docs/.vitepress/components/html-selection.ts'
 test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and multi-block spans without drifting to section',()=>{
   const makeRect = (x,y,w,h) => ({ x, y, left:x, top:y, width:w, height:h, right:x+w, bottom:y+h })
   const prevImg = globalThis.HTMLImageElement
@@ -238,37 +238,43 @@ test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and m
     const inlineMath = makeEl('math', makeRect(180, 480, 40, 20), 'aM^η')
     append(p2, inlineMath)
     const img = makeEl('img', makeRect(40, 620, 720, 400), '', { alt:'缩放曲线', attrs:{ src:'/fig1.png' } })
-    append(root, section)
+    const closedDetails = makeEl('details', makeRect(40, 20, 720, 40), '展开文献', { open: false })
+    const hiddenPill = makeEl('div', makeRect(40, 325, 340, 110), '隐藏在折叠 details 里的文献卡片')
+    append(closedDetails, hiddenPill)
+    append(root, closedDetails, section)
     append(section, card, p1, p2, img)
 
-    // 1. Loose drag around a paragraph (12px outside on all sides) snaps to <p>, not <section>.
+    // 1. Loose drag around a paragraph (12px outside on all sides) snaps to <p>, not <section> or hidden <details> child.
     const looseP = captureHtmlRegion(root, makeRect(28, 308, 744, 144))
     assert.equal(looseP.element, p1)
-    assert.deepEqual(looseP.region.path, [0, 1])
+    assert.deepEqual(looseP.region.path, [1, 1])
     assert.deepEqual({ x:looseP.region.x, y:looseP.region.y, w:looseP.region.w, h:looseP.region.h }, { x:0, y:0, w:1, h:1 })
     assert.equal(locateHtmlRegion(root, looseP.region), p1)
 
     // 2. Loose drag around a card <div> snaps to the card <div>, not <section>.
     const looseCard = captureHtmlRegion(root, makeRect(32, 92, 336, 196))
     assert.equal(looseCard.element, card)
-    assert.deepEqual(looseCard.region.path, [0, 0])
+    assert.deepEqual(looseCard.region.path, [1, 0])
     assert.equal(locateHtmlRegion(root, looseCard.region), card)
 
     // 3. Sub-region inside an <img> keeps exact proportional coordinates on <img>.
     const subImg = captureHtmlRegion(root, makeRect(220, 720, 360, 200))
     assert.equal(subImg.element, img)
-    assert.deepEqual(subImg.region.path, [0, 3])
+    assert.deepEqual(subImg.region.path, [1, 3])
     assert.ok(Math.abs(subImg.region.x - 0.25) < 1e-6 && Math.abs(subImg.region.y - 0.25) < 1e-6)
     assert.ok(Math.abs(subImg.region.w - 0.5) < 1e-6 && Math.abs(subImg.region.h - 0.5) < 1e-6)
 
-    // 4. Multi-block drag spanning p1 and p2 (which contains inline <math>) anchors to [p1, p2],
-    //    never letting inline <math> evict p2 or cut off the bottom of p2.
+    // 4. Multi-block drag spanning p1 and p2 (which contains inline <math> and overlaps a closed <details> child)
+    //    anchors strictly to [p1, p2], never pulling in hidden <details> children or evicting p2.
     const multi = captureHtmlRegion(root, makeRect(30, 315, 740, 270))
     assert.equal(multi.element, p1)
-    assert.deepEqual(multi.region.path, [0, 1])
-    assert.deepEqual(multi.region.endPath, [0, 2])
+    assert.deepEqual(multi.region.path, [1, 1])
+    assert.deepEqual(multi.region.endPath, [1, 2])
     assert.equal(locateHtmlRegion(root, multi.region), p1)
     assert.equal(locateHtmlRegionEnd(root, multi.region), p2)
+
+    // 5. An annotation anchored inside a closed <details> stays hidden instead of floating over text below.
+    assert.equal(visibleRegionBounds(hiddenPill, { path:[0,0], fingerprint:'div|15|隐藏在折叠 details 里的文献卡片|隐藏在折叠 details 里的文献卡片', label:'', x:0, y:0, w:1, h:1 }, root), undefined)
   } finally {
     globalThis.HTMLImageElement = prevImg
   }

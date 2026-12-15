@@ -4,7 +4,7 @@ const visualTargets = 'img,svg,canvas,video,table,pre'
 const atomicTargets = 'img,svg,canvas,video,table,pre,figure,p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary,.math-block,.katex-display,mjx-container[display="true"],article,aside,details,div'
 const locateTargets = atomicTargets + ',mjx-container,math,section,[id]'
 const ignoredSelector = 'button,.notebook-marks,.annotation-mark,.annotation-drag,.math-copy-btn,.katex-mathml,.math-inline,sup,sub'
-const inlineHostSelector = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary'
+const inlineHostSelector = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary,mjx-container'
 
 function fingerprint(el: Element) {
   const content = el instanceof HTMLImageElement
@@ -13,11 +13,25 @@ function fingerprint(el: Element) {
   return [el.localName, content.length, content.slice(0, 160), content.slice(-110)].join('|')
 }
 
+function isHidden(el: Element) {
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    const parent = node.parentElement
+    if (parent && parent.localName === 'details' && !(parent as HTMLDetailsElement).open && node.localName !== 'summary') {
+      return true
+    }
+  }
+  const check = (el as Element & { checkVisibility?: (opts?: { contentVisibilityAuto?: boolean; visibilityProperty?: boolean }) => boolean }).checkVisibility
+  if (typeof check === 'function' && !check.call(el, { contentVisibilityAuto: false, visibilityProperty: true })) {
+    return true
+  }
+  return false
+}
+
 function isIgnored(el: Element) {
   if (el.closest(ignoredSelector)) return true
   if ((el.localName === 'math' || el.localName === 'mjx-container' || el.localName === 'svg') &&
       el.parentElement?.closest(inlineHostSelector)) return true
-  return false
+  return isHidden(el)
 }
 
 function contains(outer: DOMRect, inner: DOMRect, tol = 0) {
@@ -71,7 +85,9 @@ function locateByPathOrFingerprint(root: HTMLElement, path: number[], fp: string
   if (element && fingerprint(element) === fp) return element
   // A figure or paragraph may have moved after an article edit. Restore it only on a unique match.
   const matches = Array.from(root.querySelectorAll(locateTargets)).filter(el => fingerprint(el) === fp)
-  return matches.length === 1 ? matches[0] : undefined
+  if (matches.length === 1) return matches[0]
+  const visible = matches.filter(el => !isHidden(el))
+  return visible.length === 1 ? visible[0] : undefined
 }
 
 export function captureHtmlRegion(root: HTMLElement, selection: DOMRect): { element: Element; region: HtmlRegion } {
@@ -223,23 +239,42 @@ function commonAncestor(a: Element, b: Element, root: HTMLElement): Element {
   return node && root.contains(node) ? node : root
 }
 
+function clippedElementRect(el: Element, stopAt: Element): DOMRect | undefined {
+  const r = el.getBoundingClientRect()
+  if (r.width < 2 || r.height < 2) return undefined
+  let { left, top, right, bottom } = r
+  for (let parent = el.parentElement; parent && parent !== stopAt && stopAt.contains(parent); parent = parent.parentElement) {
+    const style = getComputedStyle(parent)
+    const viewport = parent.getBoundingClientRect()
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, viewport.left)
+      right = Math.min(right, viewport.right)
+    }
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, viewport.top)
+      bottom = Math.min(bottom, viewport.bottom)
+    }
+  }
+  return right > left && bottom > top ? new DOMRect(left, top, right - left, bottom - top) : undefined
+}
+
 function spanRect(startEl: Element, endEl: Element, root: HTMLElement): DOMRect {
-  const startRect = startEl.getBoundingClientRect()
-  const endRect = endEl.getBoundingClientRect()
+  const ancestor = commonAncestor(startEl, endEl, root)
+  const startRect = clippedElementRect(startEl, ancestor) ?? startEl.getBoundingClientRect()
+  const endRect = clippedElementRect(endEl, ancestor) ?? endEl.getBoundingClientRect()
   let left = Math.min(startRect.left, endRect.left)
   let top = Math.min(startRect.top, endRect.top)
   let right = Math.max(startRect.right, endRect.right)
   let bottom = Math.max(startRect.bottom, endRect.bottom)
 
   if (startEl !== endEl && (startEl.compareDocumentPosition(endEl) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-    const ancestor = commonAncestor(startEl, endEl, root)
     const walker = document.createTreeWalker(ancestor, NodeFilter.SHOW_ELEMENT)
     walker.currentNode = startEl
     let current = walker.nextNode() as Element | null
     while (current && current !== endEl) {
       if (!isIgnored(current) && !current.contains(endEl) && !startEl.contains(current)) {
-        const r = current.getBoundingClientRect()
-        if (r.width > 0 && r.height > 0) {
+        const r = clippedElementRect(current, ancestor)
+        if (r && getComputedStyle(current).position !== 'fixed') {
           left = Math.min(left, r.left)
           top = Math.min(top, r.top)
           right = Math.max(right, r.right)
@@ -262,7 +297,9 @@ function spanRect(startEl: Element, endEl: Element, root: HTMLElement): DOMRect 
 }
 
 export function visibleRegionBounds(el: Element, region: HtmlRegion, root: HTMLElement) {
+  if (isHidden(el)) return undefined
   const endEl = locateHtmlRegionEnd(root, region)
+  if (endEl && isHidden(endEl)) return undefined
   const box = endEl
     ? spanRect(el, endEl, root)
     : regionBounds(region, el.getBoundingClientRect())
