@@ -7,6 +7,7 @@ export type HtmlRegion = RegionRect & {
   label: string
   endPath?: number[]
   endFingerprint?: string
+  endY?: number
 }
 export type Anchor = { quote: string; boxes: Box[]; start?: number; prefix?: string; suffix?: string; region?: HtmlRegion }
 type Identity = { id: string; created: string; updated: string; deleted?: boolean; revision?: string }
@@ -66,11 +67,14 @@ function anchor(n: Anchor, kind: string): Anchor {
         !Number.isSafeInteger(n.start) || n.start! < 0) invalid()
     const hasEnd = r.endPath !== undefined || r.endFingerprint !== undefined
     if (hasEnd && (!validPath(r.endPath) || !r.endFingerprint || !validText(r.endFingerprint, 500))) invalid()
+    if (!hasEnd && r.endY !== undefined) invalid()
+    if (r.endY !== undefined && (!fraction(r.endY) || r.endY <= 0)) invalid()
     return {
       quote: '', boxes: [], start: n.start,
       region: {
         ...rect(r), path: [...r.path], fingerprint: r.fingerprint, label: r.label,
-        ...(hasEnd ? { endPath: [...r.endPath!], endFingerprint: r.endFingerprint! } : {})
+        ...(hasEnd ? { endPath: [...r.endPath!], endFingerprint: r.endFingerprint! } : {}),
+        ...(r.endY !== undefined ? { endY: r.endY } : {})
       }
     }
   }

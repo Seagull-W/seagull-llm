@@ -109,11 +109,11 @@ test('HTML region backups preserve local coordinates and an element anchor',()=>
     assert.throws(()=>parseBackup(JSON.parse(jsonBackup([bad],document,'html','论文')),document,'html'))
   }
   assert.throws(()=>parseBackup(JSON.parse(jsonBackup([entry],note.document,'pdf','论文')),note.document,'pdf'))
-  const spanRegion={...region,endPath:[3,4],endFingerprint:'p|12|第二段|第二段',x:0,y:0,w:1,h:1}
+  const spanRegion={...region,endPath:[3,4],endFingerprint:'p|12|第二段|第二段',endY:.45,x:0,y:.2,w:1,h:.8}
   const spanEntry={...highlight,anchor:{quote:'',boxes:[],start:60,region:spanRegion}}
   const [restoredSpan]=parseBackup(JSON.parse(jsonBackup([spanEntry],document,'html','论文')),document,'html')
   assert.deepEqual(restoredSpan.anchor,spanEntry.anchor)
-  for (const invalid of [{...region,endPath:[3,4]}, {...region,endFingerprint:'p|1|a|a'}, {...spanRegion,endPath:[-1]}]) {
+  for (const invalid of [{...region,endPath:[3,4]}, {...region,endFingerprint:'p|1|a|a'}, {...spanRegion,endPath:[-1]}, {...region,endY:.5}, {...spanRegion,endY:0}, {...spanRegion,endY:1.1}]) {
     const bad={...entry,anchor:{...entry.anchor,region:invalid}}
     assert.throws(()=>parseBackup(JSON.parse(jsonBackup([bad],document,'html','论文')),document,'html'))
   }
@@ -201,15 +201,68 @@ import { captureHtmlRegion, locateHtmlRegion, locateHtmlRegionEnd, visibleRegion
 test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and multi-block spans without drifting to section',()=>{
   const makeRect = (x,y,w,h) => ({ x, y, left:x, top:y, width:w, height:h, right:x+w, bottom:y+h })
   const prevImg = globalThis.HTMLImageElement
+  const prevRect = globalThis.DOMRect
+  const prevWalk = globalThis.document
+  const prevNodeFilter = globalThis.NodeFilter
+  const prevNode = globalThis.Node
   class MockImage {}
   globalThis.HTMLImageElement = MockImage
   try {
+    globalThis.DOMRect = class MockDOMRect {
+      constructor(x=0, y=0, w=0, h=0) {
+        this.x=x; this.y=y; this.left=x; this.top=y; this.width=w; this.height=h; this.right=x+w; this.bottom=y+h
+      }
+    }
+    globalThis.Node = { DOCUMENT_POSITION_FOLLOWING: 4 }
+    globalThis.NodeFilter = { SHOW_ELEMENT: 1 }
+    globalThis.document = {
+      createTreeWalker(rootEl) {
+        const list = []
+        const walk = n => { for (const c of n.children) { list.push(c); walk(c) } }
+        walk(rootEl)
+        return {
+          currentNode: null,
+          nextNode() {
+            const idx = list.indexOf(this.currentNode)
+            const next = idx >= 0 ? list[idx+1] : list[0]
+            this.currentNode = next ?? null
+            return this.currentNode
+          },
+          nextSibling() {
+            const cur = this.currentNode
+            if (!cur?.parentElement) return null
+            const siblings = cur.parentElement.children
+            const next = siblings[siblings.indexOf(cur)+1] ?? null
+            if (next) this.currentNode = next
+            return next
+          },
+          parentNode() {
+            const p = this.currentNode?.parentElement ?? null
+            if (p) this.currentNode = p
+            return p
+          }
+        }
+      }
+    }
     const makeEl = (localName, rect, text='', extra={}) => {
       const el = Object.assign(localName==='img' ? new MockImage() : {}, {
         localName, textContent:text, children:[], parentElement:null, ...extra,
         getBoundingClientRect: () => rect,
         getAttribute: name => extra.attrs?.[name] ?? null,
-        closest: () => null,
+        closest(sel) {
+          const parts = sel.split(',').map(s => s.trim())
+          for (let cur = this; cur; cur = cur.parentElement) {
+            if (parts.includes(cur.localName)) return cur
+          }
+          return null
+        },
+        compareDocumentPosition(other) {
+          const order = []
+          const walk = n => { order.push(n); for (const c of n.children) walk(c) }
+          let top = this; while (top.parentElement) top = top.parentElement
+          walk(top)
+          return order.indexOf(this) < order.indexOf(other) ? 4 : 0
+        },
         contains(other) {
           for (let cur = other; cur; cur = cur.parentElement) if (cur === this) return true
           return false
@@ -234,15 +287,16 @@ test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and m
     const section = makeEl('section', makeRect(0, 0, 800, 1200))
     const card = makeEl('div', makeRect(40, 100, 320, 180), '右图绿线：10 轮重复即见顶')
     const p1 = makeEl('p', makeRect(40, 320, 720, 120), '真正拉开现代 0.5B-3B 模型代差的，是专用精筛/合成语料与 WSD 退火阶段的耦合。')
-    const p2 = makeEl('p', makeRect(40, 460, 720, 120), 'C4 实测拟合 η=0.121，仅由 aM^η 支付边际算力折损，tokens 语料池。')
-    const inlineMath = makeEl('math', makeRect(180, 480, 40, 20), 'aM^η')
+    const math = makeEl('mjx-container', makeRect(40, 450, 720, 50), 'L(C,M)=E')
+    const p2 = makeEl('p', makeRect(40, 510, 720, 120), 'C4 实测拟合 η=0.121，仅由 aM^η 支付边际算力折损，tokens 语料池。')
+    const inlineMath = makeEl('math', makeRect(180, 530, 40, 20), 'aM^η')
     append(p2, inlineMath)
-    const img = makeEl('img', makeRect(40, 620, 720, 400), '', { alt:'缩放曲线', attrs:{ src:'/fig1.png' } })
+    const img = makeEl('img', makeRect(40, 660, 720, 400), '', { alt:'缩放曲线', attrs:{ src:'/fig1.png' } })
     const closedDetails = makeEl('details', makeRect(40, 20, 720, 40), '展开文献', { open: false })
     const hiddenPill = makeEl('div', makeRect(40, 325, 340, 110), '隐藏在折叠 details 里的文献卡片')
     append(closedDetails, hiddenPill)
     append(root, closedDetails, section)
-    append(section, card, p1, p2, img)
+    append(section, card, p1, math, p2, img)
 
     // 1. Loose drag around a paragraph (12px outside on all sides) snaps to <p>, not <section> or hidden <details> child.
     const looseP = captureHtmlRegion(root, makeRect(28, 308, 744, 144))
@@ -251,6 +305,13 @@ test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and m
     assert.deepEqual({ x:looseP.region.x, y:looseP.region.y, w:looseP.region.w, h:looseP.region.h }, { x:0, y:0, w:1, h:1 })
     assert.equal(locateHtmlRegion(root, looseP.region), p1)
 
+    // 1b. Partial drag inside a single paragraph preserves exact vertical y/h (no outward vertical snap).
+    const partialP = captureHtmlRegion(root, makeRect(50, 350, 700, 60))
+    assert.equal(partialP.element, p1)
+    assert.equal(partialP.region.x, 0)
+    assert.equal(partialP.region.w, 1)
+    assert.ok(Math.abs(partialP.region.y - 0.25) < 1e-6 && Math.abs(partialP.region.h - 0.5) < 1e-6)
+
     // 2. Loose drag around a card <div> snaps to the card <div>, not <section>.
     const looseCard = captureHtmlRegion(root, makeRect(32, 92, 336, 196))
     assert.equal(looseCard.element, card)
@@ -258,18 +319,25 @@ test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and m
     assert.equal(locateHtmlRegion(root, looseCard.region), card)
 
     // 3. Sub-region inside an <img> keeps exact proportional coordinates on <img>.
-    const subImg = captureHtmlRegion(root, makeRect(220, 720, 360, 200))
+    const subImg = captureHtmlRegion(root, makeRect(220, 760, 360, 200))
     assert.equal(subImg.element, img)
-    assert.deepEqual(subImg.region.path, [1, 3])
+    assert.deepEqual(subImg.region.path, [1, 4])
     assert.ok(Math.abs(subImg.region.x - 0.25) < 1e-6 && Math.abs(subImg.region.y - 0.25) < 1e-6)
     assert.ok(Math.abs(subImg.region.w - 0.5) < 1e-6 && Math.abs(subImg.region.h - 0.5) < 1e-6)
 
-    // 4. Multi-block drag spanning p1 and p2 (which contains inline <math> and overlaps a closed <details> child)
-    //    anchors strictly to [p1, p2], never pulling in hidden <details> children or evicting p2.
-    const multi = captureHtmlRegion(root, makeRect(30, 315, 740, 270))
+    // 4. Multi-block drag crossing formula (bottom 30% of p1 -> math -> top 40% of p2)
+    //    anchors strictly to [p1, p2] with exact y/endY endpoints and full-width horizontal standardization.
+    const selCrossing = makeRect(60, 404, 680, 154) // top=404 (70% of p1), bottom=558 (40% of p2)
+    const multi = captureHtmlRegion(root, selCrossing)
     assert.equal(multi.element, p1)
     assert.deepEqual(multi.region.path, [1, 1])
-    assert.deepEqual(multi.region.endPath, [1, 2])
+    assert.deepEqual(multi.region.endPath, [1, 3])
+    assert.ok(Math.abs(multi.region.y - 0.7) < 1e-6)
+    assert.ok(Math.abs(multi.region.endY - 0.4) < 1e-6)
+    assert.equal(multi.region.x, 0)
+    assert.equal(multi.region.w, 1)
+    const rendered = visibleRegionBounds(p1, multi.region, root)
+    assert.ok(rendered && Math.abs(rendered.top - selCrossing.top) < 0.5 && Math.abs(rendered.bottom - selCrossing.bottom) < 0.5)
     assert.equal(locateHtmlRegion(root, multi.region), p1)
     assert.equal(locateHtmlRegionEnd(root, multi.region), p2)
 
@@ -277,5 +345,9 @@ test('HTML region capture anchors loosely-boxed paragraphs, cards, images, and m
     assert.equal(visibleRegionBounds(hiddenPill, { path:[0,0], fingerprint:'div|15|隐藏在折叠 details 里的文献卡片|隐藏在折叠 details 里的文献卡片', label:'', x:0, y:0, w:1, h:1 }, root), undefined)
   } finally {
     globalThis.HTMLImageElement = prevImg
+    globalThis.DOMRect = prevRect
+    globalThis.document = prevWalk
+    globalThis.NodeFilter = prevNodeFilter
+    globalThis.Node = prevNode
   }
 })

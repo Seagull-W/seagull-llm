@@ -1,9 +1,10 @@
 import type { HtmlRegion, RegionRect } from './annotations'
 
 const visualTargets = 'img,svg,canvas,video,table,pre'
+const atomicUnitSelector = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary,mjx-container,.katex-display,pre'
 const atomicTargets = 'img,svg,canvas,video,table,pre,figure,p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary,.math-block,.katex-display,mjx-container[display="true"],article,aside,details,div'
 const locateTargets = atomicTargets + ',mjx-container,math,section,[id]'
-const ignoredSelector = 'button,.notebook-marks,.annotation-mark,.annotation-drag,.math-copy-btn,.katex-mathml,.math-inline,sup,sub'
+const ignoredSelector = 'button,.notebook-marks,.annotation-mark,.annotation-drag,.math-copy-btn,.katex-mathml,.math-inline,mjx-assistive-mml,sup,sub'
 const inlineHostSelector = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd,figcaption,summary,mjx-container'
 
 function fingerprint(el: Element) {
@@ -34,6 +35,10 @@ function isIgnored(el: Element) {
   return isHidden(el)
 }
 
+function isInsideAtomicUnit(el: Element) {
+  return !!el.parentElement?.closest(atomicUnitSelector)
+}
+
 function contains(outer: DOMRect, inner: DOMRect, tol = 0) {
   return outer.left - tol <= inner.left && outer.top - tol <= inner.top &&
     outer.right + tol >= inner.right && outer.bottom + tol >= inner.bottom
@@ -62,6 +67,15 @@ function clampedFraction(selection: DOMRect, bounds: DOMRect): RegionRect {
   if (w < 0.001) { w = Math.min(1, 0.001); x = Math.min(x, 1 - w) }
   if (h < 0.001) { h = Math.min(1, 0.001); y = Math.min(y, 1 - h) }
   return { x, y, w, h }
+}
+
+function boxFraction(selection: DOMRect, bounds: DOMRect, standardizeX: boolean): RegionRect {
+  const f = clampedFraction(selection, bounds)
+  if (standardizeX && bounds.width > 0 && (selection.right - selection.left >= bounds.width * 0.78 || f.w >= 0.78)) {
+    f.x = 0
+    f.w = 1
+  }
+  return f
 }
 
 function domPath(root: HTMLElement, element: Element) {
@@ -100,9 +114,9 @@ export function captureHtmlRegion(root: HTMLElement, selection: DOMRect): { elem
     }
   }
 
-  // 1. Visual elements (img, svg, canvas, video, table, pre): preserve exact fractional
+  // 1. Visual media (img, svg, canvas, video, table, pre): preserve exact fractional
   //    sub-regions because visual media scales proportionally across devices.
-  const tol = Math.min(18, selection.width * 0.15, selection.height * 0.15)
+  const tol = Math.min(12, selection.width * 0.1, selection.height * 0.1)
   let visualEl: Element | undefined
   let visualRect: DOMRect | undefined
   for (const candidate of root.querySelectorAll(visualTargets)) {
@@ -110,7 +124,7 @@ export function captureHtmlRegion(root: HTMLElement, selection: DOMRect): { elem
     const r = candidate.getBoundingClientRect()
     if (r.width < 4 || r.height < 4) continue
     const inter = intersectionArea(r, selection)
-    if (inter / selArea >= 0.8 && contains(r, selection, tol)) {
+    if (inter / selArea >= 0.85 && contains(r, selection, tol)) {
       if (!visualEl || visualEl.contains(candidate) || r.width * r.height < visualRect!.width * visualRect!.height) {
         visualEl = candidate
         visualRect = r
@@ -118,86 +132,76 @@ export function captureHtmlRegion(root: HTMLElement, selection: DOMRect): { elem
     }
   }
   if (visualEl && visualRect) {
-    const coverEl = intersectionArea(visualRect, selection) / (visualRect.width * visualRect.height)
-    const rect = coverEl >= 0.9 ? { x: 0, y: 0, w: 1, h: 1 } : clampedFraction(selection, visualRect)
     return {
       element: visualEl,
-      region: { path: domPath(root, visualEl), fingerprint: fingerprint(visualEl), label: elementLabel(visualEl), ...rect }
-    }
-  }
-
-  // 2. Single semantic block (paragraph, card div, callout, formula, figure, etc.):
-  //    snap when the drag closely wraps a single block, even with loose outer padding.
-  let best: { el: Element; r: DOMRect; iou: number; coverEl: number; coverSel: number } | undefined
-  for (const candidate of root.querySelectorAll(locateTargets)) {
-    if (candidate === root || isIgnored(candidate)) continue
-    const r = candidate.getBoundingClientRect()
-    if (r.width < 4 || r.height < 4) continue
-    const elArea = r.width * r.height
-    const inter = intersectionArea(r, selection)
-    if (inter <= 0) continue
-    const coverSel = inter / selArea
-    const coverEl = inter / elArea
-    const iou = inter / (selArea + elArea - inter)
-    if (iou < 0.55 && !(coverEl >= 0.82 && coverSel >= 0.65)) continue
-    const better = !best ||
-      iou > best.iou + 0.02 ||
-      (Math.abs(iou - best.iou) <= 0.02 && (best.el.contains(candidate) || elArea < best.r.width * best.r.height))
-    if (better) best = { el: candidate, r, iou, coverEl, coverSel }
-  }
-  if (best) {
-    const snapThreshold = best.el.localName === 'section' ? 0.92 : 0.82
-    const rect = best.coverEl >= snapThreshold ? { x: 0, y: 0, w: 1, h: 1 } : clampedFraction(selection, best.r)
-    return {
-      element: best.el,
-      region: { path: domPath(root, best.el), fingerprint: fingerprint(best.el), label: elementLabel(best.el), ...rect }
-    }
-  }
-
-  // 3. Multi-block span: anchor the first and last intersected atomic blocks so
-  //    the box dynamically recomputes their union across any viewport width or reflow.
-  const marginY = Math.min(36, Math.max(16, selection.height * 0.15))
-  const rawSpan: Array<{ el: Element; r: DOMRect; coverEl: number }> = []
-  for (const candidate of root.querySelectorAll(atomicTargets)) {
-    if (candidate === root || isIgnored(candidate)) continue
-    const r = candidate.getBoundingClientRect()
-    if (r.width < 4 || r.height < 4) continue
-    const elArea = r.width * r.height
-    if (elArea > selArea * 2.2) continue
-    if (r.top < selection.top - marginY || r.bottom > selection.bottom + marginY) continue
-    const inter = intersectionArea(r, selection)
-    if (inter <= 0) continue
-    const coverEl = inter / elArea
-    if (coverEl >= 0.5) {
-      rawSpan.push({ el: candidate, r, coverEl })
-    }
-  }
-  const span = rawSpan.filter(item => !rawSpan.some(other => other !== item && item.el.contains(other.el)))
-  if (span.length >= 2) {
-    const startEl = span[0].el
-    const endEl = span[span.length - 1].el
-    return {
-      element: startEl,
       region: {
-        path: domPath(root, startEl),
-        fingerprint: fingerprint(startEl),
-        endPath: domPath(root, endEl),
-        endFingerprint: fingerprint(endEl),
-        label: elementLabel(startEl),
-        x: 0, y: 0, w: 1, h: 1
+        path: domPath(root, visualEl),
+        fingerprint: fingerprint(visualEl),
+        label: elementLabel(visualEl),
+        ...clampedFraction(selection, visualRect)
       }
     }
   }
-  if (span.length === 1) {
-    const only = span[0]
-    const rect = only.coverEl >= 0.82 ? { x: 0, y: 0, w: 1, h: 1 } : clampedFraction(selection, only.r)
-    return {
-      element: only.el,
-      region: { path: domPath(root, only.el), fingerprint: fingerprint(only.el), label: elementLabel(only.el), ...rect }
+
+  // 2. Collect intersected leaf atomic blocks in DOM order without outward vertical snapping.
+  const minW = Math.min(8, selection.width * 0.15)
+  const minH = Math.min(4, selection.height * 0.08)
+  const raw: Array<{ el: Element; r: DOMRect }> = []
+  for (const candidate of root.querySelectorAll(atomicTargets)) {
+    if (candidate === root || isIgnored(candidate) || isInsideAtomicUnit(candidate)) continue
+    const r = candidate.getBoundingClientRect()
+    if (r.width < 4 || r.height < 4) continue
+    const interW = Math.min(r.right, selection.right) - Math.max(r.left, selection.left)
+    const interH = Math.min(r.bottom, selection.bottom) - Math.max(r.top, selection.top)
+    if (interW < Math.min(minW, r.width * 0.15) || interH < Math.min(minH, r.height * 0.15)) continue
+    raw.push({ el: candidate, r })
+  }
+  const leaves = raw.filter(item => !raw.some(other => other !== item && item.el.contains(other.el)))
+
+  // 3. Single block: keep exact vertical range, optionally standardizing horizontal width.
+  if (leaves.length === 1) {
+    const only = leaves[0]
+    if (contains(only.r, selection, 14)) {
+      return {
+        element: only.el,
+        region: {
+          path: domPath(root, only.el),
+          fingerprint: fingerprint(only.el),
+          label: elementLabel(only.el),
+          ...boxFraction(selection, only.r, true)
+        }
+      }
     }
   }
 
-  // 4. Fallback: smallest containing element in locateTargets (or root).
+  // 4. Multi-block span: anchor startEl and endEl with exact vertical endpoints (y on startEl, endY on endEl).
+  if (leaves.length >= 2) {
+    const startItem = leaves[0]
+    const endItem = leaves[leaves.length - 1]
+    if (startItem.el !== endItem.el &&
+        (startItem.el.compareDocumentPosition(endItem.el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        endItem.r.top >= startItem.r.top - 4) {
+      const y = Math.min(0.999, clamp01((selection.top - startItem.r.top) / startItem.r.height))
+      const h = Math.max(0.001, 1 - y)
+      const endY = Math.max(0.001, clamp01((selection.bottom - endItem.r.top) / endItem.r.height))
+      const uBox = spanUnionBounds(startItem.el, endItem.el, root)
+      const { x, w } = boxFraction(selection, uBox, true)
+      return {
+        element: startItem.el,
+        region: {
+          path: domPath(root, startItem.el),
+          fingerprint: fingerprint(startItem.el),
+          endPath: domPath(root, endItem.el),
+          endFingerprint: fingerprint(endItem.el),
+          endY,
+          label: elementLabel(startItem.el),
+          x, y, w, h
+        }
+      }
+    }
+  }
+
+  // 5. Fallback: smallest visible containing element in locateTargets (or root).
   let element: Element = root
   let bounds = rootBounds
   for (const candidate of root.querySelectorAll(locateTargets)) {
@@ -214,7 +218,7 @@ export function captureHtmlRegion(root: HTMLElement, selection: DOMRect): { elem
       path: domPath(root, element),
       fingerprint: fingerprint(element),
       label: elementLabel(element),
-      ...clampedFraction(selection, bounds)
+      ...boxFraction(selection, bounds, false)
     }
   }
 }
@@ -244,13 +248,13 @@ function clippedElementRect(el: Element, stopAt: Element): DOMRect | undefined {
   if (r.width < 2 || r.height < 2) return undefined
   let { left, top, right, bottom } = r
   for (let parent = el.parentElement; parent && parent !== stopAt && stopAt.contains(parent); parent = parent.parentElement) {
-    const style = getComputedStyle(parent)
+    const style = typeof getComputedStyle === 'function' ? getComputedStyle(parent) : undefined
     const viewport = parent.getBoundingClientRect()
-    if (style.overflowX !== 'visible') {
+    if (style && style.overflowX !== 'visible') {
       left = Math.max(left, viewport.left)
       right = Math.min(right, viewport.right)
     }
-    if (style.overflowY !== 'visible') {
+    if (style && style.overflowY !== 'visible') {
       top = Math.max(top, viewport.top)
       bottom = Math.min(bottom, viewport.bottom)
     }
@@ -258,7 +262,7 @@ function clippedElementRect(el: Element, stopAt: Element): DOMRect | undefined {
   return right > left && bottom > top ? new DOMRect(left, top, right - left, bottom - top) : undefined
 }
 
-function spanRect(startEl: Element, endEl: Element, root: HTMLElement): DOMRect {
+function spanUnionBounds(startEl: Element, endEl: Element, root: HTMLElement): DOMRect {
   const ancestor = commonAncestor(startEl, endEl, root)
   const startRect = clippedElementRect(startEl, ancestor) ?? startEl.getBoundingClientRect()
   const endRect = clippedElementRect(endEl, ancestor) ?? endEl.getBoundingClientRect()
@@ -274,7 +278,8 @@ function spanRect(startEl: Element, endEl: Element, root: HTMLElement): DOMRect 
     while (current && current !== endEl) {
       if (!isIgnored(current) && !current.contains(endEl) && !startEl.contains(current)) {
         const r = clippedElementRect(current, ancestor)
-        if (r && getComputedStyle(current).position !== 'fixed') {
+        const pos = typeof getComputedStyle === 'function' ? getComputedStyle(current).position : 'static'
+        if (r && pos !== 'fixed') {
           left = Math.min(left, r.left)
           top = Math.min(top, r.top)
           right = Math.max(right, r.right)
@@ -296,23 +301,36 @@ function spanRect(startEl: Element, endEl: Element, root: HTMLElement): DOMRect 
   return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
 }
 
+function spanRect(startEl: Element, endEl: Element, region: HtmlRegion, root: HTMLElement): DOMRect {
+  const union = spanUnionBounds(startEl, endEl, root)
+  if (region.endY === undefined) return regionBounds(region, union)
+  const startRect = clippedElementRect(startEl, root) ?? startEl.getBoundingClientRect()
+  const endRect = clippedElementRect(endEl, root) ?? endEl.getBoundingClientRect()
+  const top = startRect.top + region.y * startRect.height
+  const rawBottom = endRect.top + region.endY * endRect.height
+  const bottom = Math.max(top + 2, rawBottom)
+  const left = union.left + region.x * union.width
+  const width = Math.max(2, region.w * union.width)
+  return new DOMRect(left, top, width, bottom - top)
+}
+
 export function visibleRegionBounds(el: Element, region: HtmlRegion, root: HTMLElement) {
   if (isHidden(el)) return undefined
   const endEl = locateHtmlRegionEnd(root, region)
   if (endEl && isHidden(endEl)) return undefined
   const box = endEl
-    ? spanRect(el, endEl, root)
+    ? spanRect(el, endEl, region, root)
     : regionBounds(region, el.getBoundingClientRect())
   let { left, top, right, bottom } = box
   const clipStart = endEl ? commonAncestor(el, endEl, root) : el
   for (let parent = clipStart.parentElement; parent && root.contains(parent); parent = parent.parentElement) {
-    const style = getComputedStyle(parent)
+    const style = typeof getComputedStyle === 'function' ? getComputedStyle(parent) : undefined
     const viewport = parent.getBoundingClientRect()
-    if (style.overflowX !== 'visible') {
+    if (style && style.overflowX !== 'visible') {
       left = Math.max(left, viewport.left)
       right = Math.min(right, viewport.right)
     }
-    if (style.overflowY !== 'visible') {
+    if (style && style.overflowY !== 'visible') {
       top = Math.max(top, viewport.top)
       bottom = Math.min(bottom, viewport.bottom)
     }
@@ -328,7 +346,7 @@ export function revealHtmlRegion(el: Element, region: HtmlRegion, root: HTMLElem
   }
   for (let parent = startNode.parentElement; parent && root.contains(parent); parent = parent.parentElement) {
     if (parent.scrollWidth <= parent.clientWidth || !['auto', 'scroll'].includes(getComputedStyle(parent).overflowX)) continue
-    const box = endEl ? spanRect(el, endEl, root) : regionBounds(region, el.getBoundingClientRect())
+    const box = endEl ? spanRect(el, endEl, region, root) : regionBounds(region, el.getBoundingClientRect())
     const viewport = parent.getBoundingClientRect()
     if (box.left < viewport.left || box.right > viewport.right) {
       parent.scrollBy({ left: box.x - viewport.x - (parent.clientWidth - box.width) / 2, behavior: 'instant' })
