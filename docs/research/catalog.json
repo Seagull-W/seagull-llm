@@ -1,5 +1,22 @@
 [
   {
+    "date": "2026-12-16",
+    "slug": "rm-debiasing-survey",
+    "title": "大模型奖励模型的表面偏置与去偏演进：从表征解耦、多目标门控到规模化数据清洗",
+    "description": "为什么很多奖励模型在离线榜单上分数很高，一到真实分布却开始偏爱更长、排版更工整的回答？从 ODIN 长度解耦、ArmoRM 门控多目标、Skywork 规模化数据清洗，到 RRM 因果反事实增强与 RMBench/RewardBench 2 评测，并结合实证试错复盘显式统计特征正则在神经网络里的失效边界。",
+    "route": "/research/2026-12-16-rm-debiasing-survey",
+    "source_urls": [
+      "https://arxiv.org/abs/2410.16184",
+      "https://arxiv.org/abs/2410.18451",
+      "https://arxiv.org/abs/2506.01937",
+      "https://arxiv.org/abs/2507.01352"
+    ],
+    "window_end": "2026-12-16T23:59:00+08:00",
+    "origin": "manual",
+    "authorship": "human",
+    "featured": false
+  },
+  {
     "date": "2026-12-15",
     "slug": "agent-memory-2026",
     "title": "智能体记忆与上下文压缩：从外挂检索到一等系统原语",
@@ -26,6 +43,7 @@
     ],
     "window_end": "2026-12-15T23:59:00+08:00",
     "origin": "manual",
+    "authorship": "ai",
     "featured": false
   },
   {
@@ -73,6 +91,7 @@
     ],
     "window_end": "2026-12-07T23:59:00+08:00",
     "origin": "manual",
+    "authorship": "ai",
     "featured": false
   },
   {
@@ -101,6 +120,7 @@
     ],
     "window_end": "2026-11-29T23:59:00+08:00",
     "origin": "manual",
+    "authorship": "ai",
     "featured": false
   },
   {
@@ -120,6 +140,7 @@
     ],
     "window_end": "2026-11-27T23:59:00+08:00",
     "origin": "manual",
+    "authorship": "ai",
     "featured": true
   }
 ]

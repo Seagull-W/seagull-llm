@@ -15,6 +15,8 @@ const newestFirst = [...catalog].sort((a, b) => b.date.localeCompare(a.date))
 const expectedRoutes = newestFirst.map(row => row.route)
 const index = await readFile('docs/research/index.md', 'utf8')
 for (const row of catalog) {
+  assert.ok(row.authorship === 'human' || row.authorship === 'ai',
+    `${row.route}: authorship must be 'human' or 'ai'`)
   if ('featured' in row) assert.equal(typeof row.featured, 'boolean', `${row.route}: featured must be a boolean`)
   if ('featuredNote' in row) assert.ok(typeof row.featuredNote === 'string' && row.featuredNote.trim(),
     `${row.route}: featuredNote must be a non-empty string`)
@@ -43,13 +45,14 @@ for (const row of catalog) {
   }
   assert.equal(data.title, row.title)
   assert.equal(data.description, row.description)
+  assert.equal(data.authorship, row.authorship, `${row.route}: frontmatter authorship must match catalog.json`)
   assert.ok(data.tags.includes('每日调研') || data.tags.includes('调研'))
   assert.equal(isPublicContent(row.route, data), true)
   const link = links.find(item => item.link === row.route)
   assert.equal(link?.text, row.sidebarTitle || row.title, row.route)
   assert.deepEqual(researchCards.find(card => card.link === row.route),
     { title: row.title, link: row.route, description: row.description, label: row.label || row.date,
-      date: row.date, featured: row.featured ?? false, featuredNote: row.featuredNote })
+      date: row.date, authorship: row.authorship, featured: row.featured ?? false, featuredNote: row.featuredNote })
   for (const child of row.children || []) {
     assert.ok(link.items?.some(item => item.link === child.link && item.text === child.text), child.link)
     const doc = matter(await readFile('docs' + child.link + '.md', 'utf8'))
@@ -76,9 +79,13 @@ if (process.argv.includes('--built')) {
       if (className === 'chapter-card') {
         assert.ok(body.includes('>' + ssrInterpolate(row.label || row.date) + '<'), 'Missing card label: ' + row.route)
         assert.equal(body.includes('class="chapter-card-featured"'), row.featured === true, 'Featured badge: ' + row.route)
+        assert.ok(body.includes(`data-authorship="${row.authorship}"`), 'Authorship badge attr: ' + row.route)
+        assert.ok(body.includes(row.authorship === 'human' ? '人工' : 'AI'), 'Authorship badge text: ' + row.route)
       } else {
         assert.ok(body.includes('>' + ssrInterpolate(row.featuredNote || row.description) + '<'), 'Featured note: ' + row.route)
         assert.ok(body.includes('datetime="' + row.date + '"'), 'Featured date: ' + row.route)
+        assert.ok(body.includes(`data-authorship="${row.authorship}"`), 'Featured authorship badge attr: ' + row.route)
+        assert.ok(body.includes(row.authorship === 'human' ? '人工' : 'AI'), 'Featured authorship badge text: ' + row.route)
       }
     }
   }

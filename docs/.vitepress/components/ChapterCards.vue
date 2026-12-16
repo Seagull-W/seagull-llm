@@ -10,6 +10,7 @@ defineProps<{ items: {
   description: string
   label?: string
   date?: string
+  authorship?: 'human' | 'ai'
   maturity?: Maturity
   featured?: boolean
 }[] }>()
@@ -21,9 +22,14 @@ const visual = useVisualStyle()
     <a v-for="(item,i) in items" :key="item.link" class="chapter-card" :href="withBase(item.link)">
       <span class="chapter-no" aria-hidden="true">{{ String(i + 1).padStart(2,'0') }}</span>
       <span class="chapter-body">
-        <span v-if="item.label || item.date || item.maturity || item.featured" class="chapter-card-meta">
+        <span v-if="item.label || item.date || item.maturity || item.authorship || item.featured" class="chapter-card-meta">
           <span v-if="item.label && item.label !== item.date" class="chapter-meta-pill">{{ item.label }}</span>
           <time v-if="item.date" :datetime="item.date">{{ item.date }}</time>
+          <span v-if="item.authorship" class="chapter-card-authorship" :data-authorship="item.authorship" :title="item.authorship === 'human' ? '人工调研' : 'AI 调研'">
+            <svg v-if="item.authorship === 'human'" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="4.75" r="2.75" /><path d="M2.75 13.75c0-2.6 2.35-4.25 5.25-4.25s5.25 1.65 5.25 4.25" /></svg>
+            <svg v-else width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.25L9.55 6.45L14.75 8L9.55 9.55L8 14.75L6.45 9.55L1.25 8L6.45 6.45Z" /></svg>
+            {{ item.authorship === 'human' ? '人工' : 'AI' }}
+          </span>
           <span v-if="item.maturity" class="chapter-card-maturity">
             <MaturityIcon :maturity="item.maturity" />{{ maturityLabels[item.maturity] }}
           </span>
@@ -83,6 +89,19 @@ const visual = useVisualStyle()
   box-shadow:var(--ui-sheen);
   color:var(--vp-c-brand-1); font-size:11.5px; font-weight:500;
 }
+.chapter-card-authorship {
+  display:inline-flex; align-items:center; gap:4px;
+  padding:0 7px; border-radius:999px; font-size:11px; line-height:1.55; font-weight:550; white-space:nowrap;
+  border:1px solid color-mix(in srgb, var(--vp-c-text-2) 28%, transparent);
+  background:color-mix(in srgb, var(--vp-c-text-2) 7%, transparent);
+  color:var(--vp-c-text-2);
+}
+.chapter-card-authorship[data-authorship='human'] {
+  border-color:color-mix(in srgb, var(--vp-c-brand-1) 42%, transparent);
+  background:color-mix(in srgb, var(--vp-c-brand-1) 12%, transparent);
+  color:var(--vp-c-brand-1);
+}
+.chapter-card-authorship svg { flex:none; }
 .chapter-card-featured {
   padding:0 7px; border:1px solid color-mix(in srgb, var(--vp-c-brand-1) 45%, transparent);
   border-radius:999px; color:var(--vp-c-brand-1); font-size:11px; line-height:1.55; white-space:nowrap;

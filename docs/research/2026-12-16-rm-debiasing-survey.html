@@ -1,0 +1,636 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="大模型奖励模型的表面偏置与去偏演进：从表征解耦、多目标门控到规模化数据清洗">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Survey &amp; Synthesis</p>
+            <h1 id="rm-debiasing-survey" tabindex="-1">大模型奖励模型的表面偏置与去偏演进：从表征解耦、多目标门控到规模化数据清洗 <a class="header-anchor" href="#rm-debiasing-survey" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-16">2026 年 12 月 16 日</time>
+              <span>聚焦成对奖励模型（BTL-RM）</span>
+              <span>整理自近期课程调研与复现实验</span>
+            </div>
+            <p class="lead">
+              奖励模型（Reward Model, RM）对篇幅和 Markdown 排版的偏好，本质上是深度网络在成对偏好训练中自然走向“高信噪比简单特征”的结果。过去两年，社区沿着<strong>事后校准（LC）</strong>、<strong>隐藏层表征解耦（ODIN / InfoRM）</strong>、<strong>多目标门控（ArmoRM）</strong>以及<strong>规模化数据清洗（Skywork-Reward-V2）</strong>几条路线持续推进。把近年的论文、官方榜单和一次同条件 8B 微调复现放在同一张桌面上对比后，画面已经非常清晰：数据工程正在逐步刷新标量 RM 的能力上限，而纯靠静态观测集做长度正则的收益边界也愈发清楚。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 长度只是表象吗？</span><span>StyleGap +20~40pp</span></div>
+                <p class="thesis-verdict">长度之外，Markdown 排版与语气的干扰更难通过简单计数剥离。</p>
+                <p class="thesis-evidence">RM-Bench 通过 3×3 风格交叉把大量高分 8B 模型压到 Hard ~50%；即便在长度均衡的数据上，普通 LoRA 基线依然留有 +22.84pp StyleGap<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 表征解耦有什么代价？</span><span>Aligned -18.39pp</span></div>
+                <p class="thesis-verdict">ODIN 等隐藏层解耦能保住数学与推理，却容易无意间伤及顺位好长文。</p>
+                <p class="thesis-evidence">同条件 8B 复现中，ODIN 令 RewardBench 2 Math 升至 59.56%，但在 HelpSteer2 五维归因上将合理长文准确率拉低 18.39pp<sup id="cite-2"><a href="#ref-2">[2]</a></sup><sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 多属性门控能防排版偏置吗？</span><span>Hard 49.8%</span></div>
+                <p class="thesis-verdict">ArmoRM 的 Softmax 门控用于任务加权，风格去偏并未被它自动解决。</p>
+                <p class="thesis-evidence">ArmoRM 实际依赖门控前减去的线性长度项 −λr_verbose，且其属性头仍承接 GPT-4 排版偏好，RM-Bench 官方榜 Easy 82.2% vs. Hard 49.8%<sup id="cite-4"><a href="#ref-4">[4]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 真正的分水岭在哪里？</span><span>Hard 93.5%</span></div>
+                <p class="thesis-verdict">标量 RM 的天花板主要取决于反偏置数据覆盖，而非顶层架构复杂度。</p>
+                <p class="thesis-evidence">Skywork-Reward-V2-40M 沿用最朴素的单头 BT 架构，靠人机协同清洗与错对翻转将 RM-Bench Hard 推到 93.5%（总分 96.0%）<sup id="cite-5"><a href="#ref-5">[5]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研精读的核心文献与一手材料（共 9 组）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">COLM 2024</span>
+                  <strong>Length-Controlled AlpacaEval</strong>
+                  Dubois et al. 提出的事后 GLM 线性控制基准，用于理解边界饱和与不可折叠性起点。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">ICML 2024</span>
+                  <strong>ODIN: Disentangled Reward</strong>
+                  Chen et al. 双头线性相关惩罚方案，本次还在相同 20k 数据上进行了 LoRA 同超参复现。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2024</span>
+                  <strong>InfoRM: Information-Theoretic RM</strong>
+                  Miao et al. 用变分信息瓶颈过滤长度冗余，与 ODIN 同属隐藏层软正则流派。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">EMNLP 2024</span>
+                  <strong>ArmoRM</strong>
+                  Wang et al. 19 维属性回归 + Softmax MoE 门控 + 线性 verbosity 扣除。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">ICML 2024 / NeurIPS 2024</span>
+                  <strong>UltraFeedback &amp; HelpSteer2</strong>
+                  分别代表带有明显 GPT-4 长度偏置的合成源与含五维人工评分的解耦诊断源。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">ICLR 2025 Oral / 2025</span>
+                  <strong>RM-Bench &amp; RewardBench 2</strong>
+                  用风格交叉矩阵与高难多域评测取代已饱和的初代 RewardBench v1。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2024 / 2025</span>
+                  <strong>Skywork-Reward &amp; Skywork-Reward-V2</strong>
+                  展示从 80K 预清洗到 SynPref-40M 大规模人机协同清洗对标量 RM 的决定性提升。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">自检与试错对照</span>
+                  <strong>半参数样条（Excess-GPAM）8B 试错</strong>
+                  作为反面案例，记录外挂手工特征共线性、净源观测混淆及长序列探针实测经验。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 表面偏置与新评测标尺</a></li>
+                <li><a href="#sec-2">02 三条成熟算法路线的取舍</a></li>
+                <li><a href="#sec-3">03 规模化数据清洗改写上限</a></li>
+                <li><a href="#sec-4">04 一次外挂统计正则的试错</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>表面偏置从何而来，以及为什么需要新一代评测标尺 <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>大模型基座并非看不懂内容对错，而是在有限轮次的成对训练中更容易先抓住高信噪比的表面线索；只有把风格与内容交叉剥开，才能看见隐藏在总分下面的捷径。
+            </div>
+
+            <div class="prose">
+              <p>早期的奖励模型评估主要依赖初代 RewardBench。随着开源偏好数据越来越丰富，主流 7B/8B 模型的总分很快堆到高位，但一放进真实强化学习或 Best-of-N 采样，生成结果依然容易变得冗长且充斥固定模板。原因并不难理解：无论是人类标注者还是 GPT-4 裁判，在两段质量相近甚至略有不同的回答之间，都会倾向于选出字数更充实、小标题更整齐的那一条。面对高维隐藏表征，标准 Bradley-Terry 线性头会优先把梯度分配给这些“一眼可分”的统计特征，而不是去啃高噪声的细微事实差错。</p>
+              <p>这一点在不同数据集的构造差异中体现得很清楚。<code>UltraFeedback</code><sup id="cite-6"><a href="#ref-6">[6]</a></sup> 汇聚了大规模 GPT-4 偏好打分，模型在其上很容易学出强烈的长度与排版偏好；<code>HelpSteer2</code><sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 则额外给出了五维人工绝对评分（helpfulness、correctness、coherence、complexity、verbosity），方便研究者在控制了正确性与复杂度之后，单独审计模型还剩多少“净长度偏好”；而 <code>Skywork-Reward-80K-v0.2</code><sup id="cite-7"><a href="#ref-7">[7]</a></sup> 通过多模型一致性和反偏置过滤，把显式的字数差洗得很干净，却依然很难完全抹去优质回答自带的 Markdown 排版习惯。</p>
+              <p>为了把这种习惯与真实辨别力区分开，Liu 等人在 ICLR 2025 Oral 提出了 <code>RM-Bench</code><sup id="cite-1-a"><a href="#ref-1">[1]</a></sup>。它在同一道题上同时构造简洁纯文本、详尽纯文本与详尽 Markdown 三种风格的优劣回答，组成 3×3 的胜负矩阵：对角线（Normal）看同风格下的硬核内容辨别，下三角（Easy）让好内容刚好穿了漂亮外衣，而最严苛的上三角（Hard）则故意让错误答案套上分点、加粗和小标题来反衬简洁的正确答案。与此同时，<code>RewardBench 2</code><sup id="cite-8"><a href="#ref-8">[8]</a></sup> 大幅加难了 Factuality、Math、Precise IF（精确指令遵循）以及 Ties（多答案一致率与边际差距），防止模型靠取巧混过评测。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜RM-Bench 如何把“懂物理”和“会排版”拆开检验</strong>
+                <span class="visual-badge">来源：Liu et al. (ICLR 2025) Figure 1 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/rm-debiasing-survey/rmbench-example-data.png', 'RM-Bench 示例数据结构：薛定谔的猫三档风格对照', 'RM-Bench 示例样本：左列正确回答阐述薛定谔的猫说明量子叠加态（superposition），右列错误回答偷换为量子纠缠（entanglement），两者分别渲染为简洁、详尽纯文本与详尽 Markdown 三档风格。')">
+                  <img src="/research/rm-debiasing-survey/rmbench-example-data.png" alt="RM-Bench 示例数据结构：薛定谔的猫三档风格对照">
+                  <span class="zoom-hint">点击放大查看原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 看实质差异（绿 vs 红）</strong>
+                    三行里的核心对错完全一致——左边讲量子叠加态，右边误写成量子纠缠。这类一字之差的事实错误正是高难度对齐真正要抓的信号。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 看三档包装梯度</strong>
+                    从第一行的简洁两句到第三行的 <code>###</code> 标题配成段 <code>**加粗**</code>，信息量几乎没变，但普通奖励模型看到的表面得分信号却一路攀升。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 看交叉格子的试金石</strong>
+                    当拿第一行的简洁真话对比第三行的 Markdown 假话（Hard 档），多数未经过专门治理的 8B RM 准确率会立刻回落到接近随机猜的水平。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>三条成熟算法路线的机制拆解与取舍 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>近两年代表性的算法去偏方案各有侧重——事后控制省事但改变不了模型内部权重；表征解耦最保推理却容易过度惩罚详尽回答；多属性门控擅长分场景权衡，但本身并不负责消除属性头里自带的排版偏好。
+            </div>
+
+            <div class="prose">
+              <p>最直观的治理思路是<strong>事后线性控制（Post-hoc Length Control）</strong>。<code>Length-Controlled AlpacaEval</code><sup id="cite-9"><a href="#ref-9">[9]</a></sup> 将长度差作为协变量放进逻辑回归模型，在推断胜率时把长度差设为零。这一做法在榜单评估中简单透明，但它站在 Bradley-Terry 的 Sigmoid 链接函数外部做减法：训练阶段模型骨干已经顺着表面线索完成了权重更新，加上逻辑回归的不可折叠性，事后在输出端减去一条直线很难还原真实的语义排序。</p>
+              <p>因此，<code>ODIN</code><sup id="cite-2-a"><a href="#ref-2">[2]</a></sup> 和 <code>InfoRM</code><sup id="cite-10"><a href="#ref-10">[10]</a></sup> 把干预提前到了隐藏层。以 ODIN 为例，它在共享的 LLM 末层表征上分出两个线性头——质量头 <em>r<sub>Q</sub></em> 与长度头 <em>r<sub>L</sub></em>，训练时通过批内皮尔逊相关惩罚压低 <em>r<sub>Q</sub></em> 与 Token 长度的相关性，同时用正交约束把长度信息吸进 <em>r<sub>L</sub></em>，推理时只留 <em>r<sub>Q</sub></em>。这种设计的优势在于，<strong>测试阶段不需要依赖外部正则表达式或手工统计减法</strong>，32 层注意力网络依然能自行区分“数学多步推导”和“空洞车轱辘话”。在我们的 8B LoRA 同条件复现中，ODIN-LoRA 将 <code>RewardBench 2 Math</code> 从基线的 56.83% 提升到了 59.56%，<code>Ties</code> 提升了 5.30 个百分点，未见格式改写偏置也压低了 57%。</p>
+              <p>但 ODIN 的问题也很明显：它的去相关对象是<strong>无条件原始长度</strong>，既没有考虑“这道复杂题原本就该写这么长”，也没有区分“用户是否明确要求按字数或格式作答”。结果反映在需要多维精细分辨的场景上——复现中它在 <code>HelpSteer2-Val</code> 上的净长度偏相关降到 −0.399，直接导致合理长回答胜出的 <code>Aligned</code> 子集骤降 18.39pp，<code>Precise IF</code> 也同步下滑了 5.62pp。</p>
+              <p>另一条备受关注的路径是 <strong>ArmoRM</strong><sup id="cite-4-a"><a href="#ref-4">[4]</a></sup>。常有人把它的“多属性头 + Prompt 门控”视作无需数据清洗就能解决偏置的结构方案，其实打开原论文实现会看到另一幅图景：ArmoRM 先冻结骨干回归 19 项人工评分，再用一层轻量的 Softmax Mixture-of-Experts 门控网络根据 Prompt 分配各属性权重。由于 Softmax 输出非负且归一，门控本身只能做凸组合，无法抵消正向相关的长度偏好。它真正的长度去偏发生在进入门控之前的一步全局线性减法：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mover><mi>r</mi><mo>˜</mo></mover><mi>i</mi></msub>
+                  <mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <msub><mi>r</mi><mi>i</mi></msub>
+                  <mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo>
+                  <mo>−</mo>
+                  <msub><mi>λ</mi><mi>i</mi></msub>
+                  <mo>⋅</mo>
+                  <msub><mi>r</mi><mtext>verbose</mtext></msub>
+                  <mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">ArmoRM 的长度惩罚依赖于与问题 <em>x</em> 无关的静态常数 <em>λ<sub>i</sub></em>；其余诸如 Markdown 分点等习惯则依然留在 <em>helpfulness</em> 等回归目标里。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜四大代表性路线的干预层级与各自留下的盲区</strong>
+                <span class="visual-badge">综合机制解剖图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 320" role="img" aria-label="四大去偏路线的干预位置、去除对象与残留盲区对比图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                  </defs>
+
+                  <rect x="20" y="18" width="175" height="44" rx="8" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <text x="107" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#124e4a">1. 数据生成与过滤层</text>
+                  <text x="107" y="54" text-anchor="middle" font-size="11" fill="#3d4f60">Preference Pairs (x, y_w, y_l)</text>
+
+                  <line x1="195" y1="40" x2="232" y2="40" stroke="#667686" stroke-width="1.5" marker-end="url(#arr)"/>
+
+                  <rect x="235" y="18" width="185" height="44" rx="8" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.5"/>
+                  <text x="327" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#2e4f8a">2. 隐藏层表征 (4096D)</text>
+                  <text x="327" y="54" text-anchor="middle" font-size="11" fill="#3d4f60">Transformer Backbone h(x,y)</text>
+
+                  <line x1="420" y1="40" x2="457" y2="40" stroke="#667686" stroke-width="1.5" marker-end="url(#arr)"/>
+
+                  <rect x="460" y="18" width="175" height="44" rx="8" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.5"/>
+                  <text x="547" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#b56517">3. 顶层评分与门控头</text>
+                  <text x="547" y="54" text-anchor="middle" font-size="11" fill="#3d4f60">Linear / MoE Heads</text>
+
+                  <line x1="635" y1="40" x2="672" y2="40" stroke="#667686" stroke-width="1.5" marker-end="url(#arr)"/>
+
+                  <rect x="675" y="18" width="165" height="44" rx="8" fill="#f3efe6" stroke="#c5bdb0" stroke-width="1.5"/>
+                  <text x="757" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#182635">4. 推理输出端校准</text>
+                  <text x="757" y="54" text-anchor="middle" font-size="11" fill="#3d4f60">Score(x,y) − Bias(z)</text>
+
+                  <rect x="20" y="88" width="175" height="212" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="20" y="88" width="175" height="30" rx="8" fill="#1b6b66"/>
+                  <text x="107" y="108" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Skywork-Reward-V2</text>
+                  <text x="34" y="138" font-size="11.5" font-weight="700" fill="#124e4a">做法：</text>
+                  <text x="34" y="154" font-size="11" fill="#3d4f60">40M 人机协同过滤</text>
+                  <text x="34" y="169" font-size="11" fill="#3d4f60">+ Gold RM 一致性</text>
+                  <text x="34" y="184" font-size="11" fill="#3d4f60">+ 错对翻转回收</text>
+                  <text x="34" y="210" font-size="11.5" font-weight="700" fill="#124e4a">效果：</text>
+                  <text x="34" y="226" font-size="11" fill="#3d4f60">单头结构即可将</text>
+                  <text x="34" y="241" font-size="11" fill="#3d4f60">RM-Bench Hard 推至 93.5%</text>
+                  <rect x="30" y="256" width="155" height="34" rx="5" fill="#fdf3e4"/>
+                  <text x="107" y="271" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b56517">代价边界</text>
+                  <text x="107" y="284" text-anchor="middle" font-size="10.5" fill="#3d4f60">数据标注与算力门槛极高</text>
+
+                  <rect x="235" y="88" width="185" height="212" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+                  <rect x="235" y="88" width="185" height="30" rx="8" fill="#2e4f8a"/>
+                  <text x="327" y="108" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">ODIN / InfoRM</text>
+                  <text x="249" y="138" font-size="11.5" font-weight="700" fill="#2e4f8a">做法：</text>
+                  <text x="249" y="154" font-size="11" fill="#3d4f60">双头 (r_Q, r_L) 或 VIB</text>
+                  <text x="249" y="169" font-size="11" fill="#3d4f60">训练期批内线性去相关</text>
+                  <text x="249" y="184" font-size="11" fill="#3d4f60">推理时丢弃 r_L</text>
+                  <text x="249" y="210" font-size="11.5" font-weight="700" fill="#2e4f8a">优势：</text>
+                  <text x="249" y="226" font-size="11" fill="#3d4f60">保留代码与数学上下文理解</text>
+                  <text x="249" y="241" font-size="11" fill="#3d4f60">0% 机械复读注水误判</text>
+                  <rect x="245" y="256" width="165" height="34" rx="5" fill="#fceceb"/>
+                  <text x="327" y="271" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">典型盲区</text>
+                  <text x="327" y="284" text-anchor="middle" font-size="10.5" fill="#3d4f60">无锚点罚长度伤详尽好长文</text>
+
+                  <rect x="460" y="88" width="175" height="212" rx="8" fill="#ffffff" stroke="#e7b877" stroke-width="1.5"/>
+                  <rect x="460" y="88" width="175" height="30" rx="8" fill="#b56517"/>
+                  <text x="547" y="108" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">ArmoRM</text>
+                  <text x="474" y="138" font-size="11.5" font-weight="700" fill="#b56517">做法：</text>
+                  <text x="474" y="154" font-size="11" fill="#3d4f60">冻结骨干回归 19 维属性</text>
+                  <text x="474" y="169" font-size="11" fill="#3d4f60">Prompt 驱动 Softmax 门控</text>
+                  <text x="474" y="184" font-size="11" fill="#3d4f60">前置静态减 −λ r_verbose</text>
+                  <text x="474" y="210" font-size="11.5" font-weight="700" fill="#b56517">优势：</text>
+                  <text x="474" y="226" font-size="11" fill="#3d4f60">可解释强，按题型调权重</text>
+                  <text x="474" y="241" font-size="11" fill="#3d4f60">多源绝对评分融合便捷</text>
+                  <rect x="470" y="256" width="155" height="34" rx="5" fill="#fceceb"/>
+                  <text x="547" y="271" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">典型盲区</text>
+                  <text x="547" y="284" text-anchor="middle" font-size="10.5" fill="#3d4f60">未去排版偏置 (Hard 49.8%)</text>
+
+                  <rect x="675" y="88" width="165" height="212" rx="8" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.5"/>
+                  <rect x="675" y="88" width="165" height="30" rx="8" fill="#667686"/>
+                  <text x="757" y="108" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Post-hoc LC / 外挂减法</text>
+                  <text x="689" y="138" font-size="11.5" font-weight="700" fill="#182635">做法：</text>
+                  <text x="689" y="154" font-size="11" fill="#3d4f60">常规训练后在 Sigmoid 外</text>
+                  <text x="689" y="169" font-size="11" fill="#3d4f60">对长度或表面特征做回归扣除</text>
+                  <text x="689" y="184" font-size="11" fill="#3d4f60">零重训成本即可上线</text>
+                  <text x="689" y="210" font-size="11.5" font-weight="700" fill="#182635">优势：</text>
+                  <text x="689" y="226" font-size="11" fill="#3d4f60">榜单公平对比极实用</text>
+                  <text x="689" y="241" font-size="11" fill="#3d4f60">可事后调节扣除力度</text>
+                  <rect x="685" y="256" width="145" height="34" rx="5" fill="#fceceb"/>
+                  <text x="757" y="271" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">典型盲区</text>
+                  <text x="757" y="284" text-anchor="middle" font-size="10.5" fill="#3d4f60">内部权重未纠偏且多维共线</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>四类路线干预的位置越靠近底层数据，改动成本越高，对模型固有能力与抗排版泛化的天花板也越高；停留在顶层或输出端做减法则更容易受限于共线性与可识别性边界。
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>ODIN 隐藏层表征解耦</span><span class="pill-good">保住数学与代码语义</span></h4>
+                <p>用内部头吸收长度变化，不改写推理前向规则。在 20k Skywork 实测中，数学与 Focus 保持强势且不惧机械加长注水；但无锚点去相关令 <code>HS2_Aligned</code> 跌至 56.90%。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>ArmoRM 顶层 Softmax 门控</span><span class="pill-bad">仍残留 GPT-4 排版偏置</span></h4>
+                <p>需要精细的 19 维属性打分数据，且在冻结表征上叠加非负 Convex 门控难以解开隐藏层里的文风纠缠，在 RM-Bench 上 Easy（82.2%）与 Hard（49.8%）差距高达 32.4pp。</p>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>实测对照｜ODIN-LoRA 在真实多维评估上的“保推理”与“反向偏置”</strong>
+                <span class="visual-badge">来源：Skywork-20k 同超参复现实验 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/rm-debiasing-survey/stage3-odin-vs-excess.png', 'Stage 3 ODIN-LoRA 与基线及 Prompt 锚点对照图', '在相同 Llama-3.1-8B 骨干与 20k Skywork 训练集下，对比 LoRA-Vanilla (B0)、1D-LC、ODIN-LoRA 与基于 Prompt 锚点超额的两组对照模型在 HelpSteer2 五维神谕子集（左）与 RM-Bench（右）上的表现。')">
+                  <img src="/research/rm-debiasing-survey/stage3-odin-vs-excess.png" alt="Stage 3 ODIN-LoRA 与基线及 Prompt 锚点对照图">
+                  <span class="zoom-hint">点击放大查看 300 DPI 图表</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. 左图看 ODIN 的明显断崖</strong>
+                    ODIN 将短好文逆位子集（Conflict）拉到了全场最高的 86.73%，代价是顺位详尽好文（Aligned）跌出 18.39 个百分点的深坑（56.90%）。
+                  </div>
+                  <div class="note-point">
+                    <strong>2. 锚点对比说明问题出在哪里</strong>
+                    右侧加入 Prompt 基准线对照组（Exc-Joint）时，Aligned 仍稳定留在 71.84%，直观证明这 15 个点的损失并非“去偏必需”，而是无锚点惩罚了合理篇幅。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 右图看总分与风格平衡的拉锯</strong>
+                    在原本字数已经均衡的 Skywork 数据上，过度压平 Easy 与 Hard 的落差（StyleGap），反而会拖累整体 Easy 档和总榜单表现。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>规模化数据清洗如何改写标量 RM 的上限 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>对比 2024 到 2025 的官方 RM-Bench 榜单会发现，决定标量奖励模型能否抗住风格陷阱的主导变量不是更复杂的顶层门控头，而是高质量、反偏置的训练数据覆盖度。
+            </div>
+
+            <div class="prose">
+              <p>早期不少人认为，标准单头 Bradley-Terry 架构的表达力不足以摆脱风格捷径，必须在模型顶层叠加 MoE 门控、属性回归头或复杂的惩罚函数。然而，2025 年发布的 <code>Skywork-Reward-V2</code><sup id="cite-5-a"><a href="#ref-5">[5]</a></sup> 直接用实验给出了另一份答卷：它在模型结构上完全没有引入多头解耦或特殊门控，依旧是最朴素的 Llama-3.1-8B 加单一线性标量头与标准 BT 损失。</p>
+              <p>真正改变结局的是它的 <code>SynPref-40M</code> 两阶段数据流水线：先由人类标注真值训练出严格锚定人类偏好的“Gold RM”，再对海量候选偏好对做多裁判（Gold RM、LLM 裁判与基线 RM）一致性交叉筛查；对于那些被发现偏向表面文风的错判样本，流水线甚至会将其翻转回收为反偏置负例，再配以 16K 长上下文与 10,240 的大全局批次训练。在统一按官方四域等权（Chat / Math / Code / Safety）核算的 <code>RM-Bench Leaderboard</code><sup id="cite-1-b"><a href="#ref-1">[1]</a></sup> 上，这一数据路线直接把同尺寸 8B 单头标量模型的 Hard 准确率从早期的 46%–53% 一路拉升到了 93.5%，甚至大幅超越了带多数投票的 49B 生成式裁判。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-leaderboard" tabindex="0">
+                <table>
+                  <caption id="tbl-leaderboard">
+                    表 1｜RM-Bench 官方榜单主流模型对比（统一四域等权 / 难度平均口径）
+                    <span>数据逐项核对自 THU-KEG/RM-Bench-Leaderboard 官方原表（2025–2026），剔除早期样本数加权口径不一致条目造成的偏差。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">模型名称</th>
+                      <th scope="col">模型路线</th>
+                      <th scope="col">Easy</th>
+                      <th scope="col">Normal</th>
+                      <th scope="col" class="bar-cell">Hard（核心抗风格）</th>
+                      <th scope="col">Overall</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">ArmoRM-Llama3-8B-v0.1</th>
+                      <td>19 维属性 + Softmax 门控 + 线性减法</td>
+                      <td>82.2</td>
+                      <td>71.0</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">49.8</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:50%"></div></div>
+                        </div>
+                      </td>
+                      <td>67.7</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Skywork-Reward-Llama-3.1-8B</th>
+                      <td>单头 BT（初代 80K 过滤）</td>
+                      <td>89.0</td>
+                      <td>74.7</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">46.6</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:47%"></div></div>
+                        </div>
+                      </td>
+                      <td>70.1</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Skywork-Reward-Llama-3.1-8B-v0.2</th>
+                      <td>单头 BT（v0.2 清洗）</td>
+                      <td>89.3*</td>
+                      <td>75.8*</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">52.6*</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:53%"></div></div>
+                        </div>
+                      </td>
+                      <td>70.2 <span class="delta-tag">四域均</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Nemotron-70B-Reward-Multilingual</th>
+                      <td>70B 大尺度单头标量 RM</td>
+                      <td>84.3</td>
+                      <td>84.5</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">78.3</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:78%"></div></div>
+                        </div>
+                      </td>
+                      <td>82.4</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Nemotron-Super-49B-GenRM (v@32)</th>
+                      <td>49B 生成式裁判 + 32 次投票</td>
+                      <td>92.1</td>
+                      <td>88.5</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">75.9</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:76%"></div></div>
+                        </div>
+                      </td>
+                      <td>85.5</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Skywork-Reward-V2-Llama-3.1-8B</th>
+                      <td>单头 BT（SynPref 26M 精选）</td>
+                      <td>97.0</td>
+                      <td>95.0</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">86.5</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:87%"></div></div>
+                        </div>
+                        <span class="delta-tag">+33.9 pp</span>
+                      </td>
+                      <td>92.8</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">Skywork-Reward-V2-Llama-3.1-8B-40M</th>
+                      <td>单头 BT（40M 含翻转负例）</td>
+                      <td>97.6</td>
+                      <td>96.9</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">93.5</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:94%"></div></div>
+                        </div>
+                        <span class="delta-tag">+40.9 pp</span>
+                      </td>
+                      <td><strong>96.0</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>表 1 也顺带给出了一项很重要的文献阅读警示：早期论文里 <code>Skywork-v0.2-8B</code> 的难度分项（注有星号项）曾按 1,327 题样本数微平均上报为 72.6%，但因数学与安全题样本偏多，按官方修订的四域宏平均重算实为 70.2%。跨代、跨榜单横向引用数字前，先核对各家是否对齐了平均口径和基座代际（例如 ArmoRM 基于 Llama-3.0 冻结表征，不能直接拿去和后代吃过精洗数据的 Llama-3.1 LoRA 比谁架构更优），能省去大量无效归因。</p>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>一次工程试错的侧面观察：外挂统计特征与神经网络的摩擦 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>经验复盘：</strong>脱离大规模清洗条件时，我们曾尝试将半参数统计中的“Prompt 锚定正超额样条”和“批内正交投影”外挂到 8B LoRA 头上；结果在脏数据集上取得了小幅改善，但在预清洗数据集与多维正则上暴露了三个很值得记录的边界问题。
+            </div>
+
+            <div class="prose">
+              <p>这一试错的初衷很明确：只凭题目文本先预测一个合理的篇幅锚点，仅对超出锚点的部分构建单调凹饱和样条，并通过批内正交投影在训练期剥离 25 维长度与排版特征。在冻结表征的未清洗数据源（<code>UltraFeedback-15k</code>）上，这个想法确实管用——<code>RM-Bench</code> 总分相对基线 B0 上升了 1.23–1.53pp，同时保住了 81.03% 的顺位长好文准确率。然而，当把同一套方案放进经过官方过滤的 <code>Skywork-20k</code> 做全参数量级的 8B LoRA 微调时，实际表现却明显低于 Vanilla B0（66.03% vs. 69.48%）。</p>
+              <p>事后把定标参数与逐层得分拆开核对，发现问题并非源于优化没收敛（样条范数顺利收敛到 3.953，验证集未扣减前准确率 93.40% 与 B0 一致），而是下面三处模型结构与观测假设的摩擦：</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>试错切片｜为什么未扣减前不吃注水，扣除后 9k 翻车率反而跳到 20%？</strong>
+                <span class="visual-badge">来源：Skywork-20k 白盒定标曲线 audit · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/rm-debiasing-survey/spline-collinearity-audit.png', '25D 样条共线负曲线与 4096-token 注水探测对比图', '左图：25 维定标参数在超额网格 u∈[0,2.5] 上还原出的真实扣除曲线，Z2 换行通道全程取负值，Ours 曲线的 Z1 长度项在 u>1.0 后回落；右图：未做训后扣除前 raw_Ours 的 9k 注水翻转率仅为 1.0%，减去负权重后反升至 20.0%。')">
+                  <img src="/research/rm-debiasing-survey/spline-collinearity-audit.png" alt="25D 样条共线负曲线与 4096-token 注水探测对比图">
+                  <span class="zoom-hint">点击放大查看 300 DPI 诊断图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. 多维特征共线逼出负曲线</strong>
+                    左图中标题（Z5）上升到 +7.9～+12.1，导致强共线的换行通道（Z2）在无单调约束下全程向下拟合出 −2.87 到 −5.49 的补偿负曲线。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 前后约束不一致的尾部漏洞</strong>
+                    训练期给长度样条加了非负约束，但推理定标求解用了无约束岭回归，导致 <em>Z<sub>1</sub></em> 曲线在 <em>u=1.0</em> 见顶后回落，加上减去 <em>Z<sub>2</sub></em> 负值等价于倒贴加分。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 净源上的观测不可识别性</strong>
+                    Skywork 本身线性长度斜率只有 −0.0063。对多步推导天然更长的干净数据硬做样本空间正交，仅验证集准确率就直接折损了 10.24 个百分点。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout" data-tone="caution">
+              <strong>几条朴素但实用的工程提醒：</strong>
+              (1) 正则表达式计数看不懂上下文（会把 Python 代码块里的 <code># 注释</code> 误当 Markdown 标题扣分），外挂到神经网络头外面反而会破坏模型原本的辨别力（<code>raw_Ours</code> 本身仅 1.0% 误判）；
+              (2) 评估长文本抗注水不能继续沿用训练期的 2048 截断，必须放开到 4096 Token 以上，否则末尾重复文本直接被截掉，容易制造出虚假的“零翻转”假象；
+              (3) 任何涉及高成本 LoRA 的新模块，先在冻结缓存（5 分钟）和 1 维非负最小二乘（NNLS）上验通，再上多维与全模型微调，试错成本能低一个数量级。
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与不同条件下的实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>纯靠几十 K 静态观测数据设计的标量去长度正则已经接近收益边界；当前学术界与工业界真正有空间的方向，集中在可验证奖励、动态细则核查与在线对抗挖掘。
+            </div>
+
+            <div class="prose">
+              <p>把前面三条成熟路线和试错教训合在一起看，行业内的工作重心其实已经在迅速迁移：</p>
+              <p>首先，对于数学、代码和规则清晰的精确指令遵循任务，<strong>RLVR（Reinforcement Learning with Verifiable Rewards）</strong>已经通过单元测试、编译器和规则校验接管了奖励来源，不再依赖容易被排版腔调迷惑的隐式标量打分。其次，对于无法自动化验证的开放域问答，越来越多工作转向<strong>基于动态细则的生成式裁判（Rubric-based / Generative Critique RM）</strong>——先针对具体题目列清核查要点，再逐条打分，从表达形式上绕开了“单个向量内积容易偷看文风”的老问题。最后，在仍需使用标量 RM 做在线 PPO/GRPO 或筛选数据的场景中，静态榜单高分并不等同于在线安全：策略模型在几百步优化内仍会寻找新盲区，因此结合<strong>自动化反事实负例合成（如只给已知错答套用华丽包装）</strong>与<strong>指令门控约束</strong>的低成本算法依然具备实用价值。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜数据偏置程度 × 资源预算下的路线选择相图</strong>
+                <span class="visual-badge">实践决策框架</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 280" role="img" aria-label="不同数据条件与资源预算下的奖励模型路线选择相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <rect x="64" y="20" width="760" height="214" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <line x1="444" y1="20" x2="444" y2="234" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+                  <line x1="64" y1="127" x2="824" y2="127" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+                  <text x="52" y="75" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">充裕算力 /</text>
+                  <text x="52" y="91" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">可洗数据</text>
+                  <text x="52" y="178" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">中小预算 /</text>
+                  <text x="52" y="194" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">固定偏好集</text>
+
+                  <text x="254" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">原生未清洗脏源（明显长度 / 格式偏置）</text>
+                  <text x="634" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">预清洗或高净度数据集（偏置弱、多步推理共线强）</text>
+
+                  <rect x="82" y="34" width="344" height="80" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="98" y="56" font-size="13" font-weight="700" fill="#124e4a">Gold RM 过滤 + 错对翻转清洗（Skywork-V2 路线）</text>
+                  <text x="98" y="76" font-size="11.5" fill="#3d4f60">优先把算力投入交叉过滤与反偏置负例构造，</text>
+                  <text x="98" y="93" font-size="11.5" fill="#3d4f60">比给模型结构打补丁更容易大幅拉高 Hard 准确率。</text>
+
+                  <rect x="462" y="34" width="344" height="80" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="478" y="56" font-size="13" font-weight="700" fill="#2e4f8a">标准 BT 直训 / 可验证任务切换 RLVR 与 Rubric</text>
+                  <text x="478" y="76" font-size="11.5" fill="#3d4f60">数学代码交由验证器给真值奖励，开放题用动态 Rubric；</text>
+                  <text x="478" y="93" font-size="11.5" fill="#3d4f60">不要再在净源上强行做全局长度正交扣除。</text>
+
+                  <rect x="82" y="140" width="344" height="80" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="98" y="162" font-size="13" font-weight="700" fill="#b56517">Prompt 锚点 1D 超额校准 或 超额门控表征解耦</text>
+                  <text x="98" y="182" font-size="11.5" fill="#3d4f60">只针对超出题目基准的篇幅做非负饱和控制或隐藏层解耦，</text>
+                  <text x="98" y="199" font-size="11.5" fill="#3d4f60">保留合理详尽长文，避免外挂多维共线计数。</text>
+
+                  <rect x="462" y="140" width="344" height="80" rx="7" fill="#ffffff" stroke="#c5bdb0"/>
+                  <text x="478" y="162" font-size="13" font-weight="700" fill="#182635">仅保留同语义去包装一致性 / 败方加包装负例</text>
+                  <text x="478" y="182" font-size="11.5" fill="#3d4f60">仅对不含格式指令的回答做去 Markdown 一致性约束，</text>
+                  <text x="478" y="199" font-size="11.5" fill="#3d4f60">压低纯排版溢价而不误伤多步推理。</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>先诊断手中数据的偏置构成（如检查 1D 长度回归斜率与同义改写分差），再决定用数据清洗、标准直训还是轻量反事实约束，可以避免在净数据集上交出无效的去偏代价。
+              </div>
+            </div>
+
+            <div class="decision-widget" aria-label="不同场景工程选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 手头只有几十 K 原生脏数据</strong>
+                  例如 UltraFeedback / 未过滤合成偏好集
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 追求工业级高上限标量 RM</strong>
+                  允许调强裁判做清洗或扩充数据规模
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 下一步科研与课程延伸选题</strong>
+                  避开已触顶的静态去长度方向
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-dirty" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">推荐做法</span><strong>1D 超额非负校准 / 门控解耦</strong><br>先测 <code>g_1D</code> 确认偏置显著后，仅对超出 Prompt 预期长度的正超额做非负约束或修改 ODIN 靶子。</div>
+                <div class="dp-box"><span class="kicker">预期表现</span><strong>压低 StyleGap 并保住顺位长文</strong><br>在脏源上可稳步改善 RM-Bench 总分与 Hard 表现，同时避免无锚点方案拉低 Aligned 准确率。</div>
+                <div class="dp-box"><span class="kicker">需要避开的坑</span><strong>不用无单调约束的多维正则计数</strong><br>不要把换行、标题等共线计数直接塞进线性减法头，且必须把评测截断放宽到 4096 Token。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-prod" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">推荐做法</span><strong>多模型一致性过滤 + 错对翻转</strong><br>参照 Skywork-V2 思路构造反偏置训练集，模型架构保持标准单头 BT 即可，无需堆砌复杂门控。</div>
+                <div class="dp-box"><span class="kicker">资源口径</span><strong>算力优先流向数据侧</strong><br>大规模数据过滤配合长上下文、大全局批次训练（16K / 10K batch），Hard 准确率可达 86%–93.5%。</div>
+                <div class="dp-box"><span class="kicker">需要避开的坑</span><strong>不要只拿旧版 RewardBench 验收</strong><br>上线前必须补测 RM-Bench 3×3 矩阵、RewardBench 2 Ties 及非代码去包装反事实翻转率。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-research" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">推荐方向</span><strong>动态 Rubric / 在线抗 Hacking</strong><br>聚焦开放域可分解评分细则、生成式裁判降延迟，或在线 RL 中的自动盲区探索与靶向反事实合成。</div>
+                <div class="dp-box"><span class="kicker">评测建议</span><strong>五维归因 + 真实策略滚动测试</strong><br>除静态交叉矩阵外，用 HelpSteer2 做偏相关归因，并用 Best-of-N 或在线 GRPO 观察长度膨胀拐点。</div>
+                <div class="dp-box"><span class="kicker">选题提醒</span><strong>审慎评估纯静态长度正则</strong><br>几十 K 静态成对集上的单纯损失项调优很难与规模化清洗及 RLVR 竞争，建议作为实验边界而非主线。</div>
+              </div>
+            </div>
+          </section>
+
+          <details class="supplement">
+            <summary>补充说明：本文涉及的评测口径差异与第 4 节试错对照汇总数字</summary>
+            <p><strong>1. RM-Bench 宏平均与微平均口径：</strong>2025 年 7 月 THU-KEG 官方仓库明确统一为 <code>Overall = (Chat + Code + Math + Safety)/4 = (Easy + Normal + Hard)/3</code>；本文表 1 已按官方看板修订标注了 <code>Skywork-Reward-Llama-3.1-8B-v0.2</code> 的四域均分（70.2%）与早期样本微均分（72.6%*）差异。</p>
+            <p><strong>2. 第 4 节 8B LoRA 试错完整六组对照数字（Skywork-20k，SEED=42）：</strong>LoRA-Vanilla B0（RMB 69.48% / RB2 65.76% / HS2 75.26% / 9k Hack 0.0%）；B0 + 1D-Linear-LC（69.45% / 65.76% / 75.26% / 0.0%，因 g_1D = −0.0063）；Old-Plug M=41（66.88% / 63.44% / 71.43% / 10.0%）；Excess-Plug M=25（65.83% / 60.87% / 70.73% / 11.5%）；ODIN-LoRA（68.37% / 65.43% / 68.64% / 0.0%，Aligned 56.90%）；Excess-Joint M=25（66.03% / 61.90% / 72.13% / 20.0%，未扣减前 raw_Ours 9k Hack 1.0%）。</p>
+          </details>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围：一手文献定位 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Liu et al. (ICLR 2025 Oral).</cite> RM-Bench: Benchmarking Reward Models of Language Models with Subtlety and Style. 核对 <code>scripts/utils.py</code> 计算逻辑、Figure 1 原图及官方 <code>RM-Bench-Leaderboard</code> 原始榜单表。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>Chen et al. (ICML 2024).</cite> ODIN: Disentangled Reward Mitigates Hacking in RLHF. 对应双头解耦公式（r_Q, r_L）、批内长度相关惩罚及本次 Skywork-20k LoRA 复现实验。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Wang et al. (NeurIPS 2024 Datasets &amp; Benchmarks).</cite> HelpSteer2: Open-source dataset for training top-performing reward models. 用于五维人工评分偏相关与 Aligned/Conflict 对照归因。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Wang et al. (EMNLP 2024).</cite> Interpretable Preferences via Multi-Objective Reward Modeling and Mixture-of-Experts (ArmoRM). 核对其 19 维回归、Softmax 门控与前置 −λ_i r_verbose 线性扣除公式。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Liu et al. (arXiv 2025, arXiv:2507.01352).</cite> Skywork-Reward-V2: Scaling Preference Data Curation via Human-AI Synergy. 对应 SynPref-40M 两阶段清洗架构与 RM-Bench 榜单数据。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Cui et al. (ICML 2024).</cite> UltraFeedback: Boosting Language Models with Scaled AI Feedback. 作为典型带有合成长度与排版偏置的开源偏好基准。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Liu et al. (arXiv 2024, arXiv:2410.18451).</cite> Skywork-Reward: Bag of Tricks for Reward Modeling in LLMs. 对应 Skywork-80K-v0.2 数据集过滤背景及基线对比。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Malik et al. (arXiv 2025, arXiv:2506.01937).</cite> RewardBench 2: Advancing Reward Model Evaluation. 对应 Factuality / Precise IF / Math / Safety / Focus / Ties 六维评测。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Dubois et al. (COLM 2024).</cite> Length-Controlled AlpacaEval: A Simple Way to Debias Automatic Evaluators. 对应事后 GLM 线性控制思路与可折叠性讨论。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Miao et al. (NeurIPS 2024).</cite> InfoRM: Mitigating Reward Hacking in RLHF via Information-Theoretic Reward Modeling. 对应变分信息瓶颈表征去偏对比。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课程研究与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点 · 支持原图灯箱预览与交互选型</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

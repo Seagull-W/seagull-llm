@@ -1,10 +1,17 @@
 import catalog from '../research/catalog.json'
 
+export type ResearchAuthorship = 'human' | 'ai'
+export const authorshipLabels: Record<ResearchAuthorship, string> = {
+  human: '人工',
+  ai: 'AI',
+}
+
 interface ResearchEntry {
   title: string
   route: string
   date: string
   description: string
+  authorship?: ResearchAuthorship
   featured?: boolean
   featuredNote?: string
   label?: string
@@ -13,9 +20,9 @@ interface ResearchEntry {
 }
 
 // List newest issues first, keeping the catalog order within each date.
-const entries: ResearchEntry[] = [...catalog].sort((a, b) => b.date.localeCompare(a.date))
-export const researchCards = entries.map(({ title, route, description, label, date, featured = false, featuredNote }) => ({
-  title, link: route, description, label: label || date, date, featured, featuredNote,
+const entries: ResearchEntry[] = [...catalog as ResearchEntry[]].sort((a, b) => b.date.localeCompare(a.date))
+export const researchCards = entries.map(({ title, route, description, label, date, authorship, featured = false, featuredNote }) => ({
+  title, link: route, description, label: label || date, date, authorship, featured, featuredNote,
 }))
 export const featuredResearchCards = researchCards.filter(card => card.featured === true)
 
