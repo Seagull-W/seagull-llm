@@ -1,0 +1,9 @@
+<script setup>
+import { withBase } from 'vitepress'
+import PdfViewer from '../../.vitepress/components/PdfViewer.vue'
+</script>
+
+<PdfViewer :src="withBase('/papers/memory-agent-bench/arxiv-2507.05257-zh.pdf')"
+  title="MemoryAgentBench：通过增量多轮交互评估大模型智能体记忆（中文译本）" :outline="[]"
+  :back-href="withBase('/papers/#论文精读')" back-label="返回论文精读"
+  source-href="https://arxiv.org/abs/2507.05257" source-label="arXiv 原文与 TeX 源码" />

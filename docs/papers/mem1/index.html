@@ -1,0 +1,9 @@
+<script setup>
+import { withBase } from 'vitepress'
+import PdfViewer from '../../.vitepress/components/PdfViewer.vue'
+</script>
+
+<PdfViewer :src="withBase('/papers/mem1/arxiv-2506.15841-zh.pdf')"
+  title="MEM1：协同记忆与推理以构建高效长程智能体（中文译本）" :outline="[]"
+  :back-href="withBase('/papers/#论文精读')" back-label="返回论文精读"
+  source-href="https://arxiv.org/abs/2506.15841" source-label="arXiv 原文与 TeX 源码" />

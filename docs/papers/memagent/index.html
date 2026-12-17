@@ -1,0 +1,9 @@
+<script setup>
+import { withBase } from 'vitepress'
+import PdfViewer from '../../.vitepress/components/PdfViewer.vue'
+</script>
+
+<PdfViewer :src="withBase('/papers/memagent/arxiv-2507.02259-zh.pdf')"
+  title="MemAgent：基于多轮对话强化学习的记忆智能体重塑长上下文大模型（中文译本）" :outline="[]"
+  :back-href="withBase('/papers/#论文精读')" back-label="返回论文精读"
+  source-href="https://arxiv.org/abs/2507.02259" source-label="arXiv 原文与 TeX 源码" />

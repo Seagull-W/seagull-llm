@@ -94,6 +94,30 @@ export const papersSidebar = [
       {
         "text": "大模型全阶段训练综合框架综述（中文译本）",
         "link": "/papers/llm-all-stages-training-framework/"
+      },
+      {
+        "text": "Mem-α：通过强化学习学习记忆构建（中文译本）",
+        "link": "/papers/mem-alpha/"
+      },
+      {
+        "text": "Memory-R1：通过强化学习增强大模型智能体的记忆管理与利用（中文译本）",
+        "link": "/papers/memory-r1/"
+      },
+      {
+        "text": "MemAgent：基于多轮对话强化学习的记忆智能体重塑长上下文大模型（中文译本）",
+        "link": "/papers/memagent/"
+      },
+      {
+        "text": "MEM1：协同记忆与推理以构建高效长程智能体（中文译本）",
+        "link": "/papers/mem1/"
+      },
+      {
+        "text": "MemoryAgentBench：通过增量多轮交互评估大模型智能体记忆（中文译本）",
+        "link": "/papers/memory-agent-bench/"
+      },
+      {
+        "text": "LongMemEval：面向长期交互记忆的对话助手基准评测（中文译本）",
+        "link": "/papers/longmemeval/"
       }
     ]
   },
