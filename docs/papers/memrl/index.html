@@ -1,0 +1,9 @@
+<script setup>
+import { withBase } from 'vitepress'
+import PdfViewer from '../../.vitepress/components/PdfViewer.vue'
+</script>
+
+<PdfViewer :src="withBase('/papers/memrl/arxiv-2601.03192-zh.pdf')"
+  title="MemRL：通过情景记忆上的运行时强化学习实现自演化智能体（中文译本）" :outline="[]"
+  :back-href="withBase('/papers/#论文精读')" back-label="返回论文精读"
+  source-href="https://arxiv.org/abs/2601.03192" source-label="arXiv 原文与 TeX 源码" />

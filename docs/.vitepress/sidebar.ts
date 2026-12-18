@@ -118,6 +118,18 @@ export const papersSidebar = [
       {
         "text": "LongMemEval：面向长期交互记忆的对话助手基准评测（中文译本）",
         "link": "/papers/longmemeval/"
+      },
+      {
+        "text": "MemRL：通过情景记忆上的运行时强化学习实现自演化智能体（中文译本）",
+        "link": "/papers/memrl/"
+      },
+      {
+        "text": "AgeMem：面向大语言模型智能体的统一长短期记忆管理学习（中文译本）",
+        "link": "/papers/agemem/"
+      },
+      {
+        "text": "Memory-R2：面向长程记忆增强大模型智能体的公平信用分配（中文译本）",
+        "link": "/papers/memory-r2/"
       }
     ]
   },
