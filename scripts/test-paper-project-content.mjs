@@ -9,7 +9,7 @@ const bundled = await build({ entryPoints: ['docs/.vitepress/sidebar.ts'], bundl
   write: false, platform: 'node', format: 'esm' })
 const { papersSidebar } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`)
 const index = readContent('docs/papers/index.md').content
-const cards = [...index.matchAll(/<ChapterCards :items='([\s\S]*?)'\s*\/>/g)]
+const cards = [...index.matchAll(/<ChapterCards\b[^>]*:items='([\s\S]*?)'[^>]*\/>/g)]
   .flatMap(match => JSON.parse(match[1].replaceAll('&#39;', "'")))
 const fileFor = route => `docs${route.endsWith('/') ? route + 'index' : route}.md`
 const navItems = papersSidebar.flatMap(group => group.items)

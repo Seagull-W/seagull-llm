@@ -5,6 +5,7 @@ import { data as pages } from '../data/tagged-pages.data'
 import researchCatalog from '../../research/catalog.json'
 import { newestFirst, sections, type ContentEntry } from '../content-catalog'
 import { useSearchShortcut } from '../composables/useSearchShortcut'
+import { usePaperVotes } from '../composables/usePaperVotes'
 import { useVisualStyle } from '../theme/visual-styles'
 import InterfaceIcon from './InterfaceIcon.vue'
 import HomeStarAtlas from './HomeStarAtlas.vue'
@@ -23,8 +24,16 @@ interface ResearchIssue {
 const router = useRouter()
 const style = useVisualStyle()
 const shortcutLabel = useSearchShortcut()
+const { getVote, setVote, getReadStatus, cycleReadStatus, sortItems } = usePaperVotes()
 const paperTab = ref<'papers' | 'projects'>('papers')
 const showAllPapers = ref(false)
+
+function readStatusTitle(url: string) {
+  const status = getReadStatus(url)
+  if (status === 'ing') return '正在读（点击切换为 done 已读）'
+  if (status === 'done') return '已读（点击清除状态恢复未读）'
+  return '未读（点击标记为 ing 正在读）'
+}
 
 const studyColumns = computed(() => {
   const counts = new Map<string, number>()
@@ -56,7 +65,7 @@ function isPrimaryProject(page: ContentEntry): boolean {
   return false
 }
 
-const allCuratedPapers = computed(() => allPaperEntries.value.filter(isPrimaryPaper))
+const allCuratedPapers = computed(() => sortItems(allPaperEntries.value.filter(isPrimaryPaper), p => p.url))
 const allCuratedProjects = computed(() => allPaperEntries.value.filter(isPrimaryProject))
 const activePaperPool = computed(() => paperTab.value === 'papers' ? allCuratedPapers.value : allCuratedProjects.value)
 const displayedPapers = computed(() => activePaperPool.value.slice(0, showAllPapers.value ? 8 : 4))
@@ -127,12 +136,27 @@ function goSection(id: string) {
         </header>
 
         <ol class="reading-ledger">
-          <li v-for="(item, idx) in displayedPapers" :key="item.url">
+          <li
+            v-for="(item, idx) in displayedPapers"
+            :key="item.url"
+            :class="{
+              'is-liked': paperTab === 'papers' && getVote(item.url) === 'like',
+              'is-disliked': paperTab === 'papers' && getVote(item.url) === 'dislike',
+            }"
+          >
             <a :href="withBase(item.url)">
               <span class="ledger-no" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
               <span class="ledger-body">
                 <span class="ledger-title">
-                  <strong>{{ item.title }}</strong>
+                  <span class="ledger-title-text">
+                    <span
+                      v-if="paperTab === 'papers' && getReadStatus(item.url)"
+                      class="ledger-read-badge"
+                      :class="'is-' + getReadStatus(item.url)"
+                      :title="getReadStatus(item.url) === 'ing' ? '正在读' : '已读'"
+                    >{{ getReadStatus(item.url) }}</span>
+                    <strong>{{ item.title }}</strong>
+                  </span>
                   <span class="ledger-arrow" aria-hidden="true">→</span>
                 </span>
                 <p v-if="item.description">{{ item.description }}</p>
@@ -141,6 +165,41 @@ function goSection(id: string) {
                 </span>
               </span>
             </a>
+            <div v-if="paperTab === 'papers'" class="ledger-votes" role="group" :aria-label="item.title + ' 评分与阅读状态'">
+              <button
+                type="button"
+                class="ledger-vote-btn is-like"
+                :class="{ 'is-active': getVote(item.url) === 'like' }"
+                :aria-pressed="getVote(item.url) === 'like'"
+                :aria-label="'点赞 ' + item.title"
+                title="点赞（提前排序）"
+                @click="setVote(item.url, 'like')"
+              >
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.75 7.25v6.5H2.5a.75.75 0 0 1-.75-.75V8a.75.75 0 0 1 .75-.75h2.25Zm0 0 2.5-4.75a1.25 1.25 0 0 1 2.35.6V6.25h2.9a1.25 1.25 0 0 1 1.23 1.48l-.8 4.5a1.5 1.5 0 0 1-1.48 1.24H4.75" /></svg>
+              </button>
+              <button
+                type="button"
+                class="ledger-vote-btn is-dislike"
+                :class="{ 'is-active': getVote(item.url) === 'dislike' }"
+                :aria-pressed="getVote(item.url) === 'dislike'"
+                :aria-label="'踩 ' + item.title"
+                title="踩（靠后并浅色忽略）"
+                @click="setVote(item.url, 'dislike')"
+              >
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.75 8.75v-6.5H2.5a.75.75 0 0 0-.75.75V8c0 .41.34.75.75.75h2.25Zm0 0 2.5 4.75a1.25 1.25 0 0 0 2.35-.6V9.75h2.9a1.25 1.25 0 0 0 1.23-1.48l-.8-4.5a1.5 1.5 0 0 0-1.48-1.24H4.75" /></svg>
+              </button>
+              <button
+                type="button"
+                class="ledger-vote-btn is-read-status"
+                :class="getReadStatus(item.url) ? 'is-' + getReadStatus(item.url) : ''"
+                :aria-label="item.title + '：' + readStatusTitle(item.url)"
+                :title="readStatusTitle(item.url)"
+                @click="cycleReadStatus(item.url)"
+              >
+                <span v-if="getReadStatus(item.url)" class="ledger-vote-status-text">{{ getReadStatus(item.url) }}</span>
+                <svg v-else width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.25A1.75 1.75 0 0 1 4.25 1.5H8v12H4.25A1.75 1.75 0 0 0 2.5 15V3.25Zm11 0A1.75 1.75 0 0 0 11.75 1.5H8v12h3.75A1.75 1.75 0 0 1 13.5 15V3.25Z" /></svg>
+              </button>
+            </div>
           </li>
         </ol>
         <button v-if="hasMorePapers" type="button" class="ledger-expand" @click="showAllPapers = !showAllPapers">
@@ -423,18 +482,123 @@ function goSection(id: string) {
   display: flex;
   flex-direction: column;
 }
-.reading-ledger li { margin: 0; border-top: 1px solid color-mix(in srgb, var(--vp-c-divider) 70%, transparent); }
+.reading-ledger li {
+  margin: 0;
+  border-top: 1px solid color-mix(in srgb, var(--vp-c-divider) 70%, transparent);
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  transition: opacity 150ms ease;
+}
 .reading-ledger li:first-child { border-top: 0; }
+.reading-ledger li.is-liked .ledger-no {
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+.reading-ledger li.is-disliked {
+  opacity: .48;
+  filter: saturate(.35);
+}
+.reading-ledger li.is-disliked:is(:hover, :focus-within) {
+  opacity: .78;
+}
+.reading-ledger li.is-disliked .ledger-title strong,
+.reading-ledger li.is-disliked .ledger-body p {
+  color: var(--vp-c-text-3);
+}
 .reading-ledger a {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   column-gap: 12px;
   padding: 14px 10px;
-  margin-inline: -10px;
+  margin-inline: -10px 0;
   border-radius: 8px;
   color: var(--vp-c-text-1);
   transition: background-color 150ms ease;
 }
+.ledger-votes {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 13px;
+}
+.ledger-vote-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 80%, transparent);
+  background: var(--ui-control-bg);
+  color: var(--vp-c-text-3);
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+.ledger-vote-btn.is-like:is(:hover, :focus-visible),
+.ledger-vote-btn.is-like.is-active {
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 52%, transparent);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 14%, var(--ui-control-bg));
+  color: var(--vp-c-brand-1);
+}
+.ledger-vote-btn.is-dislike:is(:hover, :focus-visible),
+.ledger-vote-btn.is-dislike.is-active {
+  border-color: color-mix(in srgb, var(--vp-c-text-2) 42%, transparent);
+  background: color-mix(in srgb, var(--vp-c-text-2) 12%, var(--ui-control-bg));
+  color: var(--vp-c-text-1);
+}
+.ledger-vote-btn.is-read-status:is(.is-ing, .is-done) {
+  width: auto;
+  min-width: 26px;
+  padding: 0 7px;
+}
+.ledger-vote-status-text {
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.ledger-read-badge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: 1px;
+  margin-inline-end: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.ledger-read-badge.is-ing,
+.ledger-vote-btn.is-read-status.is-ing {
+  border: 1px solid color-mix(in srgb, #d97706 45%, transparent);
+  background: color-mix(in srgb, #d97706 14%, var(--ui-control-bg));
+  color: #b45309;
+}
+.ledger-read-badge.is-done,
+.ledger-vote-btn.is-read-status.is-done {
+  border: 1px solid color-mix(in srgb, #059669 45%, transparent);
+  background: color-mix(in srgb, #059669 14%, var(--ui-control-bg));
+  color: #047857;
+}
+:global(.dark) .ledger-read-badge.is-ing,
+:global(.dark) .ledger-vote-btn.is-read-status.is-ing {
+  color: #fbbf24;
+}
+:global(.dark) .ledger-read-badge.is-done,
+:global(.dark) .ledger-vote-btn.is-read-status.is-done {
+  color: #34d399;
+}
+.ledger-vote-btn.is-read-status:not(.is-ing):not(.is-done):is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 42%, transparent);
+  color: var(--vp-c-text-1);
+}
+.ledger-title-text { min-width: 0; }
 .reading-ledger a:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--vp-c-brand-1) 7%, var(--vp-c-bg-soft));
 }
