@@ -5,9 +5,6 @@
   { "id": "datawhale-agentic-rl", "title": "DataWhale Agentic RL", "description": "DataWhale学习项目，主要聚焦于Agentic RL算法复现。", "tag": "DataWhale Agentic RL" },
   { "id": "westlake-rl", "title": "西湖强化学习", "description": "第 1–9 讲网页讲义与原版 PDF", "tag": "强化学习" },
   { "id": "cs336", "title": "CS336学习笔记", "description": "从课程讲义到作业源码与 GPU 实验", "tag": "CS336" },
-  { "id": "rust-notes", "title": "Rust 笔记", "description": "并发编程的概念与代码示例", "tag": "Rust" },
-  { "id": "linux-notes", "title": "Linux 笔记", "description": "系统机制、隔离与实践", "tag": "Linux" },
-  { "id": "cuda-notes", "title": "CUDA C++ 学习笔记", "description": "编程模型、平台与 SIMT 内核", "tag": "CUDA" },
-  { "id": "vllm-notes", "title": "vLLM 学习笔记", "description": "推理引擎架构与源码阅读", "tag": "vLLM" },
+  { "id": "snippet", "title": "Snippet", "description": "Rust、Linux、CUDA C++ 与 vLLM 笔记与源码摘记", "tag": "Snippet", "children": ["rust-notes", "linux-notes", "cuda-notes", "vllm-notes"] },
   { "id": "videos", "title": "科普视频", "description": "通过可视化理解抽象概念", "tag": "科普视频", "kind": "gallery" }
 ]

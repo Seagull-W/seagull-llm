@@ -37,7 +37,10 @@ test('grace day and night offer every direct column, whole research issues and v
   assert.ok(columns.find(c => c.id === 'videos').items.every(item => item.url.includes('#BV')))
   const story = pages.find(p => p.url === '/cs336/lecture-05')
   const related = connectedColumns(story, columns, getHomeTopics(pages))
-  assert.deepEqual(related.columns.map(c => c.id), ['cuda-notes'])
+  assert.deepEqual(related.columns.map(c => c.id), ['snippet'])
+  for (const url of ['/rust-notes/多线程并发编程', '/linux-notes/linux-isolation', '/cuda-notes/simt-kernels', '/vllm-notes/architecture']) {
+    assert.equal(pages.find(p => p.url === url)?.section, 'snippet', url)
+  }
   assert.ok(graceColumns([]).every(c => !c.items.length))
   assert.deepEqual(connectedColumns({ ...story, tags: [] }, columns, []).columns, [])
 })

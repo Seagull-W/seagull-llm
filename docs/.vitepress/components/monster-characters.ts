@@ -24,6 +24,7 @@ export const monsterSectionScenes: Record<string, string> = {
   research: immersiveArt + 'valstrax-2k.webp',
   'rust-notes': immersiveArt + 'rajang-fury.webp',
   'linux-notes': immersiveArt + 'alatreon-2k.webp',
+  snippet: immersiveArt + 'alatreon-2k.webp',
   tags: immersiveArt + 'hinoa-minoto-sakura.webp',
 }
 

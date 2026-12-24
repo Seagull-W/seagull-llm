@@ -113,7 +113,7 @@ onUnmounted(() => breakpoint?.removeEventListener('change', arrange))
                   alt="转置前后，绿色图块所在的列和行互换" />
                 <figcaption>分块转置 · CUDA SIMT 内核笔记原图</figcaption>
               </figure>
-              <figure v-else-if="topic.key === 'sandbox' && topic.readings.some(r => r.page.section === 'linux-notes')" class="p-proof">
+              <figure v-else-if="topic.key === 'sandbox' && topic.readings.some(r => r.page.url.startsWith('/linux-notes/'))" class="p-proof">
                 <dl class="p-boundaries">
                   <div><dt>Namespace</dt><dd>进程看见什么</dd></div>
                   <div><dt>cgroups</dt><dd>能用多少资源</dd></div>

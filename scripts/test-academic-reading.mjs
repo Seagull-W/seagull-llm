@@ -9,7 +9,11 @@ test('all public text collections receive academic reading typography', () => {
   assert.ok(pages.length >= 50)
   const sections = JSON.parse(readFileSync('docs/.vitepress/sections.json', 'utf8'))
   const textSections = sections.filter(s => s.kind !== 'gallery')
-  assert.deepEqual([...new Set(pages.map(p => p.path.split('/')[1]))].sort(), textSections.map(s => s.id).sort())
+  const sectionByDir = new Map(textSections.flatMap(s => [
+    [s.id, s.id],
+    ...(Array.isArray(s.children) ? s.children.map(child => [child, s.id]) : [])
+  ]))
+  assert.deepEqual([...new Set(pages.map(p => sectionByDir.get(p.path.split('/')[1]) || p.path.split('/')[1]))].sort(), textSections.map(s => s.id).sort())
   for (const path of ['/westlake-rl/随机近似/课程讲义', '/rl-book/cha6强化学习',
     '/papers/projects/intellect-3/', '/rust-notes/多线程并发编程',
     '/linux-notes/linux-isolation', '/research/2026-11-27-slm-pretraining-2026']) {

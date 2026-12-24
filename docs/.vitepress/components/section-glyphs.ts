@@ -7,6 +7,7 @@ export const sectionGlyphs = {
   research: { paper: 'M8 6h27v31H8Z', ink: 'M14 13h15m-15 6h9M29 23a9 9 0 1 0 0 18 9 9 0 0 0 0-18m7 16 7 6M15 27h3' },
   'rust-notes': { paper: 'M7 8h34v32H7Z', ink: 'M7 17h34M12 12h1m4 0h1m4 0h1M17 23l-5 5 5 5m14-10 5 5-5 5m-5-11-4 13' },
   'linux-notes': { paper: 'm7 15 17-9 17 9v21l-17 9-17-9Z', ink: 'm7 15 17 9 17-9M24 24v21M15 11l18 9v10M12 29l7 4' },
+  snippet: { paper: 'M6 10h36v28H6Z', ink: 'M6 18h36M11 14h2m4 0h2M17 24l-5 4 5 4m14-8 5 4-5 4m-5-9-4 10' },
   videos: { paper: 'M6 10h36v29H6Z', ink: 'm20 18 12 7-12 7ZM11 6h26M14 43h20' },
   tags: { paper: 'M6 12h18l18 18-15 14L6 23Z', ink: 'M14 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6M29 6l15 15' },
 } as const

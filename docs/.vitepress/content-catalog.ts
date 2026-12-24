@@ -1,5 +1,6 @@
 import { normalizeContentPath } from './public-content'
 import sections from './sections.json'
+import { snippetCategoryFor } from './snippet-categories'
 
 export { sections }
 export const textSections = sections.filter(section => section.kind !== 'gallery')
@@ -46,9 +47,19 @@ export function topicTags(tags: string[]) {
   if (topics.some(tag => /智能体|\bagent(?:ic)?\b/i.test(tag))) topics.push('智能体')
   return [...new Set(topics)]
 }
-export function sectionFor(url: string) { const path = normalizeContentPath(url); return sections.find(s => path === '/' + s.id || path.startsWith('/' + s.id + '/')) }
+export function sectionFor(url: string) {
+  const path = normalizeContentPath(url)
+  return sections.find(s => {
+    const ids = [s.id, ...('children' in s && Array.isArray(s.children) ? s.children : [])]
+    return ids.some(id => path === '/' + id || path.startsWith('/' + id + '/'))
+  })
+}
 export function contextFor(page: ContentEntry) {
   const title = sectionFor(page.url)?.title || ''
+  if (page.section === 'snippet') {
+    const sub = snippetCategoryFor(page.url)?.shortTitle
+    return title + ' · ' + (sub || page.kind)
+  }
   return ['research', 'videos'].includes(page.section) || (title.endsWith('笔记') && page.kind === '学习笔记') ? title : title + ' · ' + page.kind
 }
 export function kindFor(url: string) {

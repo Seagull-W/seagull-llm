@@ -16,6 +16,7 @@ const portraits = Object.fromEntries(graceCharacters.map(character => [
   character.section === 'tags' ? 'cuda-notes' : character.section, portraitPath(character),
 ]))
 const scenery: Record<string, string> = {
+  snippet: '/images/grace-archive/limgrave-small.webp',
   'vllm-notes': '/images/grace-archive/limgrave-small.webp',
   videos: '/images/grace-archive/night-sky-small.webp',
 }

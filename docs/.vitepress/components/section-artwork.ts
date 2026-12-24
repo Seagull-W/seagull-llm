@@ -75,6 +75,17 @@ export const paperSectionArtwork: Record<string, Layer[]> = {
 }
 
 export const pixelSectionArtwork: Record<string, Layer[]> = {
+  snippet: [
+    // Stacked code-snippet cards with a crisp < / > glyph cut-out.
+    { tone: 'ground', d: 'M6 36h10v-2h30v2h8v2H36v2H16v-2H6Z' },
+    { tone: 'shade', d: 'M8 12h36v22H8Z' },
+    { tone: 'paper', d: 'M12 8h38v22H12Z' },
+    { tone: 'ink', d: 'M16 6h38v20H16Z' },
+    { tone: 'light', d: 'M18 8h34v4H18Z' },
+    { tone: 'paper', d: 'M22 16h3v3h-3Zm-2 3h2v2h-2Zm2 2h3v3h-3Zm19-5h3v3h-3Zm3 3h2v2h-2Zm-3 2h3v3h-3Z' },
+    { tone: 'accent', d: 'M32 14h3v10h-3Zm-2 2h2v4h-2Zm5 2h2v4h-2Z' },
+    { tone: 'shade', d: 'M21 9h2v2h-2Zm4 0h2v2h-2Zm4 0h2v2h-2Z' },
+  ],
   'datawhale-agentic-rl': [
     { tone: 'ground', d: 'M7 37h10v-2h28v2h8v2H35v2H17v-2H7Z' },
     { tone: 'shade', d: 'M6 15h5v2h4v4h3v-6h4v-4h4v4h-2v6h-2v3h4v-3h4v-3h7v-2h9v2h5v3h3v8h-3v4h-5v2h-7v2H27v-2h-6v-3h-4v-4h-3v-3h-4v-3H8v-3H6Z' },

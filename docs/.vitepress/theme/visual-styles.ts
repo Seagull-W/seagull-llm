@@ -62,8 +62,8 @@ export const visualStyles = {
       closing: '/images/monster-hunter/immersive/hinoa-minoto-sakura.webp',
       closingDark: '/images/monster-hunter/immersive/longsword-kamura-2k.webp',
     },
-    icons: Object.fromEntries(Object.entries({ cs336: 'chip', 'rl-book': 'repeat', 'westlake-rl': 'book', papers: 'papers', research: 'magnifier', 'rust-notes': 'terminal', 'linux-notes': 'layers', videos: 'play', tags: 'tag' }).map(([section, icon]) => [section, `/images/pixel-voyage/icons/${icon}.png`])),
-    sectionArt: Object.fromEntries(Object.entries({ cs336: 'learning', 'rl-book': 'learning', 'westlake-rl': 'learning', papers: 'reading', research: 'reading', tags: 'reading', 'rust-notes': 'systems', 'linux-notes': 'systems' }).map(([section, art]) => [section, `/images/pixel-voyage/${art}.png`])),
+    icons: Object.fromEntries(Object.entries({ cs336: 'chip', 'rl-book': 'repeat', 'westlake-rl': 'book', papers: 'papers', research: 'magnifier', snippet: 'terminal', 'rust-notes': 'terminal', 'linux-notes': 'layers', videos: 'play', tags: 'tag' }).map(([section, icon]) => [section, `/images/pixel-voyage/icons/${icon}.png`])),
+    sectionArt: Object.fromEntries(Object.entries({ cs336: 'learning', 'rl-book': 'learning', 'westlake-rl': 'learning', papers: 'reading', research: 'reading', tags: 'reading', snippet: 'systems', 'rust-notes': 'systems', 'linux-notes': 'systems' }).map(([section, art]) => [section, `/images/pixel-voyage/${art}.png`])),
   },
   'along-the-way': {
     id: 'along-the-way', name: '灿烂人生', version: 1.1, iconSet: 'cinema',
@@ -87,6 +87,7 @@ export const visualStyles = {
       'westlake-rl': { src: '/images/along-way/fjord-small.webp' },
       papers: { src: '/images/along-way/room-day-small.webp', night: '/images/along-way/room-night-small.webp' },
       research: { src: '/images/along-way/night-window-small.webp' },
+      snippet: { src: '/images/along-way/train-detail-small.webp' },
       'rust-notes': { src: '/images/along-way/train-detail-small.webp' },
       'linux-notes': { src: '/images/along-way/train-rest-small.webp' },
       tags: { src: '/images/along-way/fjord-small.webp' },

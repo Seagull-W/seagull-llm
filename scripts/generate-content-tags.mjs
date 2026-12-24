@@ -4,9 +4,13 @@ import { fileURLToPath } from 'node:url'
 import { readContent } from './content-source.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../docs')
+const sectionsData = JSON.parse(await readFile(join(root, '.vitepress/sections.json'), 'utf8'))
 const categories = {
   'llm-book': '大语言模型', adr: '网站开发',
-  ...Object.fromEntries(JSON.parse(await readFile(join(root, '.vitepress/sections.json'), 'utf8')).map(s => [s.id, s.tag]))
+  ...Object.fromEntries(sectionsData.flatMap(s => [
+    [s.id, s.tag],
+    ...(Array.isArray(s.children) ? s.children.map(child => [child, s.tag]) : [])
+  ]))
 }
 const topics = [
   ['监督微调', /监督微调|指令微调|\bSFT\b|\bIFT\b/i],
