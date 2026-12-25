@@ -1,3 +1,5 @@
+import { isSoftwareRenderer } from '../../theme/render-capability.ts'
+
 export type FractalId =
   | 'mandelbrot'
   | 'julia'
@@ -83,6 +85,8 @@ const BAIL_R2 = BAIL_R * BAIL_R
 const SQRT13 = Math.sqrt(13)
 const LOG10_SQRT13 = 0.5 * Math.log10(13)
 const INIT_CHART_SCALE = 1.55
+const MAX_MACRO_CHART_SCALE = 1.65
+const MAX_BAKE_GENS = 5
 
 const HOME_POCKETS: Record<FractalId, { wx: number; wy: number; r: number }> = {
   mandelbrot: { wx: 0.35, wy: 0.0, r: 0.16 },
@@ -91,6 +95,16 @@ const HOME_POCKETS: Record<FractalId, { wx: number; wy: number; r: number }> = {
   newton: { wx: 1.0 / 1.35, wy: 0.0, r: 0.055 },
   apollonian: { wx: 0.0, wy: 0.0, r: 0.16 },
   mandelbox: { wx: 0.90, wy: 0.90, r: 0.06 },
+}
+
+export interface PeelFrame {
+  parentX: number
+  parentY: number
+  childX: number
+  childY: number
+  invPeelM: [number, number, number, number]
+  unpeelScale: number
+  emergency: boolean
 }
 
 export interface FractalCamera {
@@ -106,6 +120,7 @@ export interface FractalCamera {
   // 2x2 conformal chart Jacobian D(chart)/D(pScreen): [j00, j01, j10, j11]
   chartJ: [number, number, number, number]
   genOffset: number
+  peelStack: PeelFrame[]
 }
 
 function clamp(x: number, a: number, b: number): number {
@@ -119,6 +134,20 @@ function fract(x: number): number {
 function smoothstep(e0: number, e1: number, x: number): number {
   const t = clamp((x - e0) / (e1 - e0), 0, 1)
   return t * t * (3 - 2 * t)
+}
+
+export function fastSrgbGamma(x: number): number {
+  const c = clamp(x, 0, 1)
+  const s = Math.sqrt(c)
+  const q = Math.sqrt(s)
+  return (0.0159854 * q + 1.5737423 * s + 3.0876415 * (q * s)) / (1.0 + 3.4289003 * q + 0.2485992 * s)
+}
+
+export function fastGlow135(glow: number): number {
+  const g0 = Math.max(glow, 0)
+  const gs = Math.sqrt(g0)
+  const gq = Math.sqrt(gs)
+  return (g0 * (0.3834582 * gq + 1.1664578 * gs)) / (1.0 + 0.55 * gq)
 }
 
 // Period-4 symmetric triangle wave equal to identity on [-1, 1]
@@ -141,6 +170,17 @@ function fold01Deriv(t: number): number {
 function wrapMod4(u: number): number {
   const m = u - 4.0 * Math.floor((u + 2.0) * 0.25)
   return clamp(m, -2.0, 2.0)
+}
+
+function wrapSigned4(d: number): number {
+  return d - 4.0 * Math.round(d * 0.25)
+}
+
+function invMat2(m: readonly [number, number, number, number]): [number, number, number, number] | null {
+  const det = m[0] * m[3] - m[1] * m[2]
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-30) return null
+  const inv = 1 / det
+  return [m[3] * inv, -m[1] * inv, -m[2] * inv, m[0] * inv]
 }
 
 function splitDf64(val: number): [number, number] {
@@ -209,45 +249,36 @@ export function phaseAt(digits: Map<number, number>, k: number): number {
 }
 
 interface CpuStepResult {
+  branch: string
   dpx: number
+  resX: number
+  resY: number
   nextWx: number
   nextWy: number
-  J: [number, number, number, number]
   childScale: number
+  outEdge: number
+  outOpen: number
+  J: [number, number, number, number]
 }
 
-function triFoldDist(t: number): number {
-  const p = fract((t + 1.0) * 0.25)
-  return Math.min(p, 1.0 - p, Math.abs(p - 0.5))
-}
+const VIEWPORT_SAMPLES: readonly [number, number][] = [
+  [0, 0],
+  [-1.08, -0.56], [0, -0.56], [1.08, -0.56],
+  [-1.08, 0], [1.08, 0],
+  [-1.08, 0.56], [0, 0.56], [1.08, 0.56],
+  [-0.54, -0.28], [0.54, -0.28], [-0.54, 0.28], [0.54, 0.28],
+]
 
-function isTriViewportSafe(u: number, v: number, nextSc: number): boolean {
-  const margin = 0.36 * nextSc + 1e-13
-  return triFoldDist(u) > margin && triFoldDist(v) > margin
-}
-
-function isFold01ViewportSafe(u: number, v: number, nextSc: number, sc: number): boolean {
-  const vpUv = 0.36 * nextSc + 1e-13
-  const bandPad = sc >= 1.5e-12 ? 0.09 : 0.0
-  return (
-    u > bandPad + vpUv
-    && u < 1.0 - bandPad - vpUv
-    && Math.abs(u - 0.5) > vpUv
-    && v > vpUv
-    && v < 1.0 - vpUv
-    && Math.abs(v - 0.5) > vpUv
-  )
-}
-
-function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = wPx * 900): CpuStepResult {
+function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number): CpuStepResult {
   const hp = HOME_POCKETS[id]
 
   if (id === 'mandelbrot') {
     const span = 1.35
+    const cPx = span * wPx
     const cx = -0.65 + span * wx
     const cy = span * wy
-    const cPx = span * wPx
-    let zx = 0, zy = 0, dzx = 0, dzy = 0, escaped = false
+    let zx = 0, zy = 0, dzx = 0, dzy = 0, zOldX = 1e9, zOldY = 1e9
+    let pCheck = 8, pCnt = 0, trap = 1e6, ringTrap = 1e6, escaped = false, iter = 0
     for (let i = 0; i < 220; i++) {
       const ndx = 2 * (zx * dzx - zy * dzy) + 1
       const ndy = 2 * (zx * dzy + zy * dzx)
@@ -257,42 +288,78 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
       const nzy = 2 * zx * zy + cy
       zx = nzx
       zy = nzy
-      if (zx * zx + zy * zy > BAIL_R2) {
+      trap = Math.min(trap, Math.min(Math.abs(zx), Math.abs(zy)))
+      const r2i = zx * zx + zy * zy
+      ringTrap = Math.min(ringTrap, Math.abs(r2i - 0.35))
+      if (r2i > BAIL_R2) {
         escaped = true
+        iter = i
         break
       }
+      if (i >= 8) {
+        const zdx = zx - zOldX
+        const zdy = zy - zOldY
+        if (zdx * zdx + zdy * zdy < 1e-9) break
+        pCnt++
+        if (pCnt >= pCheck) {
+          zOldX = zx
+          zOldY = zy
+          pCnt = 0
+          if (pCheck < 64) pCheck *= 2
+        }
+      }
     }
+    const relief = clamp(Math.exp(-ringTrap * 6.5) * 0.60 + Math.exp(-trap * 14.0) * 0.45, 0, 1)
     if (!escaped) {
+      const inner = Math.exp(-trap * 7.5)
       const u = (wx - hp.wx) / hp.r
       const v = (wy - hp.wy) / hp.r
-      const childScale = 1 / hp.r
+      const su = triDeriv(u)
+      const sv = triDeriv(v)
       return {
-        dpx: isTriViewportSafe(u, v, sc * childScale) ? 1e6 : 0,
+        branch: `int:${su}:${sv}`,
+        dpx: 1e6,
+        resX: fract(0.68 + inner * 0.20),
+        resY: 0.10 + 0.24 * inner,
         nextWx: tri(u),
         nextWy: tri(v),
-        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale,
+        childScale: 6.25,
+        outEdge: 0,
+        outOpen: 1,
+        J: [su / hp.r, 0, 0, sv / hp.r],
       }
     }
     const r2 = zx * zx + zy * zy
-    const r = Math.sqrt(r2)
-    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-30)
-    const de = (0.5 * r * Math.log(r)) / dLen
-    const dpx = de / Math.max(cPx, 1e-30)
+    const r = Math.sqrt(Math.max(r2, 1.0001))
+    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-28)
+    const de = (0.5 * r * Math.log(Math.max(r, 1.0001))) / dLen
+    const dpx = de / Math.max(cPx, 1e-28)
+    const sm = iter + 1.0 - Math.log(Math.max(Math.log(r) / TAU, 1e-6)) / Math.log(2.0)
+    const bBlend = smoothstep(217.5, 219.8, sm)
+    const inner = Math.exp(-trap * 7.5)
+    const outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.92, dpx))
+    const u = clamp(Math.log(Math.max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0)
+    const v = fract((r2 > 1e-12 ? Math.atan2(zy, zx) : 0.0) / TAU)
+    const bandMask = smoothstep(0.0, 0.09, Math.min(u, 1.0 - u))
+    const outOpen = (1.0 - bBlend) * (smoothstep(18.0, 56.0, dpx) * bandMask) + bBlend
+    const extPhase = fract(sm * 0.036 + relief * 0.10)
+    const extGlow = clamp(0.32 * relief * Math.exp(-dpx * 0.04) + 0.34 * Math.exp(-trap * 9.0) + 0.36 * Math.exp(-dpx * 0.18), 0.0, 0.86)
     const kFactor = span / (TAU * r2)
     const ax = (dzx * zx + dzy * zy) * kFactor
     const ay = (dzy * zx - dzx * zy) * kFactor
-    const u = clamp(Math.log(r) / TAU - 1.0, 0.0, 1.0)
-    const v = fract(Math.atan2(zy, zx) / TAU)
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const childScale = (4 * span * (dLen / r)) / TAU
     return {
-      dpx: isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
-      nextWx: fold01(u),
-      nextWy: fold01(v),
+      branch: bBlend > 0 ? 'blend' : `ext:${iter}:${fu}:${fv}`,
+      dpx,
+      resX: extPhase * (1.0 - bBlend) + fract(0.68 + inner * 0.20) * bBlend,
+      resY: extGlow * (1.0 - bBlend) + (0.10 + 0.24 * inner) * bBlend,
+      nextWx: fold01(u) * (1.0 - bBlend) + tri((wx - hp.wx) / hp.r) * bBlend,
+      nextWy: fold01(v) * (1.0 - bBlend) + tri((wy - hp.wy) / hp.r) * bBlend,
+      childScale: ((4.0 * span * (dLen / r)) / TAU) * (1.0 - bBlend) + 6.25 * bBlend,
+      outEdge,
+      outOpen,
       J: [fu * ax, -fu * ay, fv * ay, fv * ax],
-      childScale,
     }
   }
 
@@ -300,9 +367,10 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
     const span = 1.45
     const zPx = span * wPx
     const cJx = -0.24, cJy = 0.655, kx = 0.046, ky = 0.019
-    let zx = span * wx, zy = span * wy, dzx = 1, dzy = 0, escaped = false
-    for (let i = 0; i < 150; i++) {
-      const r2 = Math.max(zx * zx + zy * zy, 1e-12)
+    let zx = span * wx, zy = span * wy, dzx = 1, dzy = 0, zOldX = 1e9, zOldY = 1e9
+    let pCheck = 8, pCnt = 0, poleTrap = 1e6, eyeTrap = 1e6, escaped = false, iter = 0
+    for (let i = 0; i < 140; i++) {
+      const r2 = Math.max(zx * zx + zy * zy, 1e-10)
       const invx = zx / r2
       const invy = -zy / r2
       const inv2x = invx * invx - invy * invy
@@ -317,42 +385,76 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
       const nzy = 2 * zx * zy + cJy + (kx * invy + ky * invx)
       zx = nzx
       zy = nzy
+      const lz = Math.hypot(zx, zy)
+      poleTrap = Math.min(poleTrap, lz)
+      eyeTrap = Math.min(eyeTrap, Math.abs(lz - 0.52))
       if (zx * zx + zy * zy > BAIL_R2) {
         escaped = true
+        iter = i
         break
       }
+      if (i >= 8) {
+        const zdx = zx - zOldX
+        const zdy = zy - zOldY
+        if (zdx * zdx + zdy * zdy < 1e-9) break
+        pCnt++
+        if (pCnt >= pCheck) {
+          zOldX = zx
+          zOldY = zy
+          pCnt = 0
+          if (pCheck < 64) pCheck *= 2
+        }
+      }
     }
+    const iris = Math.exp(-eyeTrap * 12.0)
     if (!escaped) {
       const u = (wx - hp.wx) / hp.r
       const v = (wy - hp.wy) / hp.r
-      const childScale = 1 / hp.r
+      const su = triDeriv(u)
+      const sv = triDeriv(v)
       return {
-        dpx: isTriViewportSafe(u, v, sc * childScale) ? 1e6 : 0,
+        branch: `int:${su}:${sv}`,
+        dpx: 1e6,
+        resX: fract(0.18 + iris * 0.42),
+        resY: 0.10 + 0.30 * iris,
         nextWx: tri(u),
         nextWy: tri(v),
-        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale,
+        childScale: 6.25,
+        outEdge: 0,
+        outOpen: 1,
+        J: [su / hp.r, 0, 0, sv / hp.r],
       }
     }
     const r2 = zx * zx + zy * zy
-    const r = Math.sqrt(r2)
-    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-30)
-    const de = (0.5 * r * Math.log(r)) / dLen
-    const dpx = de / Math.max(zPx, 1e-30)
+    const r = Math.sqrt(Math.max(r2, 1.0001))
+    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-28)
+    const de = (0.5 * r * Math.log(Math.max(r, 1.0001))) / dLen
+    const dpx = de / Math.max(zPx, 1e-28)
+    const sm = iter + 1.0 - Math.log(Math.max(Math.log(r) / TAU, 1e-6)) / Math.log(2.0)
+    const bBlend = smoothstep(137.5, 139.8, sm)
+    const outEdge = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx))
+    const u = clamp(Math.log(Math.max(r, 1.0001)) / TAU - 1.0, 0.0, 1.0)
+    const v = fract((r2 > 1e-12 ? Math.atan2(zy, zx) : 0.0) / TAU)
+    const bandMask = smoothstep(0.0, 0.09, Math.min(u, 1.0 - u))
+    const outOpen = (1.0 - bBlend) * (smoothstep(18.0, 56.0, dpx) * bandMask) + bBlend
+    const extGlow = clamp(Math.exp(-poleTrap * 8.0) * 0.40 + Math.exp(-eyeTrap * 12.0) * 0.32 + 0.30 * Math.exp(-dpx * 0.18), 0.0, 0.82)
+    const extPhase = fract(sm * 0.048 + extGlow * 0.22)
     const kFactor = span / (TAU * r2)
     const ax = (dzx * zx + dzy * zy) * kFactor
     const ay = (dzy * zx - dzx * zy) * kFactor
-    const u = clamp(Math.log(r) / TAU - 1.0, 0.0, 1.0)
-    const v = fract(Math.atan2(zy, zx) / TAU)
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const childScale = (4 * span * (dLen / r)) / TAU
     return {
-      dpx: isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
-      nextWx: fold01(u),
-      nextWy: fold01(v),
+      branch: bBlend > 0 ? 'blend' : `ext:${iter}:${fu}:${fv}`,
+      dpx,
+      resX: extPhase * (1.0 - bBlend) + fract(0.18 + iris * 0.42) * bBlend,
+      resY: extGlow * (1.0 - bBlend) + (0.10 + 0.30 * iris) * bBlend,
+      nextWx: fold01(u) * (1.0 - bBlend) + tri((wx - hp.wx) / hp.r) * bBlend,
+      nextWy: fold01(v) * (1.0 - bBlend) + tri((wy - hp.wy) / hp.r) * bBlend,
+      childScale: ((4.0 * span * (dLen / r)) / TAU) * (1.0 - bBlend) + 6.25 * bBlend,
+      outEdge,
+      outOpen,
       J: [fu * ax, -fu * ay, fv * ay, fv * ax],
-      childScale,
     }
   }
 
@@ -361,7 +463,8 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
     const cPx = span * wPx
     const cx = -1.758 + span * wx
     const cy = -0.028 - span * wy
-    let zx = 0, zy = 0, j00 = 0, j01 = 0, j10 = 0, j11 = 0, escaped = false, creaseHit = false
+    let zx = 0, zy = 0, j00 = 0, j01 = 0, j10 = 0, j11 = 0, zOldX = 1e9, zOldY = 1e9
+    let pCheck = 8, pCnt = 0, foldGlow = 0, minAxis = 1e6, creaseEdge = 0, escaped = false, iter = 0
     for (let i = 0; i < 160; i++) {
       const sxy = zx * zy >= 0 ? 1 : -1
       const nj00 = 2 * (zx * j00 - zy * j10) + span
@@ -372,10 +475,16 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
       j01 = nj01
       j10 = nj10
       j11 = nj11
-      const dLen = Math.max(Math.hypot(j00, j10) / span, 1)
-      if (i >= 2 && dLen * cPx < 0.08) {
-        const ma = Math.min(Math.abs(zx), Math.abs(zy))
-        if (ma / (dLen * cPx) < 12.0) creaseHit = true
+      const ma = Math.min(Math.abs(zx), Math.abs(zy))
+      const dLen = Math.max(Math.hypot(j00, j10) / span, 1.0)
+      if (i >= 2) {
+        minAxis = Math.min(minAxis, ma)
+        foldGlow += Math.exp(-14.0 * ma)
+        const lod = smoothstep(0.08, 0.02, dLen * cPx)
+        if (lod > 0.005) {
+          const cpx = (ma / dLen) / Math.max(cPx, 1e-28)
+          creaseEdge = Math.max(creaseEdge, 0.42 * lod * (1.0 - smoothstep(0.08, 0.78, cpx)))
+        }
       }
       const nzx = zx * zx - zy * zy + cx
       const nzy = 2 * Math.abs(zx * zy) + cy
@@ -383,42 +492,76 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
       zy = nzy
       if (zx * zx + zy * zy > BAIL_R2) {
         escaped = true
+        iter = i
         break
       }
+      if (i >= 8) {
+        const zdx = zx - zOldX
+        const zdy = zy - zOldY
+        if (zdx * zdx + zdy * zdy < 1e-9) break
+        pCnt++
+        if (pCnt >= pCheck) {
+          zOldX = zx
+          zOldY = zy
+          pCnt = 0
+          if (pCheck < 64) pCheck *= 2
+        }
+      }
     }
+    const sky = clamp(foldGlow * 0.036, 0, 0.62)
+    const hull = Math.exp(-minAxis * 20.0)
     if (!escaped) {
       const u = (wx - hp.wx) / hp.r
       const v = (wy - hp.wy) / hp.r
-      const childScale = 1 / hp.r
+      const su = triDeriv(u)
+      const sv = triDeriv(v)
       return {
-        dpx: isTriViewportSafe(u, v, sc * childScale) ? 1e6 : 0,
+        branch: `int:${su}:${sv}`,
+        dpx: 1e6,
+        resX: fract(0.08 + hull * 0.25),
+        resY: 0.10 + hull * 0.28,
         nextWx: tri(u),
         nextWy: tri(v),
-        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale,
+        childScale: 13.333333,
+        outEdge: 0,
+        outOpen: 1,
+        J: [su / hp.r, 0, 0, sv / hp.r],
       }
     }
     const r2 = zx * zx + zy * zy
-    const r = Math.sqrt(r2)
-    const dLen = Math.max(Math.hypot(j00, j10) / span, 1e-30)
-    const de = (0.5 * r * Math.log(r)) / dLen
-    const dpx = de / Math.max(cPx, 1e-30)
+    const r = Math.sqrt(Math.max(r2, 1.0001))
+    const dLen = Math.max(Math.hypot(j00, j10) / span, 1e-28)
+    const de = (0.5 * r * Math.log(Math.max(r, 1.0001))) / dLen
+    const dpx = de / Math.max(cPx, 1e-28)
+    const sm = iter + 1.0 - Math.log(Math.max(Math.log(r) / TAU, 1e-6)) / Math.log(2.0)
+    const bBlend = smoothstep(157.5, 159.8, sm)
+    const hullLine = (1.0 - bBlend) * (1.0 - smoothstep(0.05, 0.90, dpx))
+    const outEdge = clamp(Math.max(hullLine, creaseEdge * (1.0 - bBlend)), 0, 1)
+    const lr = Math.log(Math.max(r, 1.0001)) / Math.PI
+    const u = fract(lr)
+    const v = fract((r2 > 1e-12 ? Math.atan2(zy, zx) : 0.0) / Math.PI)
+    const bandMask = smoothstep(0.0, 0.09, Math.min(u, 1.0 - u))
+    const outOpen = (1.0 - bBlend) * (smoothstep(18.0, 56.0, dpx) * (1.0 - creaseEdge) * bandMask) + bBlend
+    const extPhase = fract(sm * 0.052 + sky * 0.15)
+    const extGlow = clamp(sky + 0.30 * Math.exp(-dpx * 0.18), 0, 0.80)
     const invPiR2 = 1 / (Math.PI * r2)
     const ux = (zx * j00 + zy * j10) * invPiR2
     const uy = (zx * j01 + zy * j11) * invPiR2
     const vx = (-zy * j00 + zx * j10) * invPiR2
     const vy = (-zy * j01 + zx * j11) * invPiR2
-    const u = fract(Math.log(r) / Math.PI)
-    const v = fract(Math.atan2(zy, zx) / Math.PI)
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const childScale = (4 * span * (dLen / r)) / Math.PI
     return {
-      dpx: !creaseHit && isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
-      nextWx: fold01(u),
-      nextWy: fold01(v),
+      branch: bBlend > 0 ? 'blend' : `ext:${iter}:${Math.floor(lr)}:${fu}:${fv}`,
+      dpx: creaseEdge > 0.05 ? 0 : dpx,
+      resX: extPhase * (1.0 - bBlend) + fract(0.08 + hull * 0.25) * bBlend,
+      resY: extGlow * (1.0 - bBlend) + (0.10 + hull * 0.28) * bBlend,
+      nextWx: fold01(u) * (1.0 - bBlend) + tri((wx - hp.wx) / hp.r) * bBlend,
+      nextWy: fold01(v) * (1.0 - bBlend) + tri((wy - hp.wy) / hp.r) * bBlend,
+      childScale: ((4.0 * span * (dLen / r)) / Math.PI) * (1.0 - bBlend) + 13.333333 * bBlend,
+      outEdge,
+      outOpen,
       J: [fu * ux, fu * uy, fv * vx, fv * vy],
-      childScale,
     }
   }
 
@@ -440,84 +583,105 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
     if (minD0 <= 0.11) {
       const u = (wx - roots[nearM][0] / span) / hp.r
       const v = (wy - roots[nearM][1] / span) / hp.r
-      const childScale = 1 / hp.r
+      const su = triDeriv(u)
+      const sv = triDeriv(v)
       return {
-        dpx: isTriViewportSafe(u, v, sc * childScale) ? (0.11 - minD0) / Math.max(zPx, 1e-30) : 0,
+        branch: `root:${nearM}:${su}:${sv}`,
+        dpx: (0.11 - minD0) / Math.max(zPx, 1e-28),
+        resX: fract(nearM * 0.25 + 0.10),
+        resY: 0.16,
         nextWx: tri(u),
         nextWy: tri(v),
-        J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-        childScale,
+        childScale: 18.181818,
+        outEdge: 0,
+        outOpen: smoothstep(0.11, 0.075, minD0),
+        J: [su / hp.r, 0, 0, sv / hp.r],
       }
     }
-    let zx = z0x, zy = z0y, dzx = 1, dzy = 0, hitRoot = -1, iter = 0
-    const convEps = 2 / (3 * BAIL_R)
+    let zx = z0x, zy = z0y, dzx = 1, dzy = 0, crossTrap = 1e6, hitRoot = -1, iter = 0
+    const convEps = 0.00124497
     const convEps2 = convEps * convEps
-    const ln075Inv = 1 / Math.log(4 / 3)
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 56; i++) {
       for (let m = 0; m < 4; m++) {
         const dx = zx - roots[m][0]
         const dy = zy - roots[m][1]
         if (dx * dx + dy * dy < convEps2) {
           hitRoot = m
+          iter = i
           break
         }
       }
       if (hitRoot >= 0) break
-      const lz2 = zx * zx + zy * zy
-      if (lz2 > 36.0) {
-        const lz = Math.sqrt(lz2)
-        const kJump = Math.floor(Math.log(lz / 6.0) * ln075Inv)
-        if (kJump > 0) {
-          const shrink = Math.pow(0.75, kJump)
-          zx *= shrink
-          zy *= shrink
-          dzx *= shrink
-          dzy *= shrink
-          iter += kJump
-        }
-      }
-      const lz = Math.sqrt(zx * zx + zy * zy)
-      if (lz < 1e-12) break
-      const ux = zx / lz, uy = zy / lz
-      const u2x = ux * ux - uy * uy, u2y = 2 * ux * uy
-      const u3x = u2x * ux - u2y * uy, u3y = u2x * uy + u2y * ux
-      const u4x = u2x * u2x - u2y * u2y, u4y = 2 * u2x * u2y
-      const invL3 = 1 / Math.max(lz * lz * lz, 1e-30)
-      const invL4 = invL3 / Math.max(lz, 1e-12)
-      const dfx = 0.75 * (1 - u4x * invL4), dfy = 0.75 * u4y * invL4
-      const ndzx = dfx * dzx - dfy * dzy, ndzy = dfx * dzy + dfy * dzx
+      const z2x = zx * zx - zy * zy
+      const z2y = 2 * zx * zy
+      const z3x = z2x * zx - z2y * zy
+      const z3y = z2x * zy + z2y * zx
+      const z4x = z2x * z2x - z2y * z2y
+      const z4y = 2 * z2x * z2y
+      const invD = Math.max(z4x * z4x + z4y * z4y, 1e-18)
+      const dfx = 0.75 * (1 - z4x / invD)
+      const dfy = 0.75 * (z4y / invD)
+      const ndzx = dfx * dzx - dfy * dzy
+      const ndzy = dfx * dzy + dfy * dzx
       dzx = ndzx
       dzy = ndzy
-      zx = 0.75 * zx + 0.25 * u3x * invL3
-      zy = 0.75 * zy - 0.25 * u3y * invL3
-      iter += 1
+      const numX = 3 * z4x + 1
+      const numY = 3 * z4y
+      const denX = 4 * z3x
+      const denY = 4 * z3y
+      const dd = Math.max(denX * denX + denY * denY, 1e-18)
+      zx = (numX * denX + numY * denY) / dd
+      zy = (numY * denX - numX * denY) / dd
+      crossTrap = Math.min(crossTrap, Math.min(Math.abs(zx), Math.abs(zy)))
     }
-    const minD0Gate = sc >= 1.5e-12 ? 0.28 + 1.4 * 1.35 * sc : 0.11 + 1.4 * 1.35 * sc
-    if (hitRoot < 0 || minD0 <= minD0Gate) {
-      return { dpx: 0, nextWx: 0, nextWy: 0, J: [1, 0, 0, 1], childScale: 1 }
+    if (hitRoot < 0) {
+      return {
+        branch: 'fail',
+        dpx: 0,
+        resX: 0.5,
+        resY: 0.48,
+        nextWx: 0,
+        nextWy: 0,
+        childScale: 1,
+        outEdge: 0.92,
+        outOpen: 0,
+        J: [1, 0, 0, 1],
+      }
     }
     const rx = roots[hitRoot][0], ry = roots[hitRoot][1]
     const dx = zx - rx, dy = zy - ry
     const dist2 = Math.max(dx * dx + dy * dy, 1e-36)
     const dist = Math.sqrt(dist2)
     const rStar = 2.0 / (3.0 * dist)
-    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-30)
-    const de = iter === 0 ? 0.55 : (0.5 * dist * Math.log(rStar)) / dLen
-    const dpx = Math.min(de / Math.max(zPx, 1e-30), (minD0 - 0.11) / Math.max(zPx, 1e-30))
-    const u = fract(Math.log(rStar) / TAU)
-    const v = fract((Math.atan2(ry, rx) - Math.atan2(dy, dx)) / TAU)
+    const dLen = Math.max(Math.hypot(dzx, dzy), 1e-28)
+    const de = iter < 0.5 ? 0.55 : (0.5 * dist * Math.log(Math.max(rStar, 1.0001))) / dLen
+    const dpx = Math.min(de / Math.max(zPx, 1e-28), Math.max(0, minD0 - 0.11) / Math.max(zPx, 1e-28))
+    const collar = smoothstep(0.11, 0.28, minD0)
+    const sm = iter + 1.0 - Math.log(Math.max(Math.log(Math.max(rStar, 1.0001)) / TAU, 1e-6)) / Math.log(2.0)
+    const lr = Math.log(Math.max(rStar, 1.0001)) / TAU
+    const u = fract(lr)
+    const bandMask = smoothstep(0.0, 0.09, Math.min(u, 1.0 - u))
+    const petalRib = collar * 0.22 * Math.exp(-Math.pow((fract(sm * 0.5) - 0.5) * 5.5, 2.0)) * smoothstep(2.0, 12.0, dpx)
+    const outEdge = collar * clamp(Math.max(1.0 - smoothstep(0.05, 0.92, dpx), petalRib), 0, 1)
+    const outOpen = smoothstep(8.0, 26.0, dpx) * collar * bandMask
+    const extGlow = clamp(Math.exp(-crossTrap * 10.0) * 0.30 + Math.exp(-dpx * 0.20) * 0.28, 0, 0.72)
+    const v = fract((hitRoot * 1.57079632679 - (dist2 > 1e-18 ? Math.atan2(dy, dx) : 0.0)) / TAU)
     const kFactor = -span / (TAU * dist2)
     const ax = (dzx * dx + dzy * dy) * kFactor
     const ay = (dzy * dx - dzx * dy) * kFactor
     const fu = fold01Deriv(u)
     const fv = fold01Deriv(v)
-    const childScale = (4 * span * (dLen / dist)) / TAU
     return {
-      dpx: isFold01ViewportSafe(u, v, sc * childScale, sc) ? dpx : 0,
+      branch: `ext:${hitRoot}:${iter}:${Math.floor(lr)}:${fu}:${fv}`,
+      dpx,
+      resX: fract(hitRoot * 0.25 + (0.10 * (1.0 - collar) + (fract(sm * 0.042) * 0.35 + 0.10) * collar)),
+      resY: 0.16 * (1.0 - collar) + extGlow * collar,
       nextWx: fold01(u),
       nextWy: fold01(v),
+      childScale: (4.0 * span * (dLen / dist)) / TAU,
+      outEdge,
+      outOpen,
       J: [fu * ax, -fu * ay, fv * ay, fv * ax],
-      childScale,
     }
   }
 
@@ -526,6 +690,8 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
     let py = tri(wy + 1.0)
     let m00 = triDeriv(wx + 1.0), m01 = 0, m10 = 0, m11 = triDeriv(wy + 1.0)
     let dr = 1.0
+    let trap = 1e6
+    let edge = 0.0
     let hitCrease = false
     for (let i = 0; i < 24; i++) {
       const fx = Math.abs(px) > 1.0 ? -1.0 : 1.0
@@ -541,8 +707,14 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
       m11 *= fy
       const r2 = Math.max(px * px + py * py, 1e-12)
       const r = Math.sqrt(r2)
-      const rimDpx = (r - Math.sqrt(1.30)) / Math.max(dr * wPx, 1e-30)
+      const lod = smoothstep(0.08, 0.015, dr * wPx)
+      const stepPx = Math.abs(r - 1.140175425) / Math.max(dr * wPx, 1e-24)
+      if (lod > 0.002) {
+        edge = Math.max(edge, lod * (1.0 - smoothstep(0.05, 0.90, stepPx)))
+      }
+      trap = Math.min(trap, r2)
       if (r2 >= 1.30) {
+        const rimDpx = (r - 1.140175425) / Math.max(dr * wPx, 1e-24)
         const qx = tri(px - 1.0)
         const qy = tri(py - 1.0)
         const sqx = triDeriv(px - 1.0)
@@ -551,13 +723,17 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
         const v = qy / hp.r
         const du = (triDeriv(u) / hp.r) * sqx
         const dv = (triDeriv(v) / hp.r) * sqy
-        const childScale = dr / hp.r
         return {
-          dpx: !hitCrease && isTriViewportSafe(u, v, sc * childScale) ? rimDpx : 0,
+          branch: `ap:${i}:${du > 0 ? 1 : -1}:${dv > 0 ? 1 : -1}`,
+          dpx: hitCrease ? 0 : rimDpx,
+          resX: fract(trap * 0.55 + i * 0.13),
+          resY: clamp(Math.exp(-trap * 2.0) * 0.44, 0, 0.66),
           nextWx: tri(u),
           nextWy: tri(v),
+          childScale: dr * 6.25,
+          outEdge: edge,
+          outOpen: smoothstep(6.0, 20.0, rimDpx) * (1.0 - edge),
           J: [du * m00, du * m01, dv * m10, dv * m11],
-          childScale,
         }
       }
       const k = 1.30 / r2
@@ -578,47 +754,158 @@ function stepOneGenCpu(id: FractalId, wx: number, wy: number, wPx: number, sc = 
       py *= k
       dr *= k
     }
-    return { dpx: 0, nextWx: 0, nextWy: 0, J: [1, 0, 0, 1], childScale: 1 }
+    return {
+      branch: 'fail',
+      dpx: 0,
+      resX: 0,
+      resY: 0,
+      nextWx: 0,
+      nextWy: 0,
+      childScale: 1,
+      outEdge: 1,
+      outOpen: 0,
+      J: [1, 0, 0, 1],
+    }
   }
 
   // mandelbox
   const scaleP0 = 2.45
   const p0x = scaleP0 * wx
   const p0y = scaleP0 * wy
-  let px = p0x, py = p0y, dr = scaleP0, minWallDpx = 1e6
+  let px = p0x, py = p0y, dr = scaleP0, trap = 1e6, axisTrap = 1e6, edge = 0, minWallDpx = 1e6
   for (let i = 0; i < 8; i++) {
+    const lod = smoothstep(0.08, 0.015, dr * wPx)
     const wallBox = Math.min(Math.abs(Math.abs(px) - 1), Math.abs(Math.abs(py) - 1))
     px = 2 * clamp(px, -1, 1) - px
     py = 2 * clamp(py, -1, 1) - py
     const r2 = px * px + py * py
     const r = Math.sqrt(Math.max(r2, 1e-10))
     const wallBall = Math.min(Math.abs(r - 0.5), Math.abs(r - 1.0))
-    const stepDpx = Math.min(wallBox, wallBall) / Math.max(dr * wPx, 1e-30)
+    const stepDpx = Math.min(wallBox, wallBall) / Math.max(dr * wPx, 1e-24)
     if (stepDpx < minWallDpx) minWallDpx = stepDpx
+    if (lod > 0.002) {
+      edge = Math.max(edge, lod * (1.0 - smoothstep(0.05, 0.88, stepDpx)))
+    }
     if (r2 < 0.25) {
       px *= 4
       py *= 4
       dr *= 4
     } else if (r2 < 1.0) {
-      px /= r2
-      py /= r2
-      dr /= r2
+      const inv = 1 / Math.max(r2, 1e-8)
+      px *= inv
+      py *= inv
+      dr *= inv
     }
     px = px * -1.82 + p0x
     py = py * -1.82 + p0y
     dr = dr * 1.82 + scaleP0
-    if (r2 > 256) break
+    const nextR2 = px * px + py * py
+    trap = Math.min(trap, nextR2)
+    axisTrap = Math.min(axisTrap, Math.min(Math.abs(px), Math.abs(py)))
+    if (nextR2 > 256) break
   }
   const u = (wx - hp.wx) / hp.r
   const v = (wy - hp.wy) / hp.r
-  const childScale = 1 / hp.r
+  const su = triDeriv(u)
+  const sv = triDeriv(v)
   return {
-    dpx: isTriViewportSafe(u, v, sc * childScale) ? minWallDpx : 0,
+    branch: `mb:${su}:${sv}`,
+    dpx: minWallDpx,
+    resX: fract(trap * 0.48 + axisTrap * 0.18),
+    resY: clamp(Math.exp(-Math.abs(trap - 0.34) * 9.0) * 0.42 + Math.exp(-axisTrap * 12.0) * 0.28, 0, 0.74),
     nextWx: tri(u),
     nextWy: tri(v),
-    J: [triDeriv(u) / hp.r, 0, 0, triDeriv(v) / hp.r],
-    childScale,
+    childScale: 16.666667,
+    outEdge: edge,
+    outOpen: smoothstep(8.0, 24.0, minWallDpx) * (1.0 - edge),
+    J: [su / hp.r, 0, 0, sv / hp.r],
   }
+}
+
+function evalBakeAt(
+  id: FractalId,
+  chartX: number,
+  chartY: number,
+  chartJ: readonly [number, number, number, number],
+  genOffset: number,
+  psx: number,
+  psy: number,
+  cssH = 900,
+): [number, number, number, number] {
+  const dWx = chartJ[0] * psx + chartJ[1] * psy
+  const dWy = chartJ[2] * psx + chartJ[3] * psy
+  let wx = tri(chartX + dWx)
+  let wy = tri(chartY + dWy)
+  let wPx = chartScaleOf(chartJ) / cssH
+  let pvx = 0, pvy = 0, wSq = 0, wSum = 0, accGlow = 0, edgeU = 0, basinGate = 1.0
+  for (let gen = 0; gen < MAX_BAKE_GENS; gen++) {
+    const genLod = gen === 0 ? 1.0 : smoothstep(0.068, 0.014, wPx)
+    if (genLod <= 0.002 || basinGate <= 0.002) break
+    const r = stepOneGenCpu(id, wx, wy, wPx)
+    const nextWpx = wPx * r.childScale
+    const nextLod = gen === MAX_BAKE_GENS - 1 ? 0.0 : smoothstep(0.068, 0.014, nextWpx)
+    const handoff = 1.0 - nextLod * r.outOpen
+    const effColorW = genLod * basinGate * Math.max(handoff, r.outEdge)
+    const effEdge = genLod * basinGate * r.outEdge
+    const a = TAU * fract(r.resX + (gen + genOffset) * 0.17)
+    pvx += effColorW * Math.cos(a)
+    pvy += effColorW * Math.sin(a)
+    wSq += effColorW * effColorW
+    wSum += effColorW
+    accGlow += effColorW * r.resY
+    edgeU = 1.0 - (1.0 - edgeU) * (1.0 - clamp(effEdge, 0, 0.96))
+    basinGate *= r.outOpen
+    wx = r.nextWx
+    wy = r.nextWy
+    wPx = nextWpx
+  }
+  const invL2 = 1.0 / Math.max(Math.sqrt(wSq), 1e-4)
+  const invL1 = 1.0 / Math.max(wSum, 1e-4)
+  const pnx = clamp(pvx * invL2 * 0.78, -1, 1)
+  const pny = clamp(pvy * invL2 * 0.78, -1, 1)
+  return [
+    clamp(pnx * 0.5 + 0.5, 0, 1) * 255,
+    clamp(pny * 0.5 + 0.5, 0, 1) * 255,
+    clamp(edgeU, 0, 0.96) * 255,
+    clamp(accGlow * invL1, 0, 0.88) * 255,
+  ]
+}
+
+export function evaluateFractalBakeSample(
+  cam: FractalCamera,
+  psx: number,
+  psy: number,
+  cssH = 900,
+): [number, number, number, number] {
+  return evalBakeAt(cam.fractalId, cam.chartX, cam.chartY, cam.chartJ, cam.genOffset, psx, psy, cssH)
+}
+
+function maxViewportBakeDiff(
+  id: FractalId,
+  xA: number,
+  yA: number,
+  jA: readonly [number, number, number, number],
+  gA: number,
+  xB: number,
+  yB: number,
+  jB: readonly [number, number, number, number],
+  gB: number,
+  limit = Infinity,
+  cssH = 900,
+): number {
+  let maxD = 0
+  for (const [psx, psy] of VIEWPORT_SAMPLES) {
+    const a = evalBakeAt(id, xA, yA, jA, gA, psx, psy, cssH)
+    const b = evalBakeAt(id, xB, yB, jB, gB, psx, psy, cssH)
+    for (let k = 0; k < 4; k++) {
+      const d = Math.abs(a[k] - b[k])
+      if (d > maxD) {
+        maxD = d
+        if (maxD > limit) return maxD
+      }
+    }
+  }
+  return maxD
 }
 
 function nextChartJac(
@@ -635,54 +922,125 @@ function jacDetRatio(J: readonly [number, number, number, number]): number {
   return Math.abs(J[0] * J[3] - J[1] * J[2]) / Math.max(J[0] * J[0] + J[2] * J[2], 1e-30)
 }
 
-function tryPeelAt(cam: FractalCamera, id: FractalId, x: number, y: number, sc: number, minDpx: number): boolean {
-  const step = stepOneGenCpu(id, tri(x), tri(y), sc / 900, sc)
-  const nextSc = sc * step.childScale
-  if (Number.isFinite(nextSc) && step.dpx > minDpx && nextSc <= 1.25 && nextSc > sc * 1.05) {
-    const nextJ = nextChartJac(cam, step, x, y)
-    if (jacDetRatio(nextJ) < (sc < 1e-12 ? 0.01 : 0.12)) return false
-    cam.chartX = wrapMod4(step.nextWx)
-    cam.chartY = wrapMod4(step.nextWy)
-    cam.chartJ = nextJ
-    cam.genOffset += 1
-    return true
+function trySeamlessPeel(cam: FractalCamera, id: FractalId): boolean {
+  const sc = chartScaleOf(cam.chartJ)
+  const wPx = sc / 600
+  const cStep = stepOneGenCpu(id, tri(cam.chartX), tri(cam.chartY), wPx)
+  if (cStep.outOpen < 0.999 || cStep.outEdge > 0.001) return false
+  const nextSc = sc * cStep.childScale
+  if (!Number.isFinite(nextSc) || nextSc > 0.42 || nextSc <= sc * 1.05) return false
+  const peelM = mulMat2(cStep.J, [triDeriv(cam.chartX), 0, 0, triDeriv(cam.chartY)])
+  const nextJ = mulMat2(peelM, cam.chartJ)
+  if (jacDetRatio(nextJ) < 0.12) return false
+  const invPeelM = invMat2(peelM)
+  if (!invPeelM) return false
+  const nextX = wrapMod4(cStep.nextWx)
+  const nextY = wrapMod4(cStep.nextWy)
+  const childPx = chartScaleOf(nextJ) / 1080
+  for (let i = 1; i < VIEWPORT_SAMPLES.length; i++) {
+    const [psx, psy] = VIEWPORT_SAMPLES[i]
+    const dWx = cam.chartJ[0] * psx + cam.chartJ[1] * psy
+    const dWy = cam.chartJ[2] * psx + cam.chartJ[3] * psy
+    const s = stepOneGenCpu(id, tri(cam.chartX + dWx), tri(cam.chartY + dWy), wPx)
+    if (s.branch !== cStep.branch || s.outOpen < 0.999 || s.outEdge > 0.001) return false
+    const predWx = tri(nextX + nextJ[0] * psx + nextJ[1] * psy)
+    const predWy = tri(nextY + nextJ[2] * psx + nextJ[3] * psy)
+    if (Math.hypot(s.nextWx - predWx, s.nextWy - predWy) / Math.max(childPx, 1e-30) > 0.35) return false
   }
-  return false
+  if (maxViewportBakeDiff(id, cam.chartX, cam.chartY, cam.chartJ, cam.genOffset, nextX, nextY, nextJ, cam.genOffset + 1, 1.5, 900) > 1.5) {
+    return false
+  }
+  cam.peelStack.push({
+    parentX: cam.chartX,
+    parentY: cam.chartY,
+    childX: nextX,
+    childY: nextY,
+    invPeelM,
+    unpeelScale: chartScaleOf(nextJ) * 0.9999,
+    emergency: false,
+  })
+  cam.chartX = nextX
+  cam.chartY = nextY
+  cam.chartJ = nextJ
+  cam.genOffset += 1
+  return true
 }
 
-function rebalanceCameraChart(cam: FractalCamera, id: FractalId = cam.fractalId): void {
-  const hp = HOME_POCKETS[id]
-  // Un-peel when zooming OUT (`chartScale > 1.35`): seamlessly embed inside parent home pocket
-  for (let guard = 0; guard < 12; guard++) {
-    const sc = chartScaleOf(cam.chartJ)
-    if (sc <= 1.35) break
-    const sx = triDeriv(cam.chartX)
-    const sy = triDeriv(cam.chartY)
-    cam.chartX = wrapMod4(hp.wx + hp.r * tri(cam.chartX))
-    cam.chartY = wrapMod4(hp.wy + hp.r * tri(cam.chartY))
-    cam.chartJ = [
-      hp.r * sx * cam.chartJ[0],
-      hp.r * sx * cam.chartJ[1],
-      hp.r * sy * cam.chartJ[2],
-      hp.r * sy * cam.chartJ[3],
-    ]
-    cam.genOffset -= 1
+function tryEmergencyFloorPeel(cam: FractalCamera, id: FractalId, x: number, y: number, sc: number, minDpx: number): boolean {
+  const step = stepOneGenCpu(id, tri(x), tri(y), sc / 900)
+  const nextSc = sc * step.childScale
+  if (!Number.isFinite(nextSc) || step.dpx <= minDpx || nextSc > 1.25 || nextSc <= sc * 1.05) return false
+  const peelM = mulMat2(step.J, [triDeriv(x), 0, 0, triDeriv(y)])
+  const nextJ = mulMat2(peelM, cam.chartJ)
+  if (jacDetRatio(nextJ) < (sc < 1e-12 ? 0.01 : 0.12)) return false
+  const invPeelM = invMat2(peelM)
+  if (!invPeelM) return false
+  const nextX = wrapMod4(step.nextWx)
+  const nextY = wrapMod4(step.nextWy)
+  cam.peelStack.push({
+    parentX: x,
+    parentY: y,
+    childX: nextX,
+    childY: nextY,
+    invPeelM,
+    unpeelScale: chartScaleOf(nextJ) * 0.9999,
+    emergency: true,
+  })
+  cam.chartX = nextX
+  cam.chartY = nextY
+  cam.chartJ = nextJ
+  cam.genOffset += 1
+  return true
+}
+
+function rebalanceCameraChart(
+  cam: FractalCamera,
+  mode: 'in' | 'out' | 'pan' = 'pan',
+  id: FractalId = cam.fractalId,
+): void {
+  if (mode === 'out') {
+    for (let guard = 0; guard < 12 && cam.peelStack.length > 0; guard++) {
+      const sc = chartScaleOf(cam.chartJ)
+      const top = cam.peelStack[cam.peelStack.length - 1]
+      if (sc < top.unpeelScale) break
+      const dx = wrapSigned4(cam.chartX - top.childX)
+      const dy = wrapSigned4(cam.chartY - top.childY)
+      const candX = wrapMod4(top.parentX + top.invPeelM[0] * dx + top.invPeelM[1] * dy)
+      const candY = wrapMod4(top.parentY + top.invPeelM[2] * dx + top.invPeelM[3] * dy)
+      const candJ = mulMat2(top.invPeelM, cam.chartJ)
+      if (!top.emergency) {
+        const diff = maxViewportBakeDiff(id, cam.chartX, cam.chartY, cam.chartJ, cam.genOffset, candX, candY, candJ, cam.genOffset - 1, 4.0, 900)
+        if (diff > 4.0) {
+          cam.peelStack.length = 0
+          break
+        }
+      }
+      cam.peelStack.pop()
+      cam.chartX = candX
+      cam.chartY = candY
+      cam.chartJ = candJ
+      cam.genOffset -= 1
+    }
+    return
   }
 
-  // Peel when zooming IN inside any smooth basin/bulb/circle or approach df64 precision ceiling
   for (let guard = 0; guard < 12; guard++) {
     const sc = chartScaleOf(cam.chartJ)
-    if (sc >= 0.04) break
-    const peelThresh = sc < 9e-13 ? 120 : 1050
-    if (tryPeelAt(cam, id, cam.chartX, cam.chartY, sc, peelThresh)) {
+    if (sc >= 0.42) break
+    if (trySeamlessPeel(cam, id)) {
       continue
     }
-    // Near the df64 precision floor (< 3.5e-12), guide chart smoothly uphill in 2D into the deepest peelable pocket
+    // Near the df64 precision floor (< 3.5e-12), guide chart uphill into the deepest peelable pocket
     if (sc < 3.5e-12) {
+      const peelThresh = sc < 9e-13 ? 40 : 180
+      if (tryEmergencyFloorPeel(cam, id, cam.chartX, cam.chartY, sc, peelThresh)) {
+        continue
+      }
       const radii = sc < 6.5e-13 ? [1.6, 4, 16, 64, 256, 1024, 4096] : sc < 9e-13 ? [1.6, 4] : [0.18]
       let peeled = false
       for (const mult of radii) {
         const rProbe = mult * sc
+        const thresh = mult > 2 ? 12 : peelThresh
         let bestScore = -1
         let bestX = cam.chartX
         let bestY = cam.chartY
@@ -690,9 +1048,8 @@ function rebalanceCameraChart(cam: FractalCamera, id: FractalId = cam.fractalId)
           const ang = (k * Math.PI) / 4
           const tx = wrapMod4(cam.chartX + Math.cos(ang) * rProbe)
           const ty = wrapMod4(cam.chartY + Math.sin(ang) * rProbe)
-          const probe = stepOneGenCpu(id, tri(tx), tri(ty), sc / 900, sc)
+          const probe = stepOneGenCpu(id, tri(tx), tri(ty), sc / 900)
           const pNextSc = sc * probe.childScale
-          const thresh = mult > 2 ? 20 : peelThresh
           if (
             Number.isFinite(pNextSc)
             && probe.dpx > thresh
@@ -706,7 +1063,7 @@ function rebalanceCameraChart(cam: FractalCamera, id: FractalId = cam.fractalId)
             bestY = ty
           }
         }
-        if (bestScore > 0 && tryPeelAt(cam, id, bestX, bestY, sc, mult > 2 ? 20 : peelThresh)) {
+        if (bestScore > 0 && tryEmergencyFloorPeel(cam, id, bestX, bestY, sc, thresh)) {
           peeled = true
           break
         }
@@ -735,6 +1092,7 @@ export function createCamera(
     chartY: wrapMod4(initY),
     chartJ: [initScale, 0, 0, initScale],
     genOffset: 0,
+    peelStack: [],
   }
   addScaledBalanced(cam.digitsX, 0, initX)
   addScaledBalanced(cam.digitsY, 0, initY)
@@ -750,7 +1108,7 @@ export function panCamera(cam: FractalCamera, du: number, dv: number): void {
   const dy = cam.chartJ[2] * du + cam.chartJ[3] * dv
   cam.chartX = wrapMod4(cam.chartX + dx)
   cam.chartY = wrapMod4(cam.chartY + dy)
-  rebalanceCameraChart(cam)
+  rebalanceCameraChart(cam, 'pan')
 }
 
 function relaxChartConformal(
@@ -788,7 +1146,14 @@ function relaxChartConformal(
 
 export function zoomCameraAt(cam: FractalCamera, px: number, py: number, deltaZ: number): void {
   if (!deltaZ || !Number.isFinite(deltaZ)) return
-  const s = Math.pow(SQRT13, -deltaZ)
+  let dz = deltaZ
+  if (dz < 0 && cam.peelStack.length === 0) {
+    const maxRatio = MAX_MACRO_CHART_SCALE / Math.max(chartScaleOf(cam.chartJ), 1e-30)
+    if (maxRatio <= 1.000001) return
+    const minDz = -Math.log(maxRatio) / Math.log(SQRT13)
+    if (dz < minDz) dz = minDz
+  }
+  const s = Math.pow(SQRT13, -dz)
   const factor = 1 - s
   const scaleAtLevel = Math.pow(SQRT13, -cam.frac)
   addScaledBalanced(cam.digitsX, cam.level, px * factor * scaleAtLevel)
@@ -799,15 +1164,15 @@ export function zoomCameraAt(cam: FractalCamera, px: number, py: number, deltaZ:
   cam.chartX = wrapMod4(cam.chartX + dx)
   cam.chartY = wrapMod4(cam.chartY + dy)
   cam.chartJ = [cam.chartJ[0] * s, cam.chartJ[1] * s, cam.chartJ[2] * s, cam.chartJ[3] * s]
-  if (cam.fractalId === 'burning-ship') {
-    cam.chartJ = relaxChartConformal(cam.chartJ, 1 - Math.exp(-0.28 * Math.abs(deltaZ)))
+  if (cam.fractalId === 'burning-ship' && (chartScaleOf(cam.chartJ) < 1e-11 || jacDetRatio(cam.chartJ) < 0.20)) {
+    cam.chartJ = relaxChartConformal(cam.chartJ, 1 - Math.exp(-0.28 * Math.abs(dz)))
   }
 
-  const f = cam.frac + deltaZ
+  const f = cam.frac + dz
   const step = Math.floor(f)
   cam.level += step
   cam.frac = f - step
-  rebalanceCameraChart(cam)
+  rebalanceCameraChart(cam, dz > 0 ? 'in' : 'out')
 }
 
 export function formatMagnification(cam: FractalCamera): string {
@@ -1778,7 +2143,7 @@ const BAKE_MAIN = `
     float edgeU = 0.0;
     float basinGate = 1.0;
 
-    for (int gen = 0; gen < 3; gen++) {
+    for (int gen = 0; gen < 5; gen++) {
       float genLod = (gen == 0) ? 1.0 : smoothstep(0.068, 0.014, wPx);
       if (genLod <= 0.002 || basinGate <= 0.002) break;
       vec2 nextW = vec2(0.0);
@@ -1787,7 +2152,7 @@ const BAKE_MAIN = `
       float gOpen = 0.0;
       vec4 res = stepGen(wx, wPx, nextW, childScale, gEdge, gOpen);
       float nextWpx = wPx * childScale;
-      float nextLod = smoothstep(0.068, 0.014, nextWpx);
+      float nextLod = (gen == 4) ? 0.0 : smoothstep(0.068, 0.014, nextWpx);
       float handoff = 1.0 - nextLod * gOpen;
       float effColorW = genLod * basinGate * max(handoff, gEdge);
       float effEdge = genLod * basinGate * gEdge;
@@ -1833,18 +2198,21 @@ const BAKE_MAIN_DEEP = `
     float edgeU = 0.0;
     float basinGate = 1.0;
 
-    for (int gen = 0; gen < 3; gen++) {
+    for (int gen = 0; gen < 5; gen++) {
       float genLod = (gen == 0) ? 1.0 : smoothstep(0.068, 0.014, wPx);
       if (genLod <= 0.002 || basinGate <= 0.002) break;
       vec2 nextW = vec2(0.0);
       float childScale = 1.0;
       float gEdge = 0.0;
       float gOpen = 0.0;
-      vec4 res = (gen == 0)
-        ? stepGenDf(wPx, dW, nextW, childScale, gEdge, gOpen)
-        : stepGen(wx, wPx, nextW, childScale, gEdge, gOpen);
+      vec4 res;
+      if (gen == 0) {
+        res = stepGenDf(wPx, dW, nextW, childScale, gEdge, gOpen);
+      } else {
+        res = stepGen(wx, wPx, nextW, childScale, gEdge, gOpen);
+      }
       float nextWpx = wPx * childScale;
-      float nextLod = smoothstep(0.068, 0.014, nextWpx);
+      float nextLod = (gen == 4) ? 0.0 : smoothstep(0.068, 0.014, nextWpx);
       float handoff = 1.0 - nextLod * gOpen;
       float effColorW = genLod * basinGate * max(handoff, gEdge);
       float effEdge = genLod * basinGate * gEdge;
@@ -1893,7 +2261,10 @@ const SCREEN_FRAG = `
       -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
       -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
     );
-    return pow(clamp(lin, 0.0, 1.0), vec3(0.45454545));
+    vec3 c = clamp(lin, 0.0, 1.0);
+    vec3 sr = sqrt(c);
+    vec3 qr = sqrt(sr);
+    return (0.0159854 * qr + 1.5737423 * sr + 3.0876415 * (qr * sr)) / (1.0 + 3.4289003 * qr + 0.2485992 * sr);
   }
 
   void main() {
@@ -1908,11 +2279,15 @@ const SCREEN_FRAG = `
     float L;
     float rawC;
     if (uIsLight > 0.5) {
-      float g = pow(max(glow, 0.0), 1.35);
+      float g0 = max(glow, 0.0);
+      float gs = sqrt(g0);
+      float gq = sqrt(gs);
+      float g = (g0 * (0.3834582 * gq + 1.1664578 * gs)) / (1.0 + 0.55 * gq);
       L = 0.968 - 0.055 * g - 0.205 * edge;
       rawC = 0.012 + 0.054 * g + 0.088 * edge;
     } else {
-      float g = pow(max(glow, 0.0), 1.25) * (0.45 + 0.55 * coherence);
+      float g0 = max(glow, 0.0);
+      float g = (g0 * sqrt(sqrt(g0))) * (0.45 + 0.55 * coherence);
       L = 0.10 + 0.24 * g + 0.56 * edge;
       rawC = 0.022 + 0.095 * g + 0.092 * edge * (1.0 - 0.32 * edge);
     }
@@ -1972,9 +2347,12 @@ export class FractalStageEngine {
   private dirty = true
   private isMoving = false
   private paused = false
+  private scrollPaused = false
+  private software = false
   private reducedMotion = false
   private adaptiveScale = 1.0
   private hasEmittedReady = false
+  private usingDf = false
 
   private velX = 0
   private velY = 0
@@ -1987,14 +2365,17 @@ export class FractalStageEngine {
   private rafId = 0
   private lastTs = 0
   private lastScreenTs = 0
+  private lastRenderMs = 2
   private wasDirtyLastFrame = false
   private settleTimer: number | undefined
+  private idleTimer: number | undefined
   private prewarmTimer: number | undefined
   private destroyed = false
   private motionMedia: MediaQueryList | undefined
   private onMotionChangeBound: () => void
   private onResizeBound: () => void
   private onVisibilityBound: () => void
+  private tickBound: (now: number) => void
 
   constructor(canvas: HTMLCanvasElement, callbacks: FractalEngineCallbacks = {}) {
     this.canvas = canvas
@@ -2003,7 +2384,8 @@ export class FractalStageEngine {
       FRACTAL_DEFS.map(def => [def.id, createCamera(def.initX, def.initY, def.id, def.initScale)]),
     ) as Record<FractalId, FractalCamera>
 
-    this.gl = canvas.getContext('webgl', { antialias: false, alpha: false })
+    this.gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' })
+    this.software = isSoftwareRenderer(this.gl)
     if (this.gl) {
       const gl = this.gl
       this.quadBuf = gl.createBuffer()
@@ -2023,6 +2405,8 @@ export class FractalStageEngine {
     this.reducedMotion = Boolean(this.motionMedia?.matches)
     this.onMotionChangeBound = () => {
       this.reducedMotion = Boolean(this.motionMedia?.matches)
+      if (this.reducedMotion) this.clearIdleTimer()
+      else this.scheduleIdleTick()
     }
     this.motionMedia?.addEventListener?.('change', this.onMotionChangeBound)
 
@@ -2030,15 +2414,19 @@ export class FractalStageEngine {
       this.markDirty(false)
     }
     this.onVisibilityBound = () => {
-      if (!document.hidden && !this.paused && !this.destroyed) {
+      if (document.hidden) {
+        this.clearIdleTimer()
+      } else if (!this.paused && !this.destroyed) {
         this.lastTs = performance.now()
+        this.ensureLoop()
       }
     }
+    this.tickBound = now => this.tick(now)
     window.addEventListener('resize', this.onResizeBound)
     document.addEventListener('visibilitychange', this.onVisibilityBound)
 
     this.lastTs = performance.now()
-    this.startLoop()
+    this.ensureLoop()
   }
 
   private compileShader(type: number, src: string): WebGLShader | null {
@@ -2130,16 +2518,26 @@ export class FractalStageEngine {
 
   private schedulePrewarm() {
     window.clearTimeout(this.prewarmTimer)
-    if (this.destroyed || this.paused) return
+    if (this.destroyed || this.paused || this.software) return
     const nextDef = FRACTAL_DEFS.find(def => !this.bakeCache[def.id])
-    if (!nextDef) return
-    this.prewarmTimer = window.setTimeout(() => {
-      if (this.destroyed || this.paused) return
-      if (!this.isMoving && !this.dirty) {
-        this.getBakeProgram(nextDef.id, false)
-      }
-      this.schedulePrewarm()
-    }, 110)
+    if (nextDef) {
+      this.prewarmTimer = window.setTimeout(() => {
+        if (this.destroyed || this.paused || this.software) return
+        if (!this.isMoving && !this.dirty) {
+          this.getBakeProgram(nextDef.id, false)
+        }
+        this.schedulePrewarm()
+      }, 110)
+      return
+    }
+    if (!this.deepBakeCache[this.activeId]) {
+      this.prewarmTimer = window.setTimeout(() => {
+        if (this.destroyed || this.paused || this.software) return
+        if (!this.isMoving && !this.dirty) {
+          this.getBakeProgram(this.activeId, true)
+        }
+      }, 110)
+    }
   }
 
   private ensureFboSize(w: number, h: number) {
@@ -2154,6 +2552,44 @@ export class FractalStageEngine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
+  private clearIdleTimer() {
+    if (this.idleTimer !== undefined) {
+      window.clearTimeout(this.idleTimer)
+      this.idleTimer = undefined
+    }
+  }
+
+  private isInteracting(): boolean {
+    return this.dirty
+      || this.zoomAnim !== null
+      || Math.abs(this.velX) > 1e-4
+      || Math.abs(this.velY) > 1e-4
+      || !this.hasEmittedReady
+  }
+
+  private scheduleIdleTick() {
+    this.clearIdleTimer()
+    if (this.destroyed || this.paused || this.scrollPaused || this.reducedMotion || document.hidden || this.rafId) return
+    const delay = this.software
+      ? Math.round(clamp(this.lastRenderMs * 10, 180, 500))
+      : 80
+    this.idleTimer = window.setTimeout(() => {
+      this.idleTimer = undefined
+      if (this.destroyed || this.paused || this.scrollPaused || this.reducedMotion || document.hidden) return
+      if (!this.rafId) {
+        this.rafId = requestAnimationFrame(this.tickBound)
+      }
+    }, delay)
+  }
+
+  private ensureLoop() {
+    if (this.destroyed || this.paused || document.hidden) return
+    this.clearIdleTimer()
+    if (!this.rafId) {
+      this.rafId = requestAnimationFrame(this.tickBound)
+    }
+  }
+
   public markDirty(moving: boolean) {
     this.dirty = true
     if (moving) {
@@ -2163,13 +2599,16 @@ export class FractalStageEngine {
         if (this.destroyed) return
         this.isMoving = false
         this.dirty = true
+        this.ensureLoop()
       }, 95)
     }
+    this.ensureLoop()
   }
 
   public setFractal(id: FractalId) {
     if (id !== this.activeId) {
       this.activeId = id
+      this.usingDf = false
       this.colorShift = (this.colorShift + 1 / 6) % 100
       this.velX = 0
       this.velY = 0
@@ -2192,6 +2631,7 @@ export class FractalStageEngine {
     if (this.paused === paused) return
     this.paused = paused
     if (paused) {
+      this.clearIdleTimer()
       cancelAnimationFrame(this.rafId)
       this.rafId = 0
     } else if (!this.destroyed) {
@@ -2200,13 +2640,26 @@ export class FractalStageEngine {
         this.bakeField()
         this.renderScreen()
       }
-      this.startLoop()
+      this.ensureLoop()
+    }
+  }
+
+  public setScrollPaused(paused: boolean) {
+    if (this.scrollPaused === paused) return
+    this.scrollPaused = paused
+    if (paused) {
+      this.clearIdleTimer()
+    } else if (!this.destroyed && !this.paused && !document.hidden) {
+      this.lastTs = performance.now()
+      if (this.isInteracting()) this.ensureLoop()
+      else this.scheduleIdleTick()
     }
   }
 
   public setVelocity(vx: number, vy: number) {
     this.velX = vx
     this.velY = vy
+    if (Math.abs(vx) > 1e-4 || Math.abs(vy) > 1e-4) this.ensureLoop()
   }
 
   public panByPixels(dx: number, dy: number, viewHeight: number) {
@@ -2236,6 +2689,7 @@ export class FractalStageEngine {
     }
     const existing = this.zoomAnim ? this.zoomAnim.remaining : 0
     this.zoomAnim = { px: 0, py: 0, remaining: existing + deltaZ }
+    this.ensureLoop()
   }
 
   public animateZoomAt(clientX: number, clientY: number, rect: DOMRect, totalDeltaZ: number) {
@@ -2248,11 +2702,13 @@ export class FractalStageEngine {
     const px = (clientX - rect.left - rect.width * 0.5) / h
     const py = -(clientY - rect.top - rect.height * 0.5) / h
     this.zoomAnim = { px, py, remaining: totalDeltaZ }
+    this.ensureLoop()
   }
 
   public resetCurrent(syncRedraw = false) {
     const def = FRACTAL_DEF_MAP[this.activeId]
     this.cameras[this.activeId] = createCamera(def.initX, def.initY, this.activeId, def.initScale)
+    this.usingDf = false
     this.velX = 0
     this.velY = 0
     this.zoomAnim = null
@@ -2289,7 +2745,7 @@ export class FractalStageEngine {
     const cssH = Math.max(rect.height, this.canvas.clientHeight, 2)
     const isMobile = this.isCoarseOrMobile()
     const devDpr = (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1
-    const fullDpr = Math.min(devDpr, isMobile ? 1.65 : 2.0)
+    const fullDpr = this.software ? 1.0 : Math.min(devDpr, isMobile ? 1.65 : 2.0)
 
     const fullW = Math.max(2, Math.round(cssW * fullDpr))
     const fullH = Math.max(2, Math.round(cssH * fullDpr))
@@ -2299,7 +2755,7 @@ export class FractalStageEngine {
     }
     this.ensureFboSize(fullW, fullH)
 
-    const moveRatio = this.isMoving ? (isMobile ? 0.58 : 0.72) * this.adaptiveScale : 1.0
+    const moveRatio = this.isMoving ? (this.software ? 0.52 : (isMobile ? 0.58 : 0.72)) * this.adaptiveScale : 1.0
     const bw = Math.max(2, Math.min(fullW, Math.round(fullW * moveRatio)))
     const bh = Math.max(2, Math.min(fullH, Math.round(fullH * moveRatio)))
     this.bakeW = bw
@@ -2307,7 +2763,8 @@ export class FractalStageEngine {
 
     const cam = this.cameras[this.activeId]
     const sc = chartScaleOf(cam.chartJ)
-    const useDf = sc < 2.5e-4
+    const useDf = this.usingDf ? sc < 0.0135 : sc < 0.012
+    this.usingDf = useDf
     const entry = this.getBakeProgram(this.activeId, useDf)
     if (!entry) return
 
@@ -2340,6 +2797,7 @@ export class FractalStageEngine {
     const gl = this.gl
     const scr = this.getScreenProgram()
     if (!gl || !scr || !this.quadBuf || !this.fboTex) return
+    const t0 = performance.now()
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
     gl.useProgram(scr.prog)
@@ -2358,74 +2816,83 @@ export class FractalStageEngine {
     if (scr.uUvScale) gl.uniform2f(scr.uUvScale, sx, sy)
     if (scr.uUvMax) gl.uniform2f(scr.uUvMax, mx, my)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    this.lastScreenTs = performance.now()
+    const t1 = performance.now()
+    this.lastScreenTs = t1
+    this.lastRenderMs = 0.7 * this.lastRenderMs + 0.3 * (t1 - t0)
   }
 
-  private startLoop() {
-    const tick = (now: number) => {
-      if (this.destroyed || this.paused) return
-      const rawMs = now - this.lastTs
-      const dt = Math.min(0.05, rawMs / 1000)
-      this.lastTs = now
+  private tick(now: number) {
+    this.rafId = 0
+    if (this.destroyed || this.paused) return
+    const rawMs = now - this.lastTs
+    const dt = Math.min(0.05, rawMs / 1000)
+    this.lastTs = now
 
-      if (this.wasDirtyLastFrame && this.isMoving && this.isCoarseOrMobile() && rawMs > 0 && rawMs < 250) {
-        if (rawMs > 22) this.adaptiveScale = Math.max(0.60, this.adaptiveScale * 0.90)
-        else if (rawMs < 14.5) this.adaptiveScale = Math.min(1.0, this.adaptiveScale * 1.04)
-      }
-
-      if (!this.reducedMotion && !document.hidden) {
-        this.colorShift += dt * 0.030
-      }
-
-      if (this.zoomAnim) {
-        const cam = this.cameras[this.activeId]
-        const step = this.zoomAnim.remaining * Math.min(1, dt * 11)
-        if (Math.abs(this.zoomAnim.remaining) < 0.008) {
-          zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, this.zoomAnim.remaining)
-          this.zoomAnim = null
-        } else {
-          zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, step)
-          this.zoomAnim.remaining -= step
-        }
-        this.markDirty(true)
-        this.emitTelemetry()
-      }
-
-      if (Math.abs(this.velX) > 1e-4 || Math.abs(this.velY) > 1e-4) {
-        panCamera(this.cameras[this.activeId], this.velX, this.velY)
-        this.velX *= 0.88
-        this.velY *= 0.88
-        if (Math.abs(this.velX) <= 1e-4 && Math.abs(this.velY) <= 1e-4) {
-          this.velX = 0
-          this.velY = 0
-        }
-        this.markDirty(true)
-        this.emitTelemetry()
-      }
-
-      if (this.gl) {
-        const wasDirty = this.dirty
-        if (this.dirty) this.bakeField()
-        const isAnimating = Boolean(this.zoomAnim) || this.velX !== 0 || this.velY !== 0 || !this.hasEmittedReady
-        if (wasDirty || isAnimating || (now - this.lastScreenTs) >= 40) {
-          this.renderScreen()
-        }
-        this.wasDirtyLastFrame = wasDirty
-        if (!this.hasEmittedReady) {
-          this.hasEmittedReady = true
-          this.emitTelemetry()
-          this.callbacks.onReady?.()
-          this.schedulePrewarm()
-        }
-      }
-      this.rafId = requestAnimationFrame(tick)
+    if (this.wasDirtyLastFrame && this.isMoving && (this.software || this.isCoarseOrMobile()) && rawMs > 0 && rawMs < 250) {
+      const minScale = this.software ? 0.50 : 0.60
+      if (rawMs > 22) this.adaptiveScale = Math.max(minScale, this.adaptiveScale * 0.90)
+      else if (rawMs < 14.5) this.adaptiveScale = Math.min(1.0, this.adaptiveScale * 1.04)
     }
-    this.rafId = requestAnimationFrame(tick)
+
+    if (!this.reducedMotion && !document.hidden) {
+      this.colorShift += Math.min(0.5, rawMs / 1000) * 0.030
+    }
+
+    if (this.zoomAnim) {
+      const cam = this.cameras[this.activeId]
+      const step = this.zoomAnim.remaining * Math.min(1, dt * 11)
+      if (Math.abs(this.zoomAnim.remaining) < 0.008) {
+        zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, this.zoomAnim.remaining)
+        this.zoomAnim = null
+      } else {
+        zoomCameraAt(cam, this.zoomAnim.px, this.zoomAnim.py, step)
+        this.zoomAnim.remaining -= step
+      }
+      this.markDirty(true)
+      this.emitTelemetry()
+    }
+
+    if (Math.abs(this.velX) > 1e-4 || Math.abs(this.velY) > 1e-4) {
+      panCamera(this.cameras[this.activeId], this.velX, this.velY)
+      this.velX *= 0.88
+      this.velY *= 0.88
+      if (Math.abs(this.velX) <= 1e-4 && Math.abs(this.velY) <= 1e-4) {
+        this.velX = 0
+        this.velY = 0
+      }
+      this.markDirty(true)
+      this.emitTelemetry()
+    }
+
+    if (this.gl) {
+      const wasDirty = this.dirty
+      if (this.dirty) this.bakeField()
+      const shouldDrawScreen = wasDirty || !this.hasEmittedReady || this.zoomAnim !== null || this.velX !== 0 || this.velY !== 0 || !this.scrollPaused
+      if (shouldDrawScreen) {
+        this.renderScreen()
+      }
+      this.wasDirtyLastFrame = wasDirty
+      if (!this.hasEmittedReady) {
+        this.hasEmittedReady = true
+        this.emitTelemetry()
+        this.callbacks.onReady?.()
+        this.schedulePrewarm()
+      }
+    }
+
+    if (this.isInteracting()) {
+      this.clearIdleTimer()
+      this.rafId = requestAnimationFrame(this.tickBound)
+    } else if (!this.reducedMotion && !document.hidden && !this.paused && !this.scrollPaused) {
+      this.scheduleIdleTick()
+    }
   }
 
   public destroy() {
     this.destroyed = true
+    this.clearIdleTimer()
     cancelAnimationFrame(this.rafId)
+    this.rafId = 0
     window.clearTimeout(this.settleTimer)
     window.clearTimeout(this.prewarmTimer)
     this.motionMedia?.removeEventListener?.('change', this.onMotionChangeBound)

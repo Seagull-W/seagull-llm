@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { defaultVisualStyle, heroImageFor, heroMobileMedia, useVisualStyle, visualStyles } from '../theme/visual-styles'
+import { useHomeModeControls } from '../theme/immersive-home'
 import { FRACTAL_DEFS, type FractalId } from './immersive/fractal-engine'
 import FractalCanvas from './immersive/FractalCanvas.vue'
 import FilmHero from './FilmHero.vue'
@@ -10,6 +11,8 @@ import PigmentHero from './PigmentHero.vue'
 
 const { isDark, frontmatter } = useData()
 const style = useVisualStyle()
+const homeMode = useHomeModeControls()
+const immersiveActive = computed(() => homeMode?.mode.value === 'immersive')
 const frame = ref<HTMLElement>()
 const heroFractal = ref<InstanceType<typeof FractalCanvas>>()
 const mounted = ref(false)
@@ -61,6 +64,9 @@ function requestIfNear() {
   if (near) shownEdition.value = edition.value
 }
 watch(edition, requestIfNear)
+watch(immersiveActive, active => {
+  if (active) heroFractalReady.value = false
+})
 onMounted(() => {
   mounted.value = true
   requestIfNear()
@@ -102,7 +108,7 @@ const paperSources = {
 
       <ClientOnly>
         <Teleport to=".Layout">
-          <div v-if="isFractalHero" class="fractal-home-world" aria-hidden="true">
+          <div v-if="isFractalHero && !immersiveActive" class="fractal-home-world" aria-hidden="true">
             <picture v-if="loadImage" class="fractal-world-poster" :class="{ 'is-hidden': heroFractalReady }">
               <source :media="heroMobileMedia" :srcset="withBase(heroImageFor(style, isDark, true))" />
               <img :src="withBase(heroImageFor(style, isDark, false))" alt="" width="1920" height="1080" fetchpriority="high" />
@@ -114,6 +120,7 @@ const paperSources = {
               :is-dark="isDark"
               :wheel-zoom="false"
               :paused="false"
+              :pause-on-scroll="true"
               @ready="heroFractalReady = true"
               @telemetry="onHeroTelemetry"
             />

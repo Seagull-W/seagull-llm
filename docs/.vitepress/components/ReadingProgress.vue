@@ -3,25 +3,41 @@ import { ref, onMounted, onUnmounted } from 'vue'
 
 const progress = ref(0)
 let raf = 0
+let maxScroll = 0
+let resizeObserver: ResizeObserver | undefined
 
-function update() {
-  cancelAnimationFrame(raf)
-  raf = requestAnimationFrame(() => {
-    const el = document.documentElement
-    const total = el.scrollHeight - el.clientHeight
-    progress.value = total > 0 ? Math.min(1, el.scrollTop / total) : 0
-  })
+function compute() {
+  raf = 0
+  const next = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0
+  if (Math.abs(next - progress.value) > 0.0004 || next === 0 || next === 1) {
+    progress.value = next
+  }
+}
+
+function schedule() {
+  if (!raf) raf = requestAnimationFrame(compute)
+}
+
+function measure() {
+  const el = document.documentElement
+  maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
+  schedule()
 }
 
 onMounted(() => {
-  window.addEventListener('scroll', update, { passive: true })
-  window.addEventListener('resize', update)
-  update()
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(measure)
+    resizeObserver.observe(document.documentElement)
+  }
+  window.addEventListener('scroll', schedule, { passive: true })
+  window.addEventListener('resize', measure)
+  measure()
 })
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', update)
-  window.removeEventListener('resize', update)
+  resizeObserver?.disconnect()
+  window.removeEventListener('scroll', schedule)
+  window.removeEventListener('resize', measure)
   cancelAnimationFrame(raf)
 })
 </script>

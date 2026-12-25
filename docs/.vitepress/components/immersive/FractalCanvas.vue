@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { FractalStageEngine, type FractalId } from './fractal-engine'
+import { onScrollActivity } from '../../theme/render-capability'
 
 const props = withDefaults(defineProps<{
   fractalId: FractalId
   isDark: boolean
   wheelZoom?: boolean
   paused?: boolean
+  pauseOnScroll?: boolean
 }>(), {
   wheelZoom: true,
   paused: false,
+  pauseOnScroll: false,
 })
 
 const emit = defineEmits<{
@@ -31,6 +34,7 @@ let smoothVx = 0
 let smoothVy = 0
 let lastHandledEvent: Event | null = null
 let activeRect: DOMRect | null = null
+let stopScrollWatch: (() => void) | undefined
 
 function invalidateRect() {
   activeRect = null
@@ -205,9 +209,14 @@ onMounted(() => {
   engine.setFractal(props.fractalId)
   engine.setLightMode(!props.isDark, true)
   engine.setPaused(props.paused)
+  if (props.pauseOnScroll) {
+    stopScrollWatch = onScrollActivity(scrolling => engine?.setScrollPaused(scrolling))
+  }
 })
 
 onUnmounted(() => {
+  stopScrollWatch?.()
+  stopScrollWatch = undefined
   window.removeEventListener('resize', invalidateRect)
   engine?.destroy()
   engine = undefined

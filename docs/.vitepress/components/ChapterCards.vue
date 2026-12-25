@@ -198,6 +198,7 @@ function readStatusActionTitle(link: string) {
   backdrop-filter:var(--ui-aero-blur);
   box-shadow:var(--ui-sheen), var(--ui-shadow-sm);
   text-decoration:none; color:var(--vp-c-text-1);
+  contain:layout paint;
   transition:transform 180ms var(--ui-ease-out), background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
 }
 .vp-doc .chapter-card:is(:hover,:focus-visible) {

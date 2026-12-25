@@ -1116,9 +1116,11 @@ export class ParticleSculptureRenderer {
     smoothY: number,
     reducedMotion: boolean,
     menuFocus: 'none' | 'default' | 'atlas' | 'search' = 'none',
+    software = false,
   ) {
     const gl = this.gl
     if (!this.program) return
+    const activeCount = software ? 20000 : PARTICLE_COUNT
 
     if (this.activePreset === 'paper-mist-sculpture') {
       if (this.lightBg) {
@@ -1182,7 +1184,7 @@ export class ParticleSculptureRenderer {
 
     const needsCpuUpdate = !this.buffersUploaded || this.dirtyFrames > 0
     if (needsCpuUpdate) {
-      for (let i = 0; i < PARTICLE_COUNT; i++) {
+      for (let i = 0; i < activeCount; i++) {
         const o = i * 3
         const tx = this.target[o]
         const ty = this.target[o + 1]
@@ -1315,7 +1317,7 @@ export class ParticleSculptureRenderer {
     gl.uniform1f(this.locs.uMenuZoom, this.menuZoom)
     gl.uniform1f(this.locs.uReduced, reducedMotion ? 1.0 : 0.0)
 
-    gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT)
+    gl.drawArrays(gl.POINTS, 0, activeCount)
     gl.disable(gl.BLEND)
   }
 

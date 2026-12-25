@@ -81,6 +81,10 @@ html[data-visual-style='along-the-way'] .Layout:not([data-visual-style='along-th
   border:1px solid var(--vp-c-divider);
   border-radius:4px;
 }
+.Layout[data-visual-style='along-the-way'] :is(.chapter-card, .document-intro, .note-panel > h2, .home-stage) {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
 @media screen and (min-width:768px) {
   .Layout.academic-reading[data-visual-style='along-the-way'] .VPDoc .content-container { padding-inline:clamp(32px, 4vw, 56px); }
 }

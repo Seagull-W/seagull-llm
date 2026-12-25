@@ -709,6 +709,7 @@ export function useAnnotationSource(options: {
   })
   function scrollChanged(event: Event) {
     if (drag?.active) renderDrag()
+    if (!drag?.active && !selection.value && !options.showing() && !options.annotations.value.length) return
     if (kind === 'html' && event.target instanceof Element && target()?.contains(event.target)) rebuild()
     else layout()
   }
@@ -724,13 +725,14 @@ export function useAnnotationSource(options: {
   onMounted(() => {
     mounted=true; bind(); events=new AbortController()
     const listener = { signal:events.signal, capture:true }
-    document.addEventListener('pointerdown',down,listener); document.addEventListener('pointermove',move,listener)
+    const passiveListener = { signal:events.signal, capture:true, passive:true }
+    document.addEventListener('pointerdown',down,listener); document.addEventListener('pointermove',move,passiveListener)
     document.addEventListener('pointerup',up,listener); document.addEventListener('pointercancel',pointerCancelled,listener)
     document.addEventListener('selectionchange',selectionChanged,{ signal:events.signal })
     document.addEventListener('click',click,listener)
     document.addEventListener('keydown',keydown,listener)
     document.addEventListener('keyup',keyup,listener)
-    window.addEventListener('scroll',scrollChanged,listener); window.addEventListener('resize',rebuild,{ signal:events.signal })
+    window.addEventListener('scroll',scrollChanged,passiveListener); window.addEventListener('resize',rebuild,{ signal:events.signal })
     if (kind === 'html') {
       document.addEventListener('load',sourceLoaded,listener)
       document.addEventListener('transitionend',motionSettled,{ signal:events.signal })

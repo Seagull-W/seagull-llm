@@ -19,6 +19,7 @@ import { sectionFor } from '../content-catalog'
 import { createVisualStyleControls, gracePortraitMedia, heroImageFor, heroMobileMedia, visualStyles, visualStyleKey, visualStyleControlsKey } from './visual-styles'
 import { createHomeModeControls, homeModeControlsKey } from './immersive-home'
 import { pigmentFor } from './pigment'
+import { applyRenderCapabilityAttribute } from './render-capability'
 import './styles/route-arrival.css'
 import { showPageArrival } from './page-arrival'
 const HtmlNotebook = defineAsyncComponent(() => import('../components/HtmlNotebook.vue'))
@@ -37,6 +38,7 @@ const immersiveHome = computed(() => frontmatter.value.layout === 'home' && home
 const pixelHome = computed(() => frontmatter.value.layout === 'home' && !immersiveHome.value && visualStyle.value.iconSet === 'pixel')
 let stopHomeOpening: (() => void) | undefined
 onMounted(() => {
+  applyRenderCapabilityAttribute()
   // A direct visit to the home page gives this tab one opening shot. Wait for
   // the saved artwork to replace the server default without delaying the page.
   if (frontmatter.value.layout === 'home' && !location.hash && !window.scrollY) {

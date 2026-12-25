@@ -4,6 +4,7 @@ import { useData, useRouter, withBase } from 'vitepress'
 import { data, type GraphNode } from '../data/knowledge-graph.data'
 import type { ContentEntry } from '../content-catalog'
 import { useVisualStyle } from '../theme/visual-styles'
+import { useHomeModeControls } from '../theme/immersive-home'
 import { createGalaxyAtlasEngine, type GalaxyAtlasEngine } from './atlas/galaxy-engine'
 
 const props = defineProps<{ pages: ContentEntry[] }>()
@@ -16,6 +17,8 @@ const emit = defineEmits<{
 const router = useRouter()
 const { isDark } = useData()
 const visualStyle = useVisualStyle()
+const homeMode = useHomeModeControls()
+const atlasPaused = computed(() => homeMode?.mode.value === 'immersive')
 const kinds = { section: '知识星团', tag: '主题', article: '文章星辰' }
 
 const canvas = ref<HTMLCanvasElement>()
@@ -112,6 +115,7 @@ onMounted(() => {
   })
   syncPalette()
   engine.setQuietLabels(true)
+  engine.setPaused(atlasPaused.value)
 })
 
 onBeforeUnmount(() => {
@@ -120,6 +124,7 @@ onBeforeUnmount(() => {
   engine = undefined
 })
 
+watch(atlasPaused, value => engine?.setPaused(value))
 watch([() => visualStyle.value.id, isDark], syncPalette)
 watch(active, node => engine?.setActive(node?.id || ''))
 watch(graph, value => engine?.setGraph(value.nodes, value.links))
@@ -183,19 +188,31 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
   user-select: none;
 }
 
-/* Theme-tinted translucent Aero rounded glass container */
+/* Theme-tinted translucent Aero rounded glass container (backdrop-filter isolated on ::before so canvas repaints never invalidate it) */
 .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(14, 40, 49, 0.78) 0%, rgba(10, 28, 36, 0.84) 52%, rgba(20, 48, 56, 0.76) 100%);
   position: relative;
   width: 100%;
   height: 100%;
   border-radius: var(--ui-radius-panel, 20px);
   overflow: hidden;
+  border: 1px solid rgba(164, 220, 224, 0.28);
+  background: transparent;
+  box-shadow: inset 0 1px 0 rgba(218, 248, 250, 0.22), 0 22px 54px rgba(4, 16, 22, 0.34);
+  transition: border-color 380ms ease, box-shadow 380ms ease;
+}
+
+.galaxy-aero-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--galaxy-frame-bg);
   backdrop-filter: var(--ui-aero-blur, blur(22px) saturate(140%));
   -webkit-backdrop-filter: var(--ui-aero-blur, blur(22px) saturate(140%));
-  border: 1px solid rgba(164, 220, 224, 0.28);
-  background: linear-gradient(148deg, rgba(14, 40, 49, 0.78) 0%, rgba(10, 28, 36, 0.84) 52%, rgba(20, 48, 56, 0.76) 100%);
-  box-shadow: inset 0 1px 0 rgba(218, 248, 250, 0.22), 0 22px 54px rgba(4, 16, 22, 0.34);
-  transition: background 380ms ease, border-color 380ms ease, box-shadow 380ms ease;
+  transition: background 380ms ease;
 }
 
 /* Specular glass sheen + subtle cosmic edge vignette */
@@ -213,49 +230,49 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
 
 /* Fractal · Bismuth Abyss (Day & Night) */
 .home-star-atlas[data-style='paper-coast'][data-dark='0'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(16, 20, 40, 0.80) 0%, rgba(12, 16, 32, 0.85) 52%, rgba(28, 22, 46, 0.78) 100%);
   border-color: rgba(88, 124, 168, 0.38);
-  background: linear-gradient(148deg, rgba(16, 20, 40, 0.80) 0%, rgba(12, 16, 32, 0.85) 52%, rgba(28, 22, 46, 0.78) 100%);
   box-shadow: inset 0 1px 0 rgba(226, 242, 255, 0.28), 0 20px 48px rgba(18, 22, 48, 0.22);
 }
 .home-star-atlas[data-style='paper-coast'][data-dark='1'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(10, 9, 22, 0.82) 0%, rgba(7, 6, 16, 0.88) 52%, rgba(18, 14, 32, 0.80) 100%);
   border-color: rgba(114, 230, 236, 0.28);
-  background: linear-gradient(148deg, rgba(10, 9, 22, 0.82) 0%, rgba(7, 6, 16, 0.88) 52%, rgba(18, 14, 32, 0.80) 100%);
   box-shadow: inset 0 1px 0 rgba(196, 246, 252, 0.22), 0 24px 60px rgba(3, 2, 12, 0.58);
 }
 
 /* Grace Archive · Elden Ring (Day & Night) */
 .home-star-atlas[data-style='grace-archive'][data-dark='0'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(22, 27, 42, 0.78) 0%, rgba(16, 20, 32, 0.82) 52%, rgba(36, 30, 22, 0.76) 100%);
   border-color: rgba(224, 196, 132, 0.40);
-  background: linear-gradient(148deg, rgba(22, 27, 42, 0.78) 0%, rgba(16, 20, 32, 0.82) 52%, rgba(36, 30, 22, 0.76) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.28), 0 22px 52px rgba(34, 28, 16, 0.28);
 }
 .home-star-atlas[data-style='grace-archive'][data-dark='1'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(10, 15, 28, 0.78) 0%, rgba(7, 10, 19, 0.84) 50%, rgba(22, 18, 16, 0.76) 100%);
   border-color: rgba(230, 204, 146, 0.28);
-  background: linear-gradient(148deg, rgba(10, 15, 28, 0.78) 0%, rgba(7, 10, 19, 0.84) 50%, rgba(22, 18, 16, 0.76) 100%);
   box-shadow: inset 0 1px 0 rgba(250, 232, 184, 0.22), 0 26px 64px rgba(2, 4, 10, 0.62);
 }
 
 /* Pixel Voyage · Monster Hunter (Day & Night) */
 .home-star-atlas[data-style='pixel-voyage'][data-dark='0'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(16, 28, 46, 0.80) 0%, rgba(12, 20, 34, 0.84) 52%, rgba(28, 24, 30, 0.78) 100%);
   border-color: rgba(170, 214, 248, 0.36);
-  background: linear-gradient(148deg, rgba(16, 28, 46, 0.80) 0%, rgba(12, 20, 34, 0.84) 52%, rgba(28, 24, 30, 0.78) 100%);
   box-shadow: inset 0 1px 0 rgba(230, 246, 255, 0.26), 0 22px 52px rgba(14, 30, 52, 0.30);
 }
 .home-star-atlas[data-style='pixel-voyage'][data-dark='1'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(22, 13, 18, 0.80) 0%, rgba(12, 10, 16, 0.86) 52%, rgba(30, 16, 15, 0.78) 100%);
   border-color: rgba(238, 184, 122, 0.26);
-  background: linear-gradient(148deg, rgba(22, 13, 18, 0.80) 0%, rgba(12, 10, 16, 0.86) 52%, rgba(30, 16, 15, 0.78) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 218, 174, 0.18), 0 26px 64px rgba(6, 3, 5, 0.64);
 }
 
 /* Along the Way · Cinema (Day & Night) */
 .home-star-atlas[data-style='along-the-way'][data-dark='0'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(24, 32, 30, 0.78) 0%, rgba(18, 23, 22, 0.83) 52%, rgba(36, 29, 24, 0.76) 100%);
   border-color: rgba(218, 206, 182, 0.36);
-  background: linear-gradient(148deg, rgba(24, 32, 30, 0.78) 0%, rgba(18, 23, 22, 0.83) 52%, rgba(36, 29, 24, 0.76) 100%);
   box-shadow: inset 0 1px 0 rgba(248, 244, 232, 0.24), 0 20px 46px rgba(32, 38, 32, 0.24);
 }
 .home-star-atlas[data-style='along-the-way'][data-dark='1'] .galaxy-aero-frame {
+  --galaxy-frame-bg: linear-gradient(148deg, rgba(20, 24, 22, 0.80) 0%, rgba(14, 17, 16, 0.85) 52%, rgba(28, 22, 18, 0.78) 100%);
   border-color: rgba(216, 202, 174, 0.24);
-  background: linear-gradient(148deg, rgba(20, 24, 22, 0.80) 0%, rgba(14, 17, 16, 0.85) 52%, rgba(28, 22, 18, 0.78) 100%);
   box-shadow: inset 0 1px 0 rgba(244, 236, 216, 0.18), 0 24px 60px rgba(6, 8, 6, 0.60);
 }
 
@@ -266,6 +283,7 @@ watch(graph, value => engine?.setGraph(value.nodes, value.links))
   width: 100%;
   height: 100%;
   background: transparent;
+  contain: layout paint;
 }
 
 .atlas-whisper {

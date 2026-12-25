@@ -19,6 +19,7 @@ import {
 } from '../theme/visual-styles'
 import { changeAppearance, setStainOrigin, warmAppearancePicture } from '../theme/appearance-motion'
 import { pigmentFor } from '../theme/pigment'
+import { isSoftwareRenderer } from '../theme/render-capability'
 import { graceCharacterFor, portraitPath } from './grace-characters'
 import { ImmersiveStageEngine } from './immersive/immersive-engine'
 import FractalCanvas from './immersive/FractalCanvas.vue'
@@ -42,6 +43,7 @@ const fractalMag = ref('× 1.00')
 const fractalMoved = ref(false)
 
 let engine: ImmersiveStageEngine | undefined
+let mounted = false
 
 const styleId = computed(() => style.value.id as VisualStyleId)
 const isFractalStyle = computed(() => styleId.value === 'paper-coast')
@@ -122,7 +124,18 @@ const styleOrbList = computed(() => {
 
 const activeOrbThumb = computed(() => styleOrbList.value.find(o => o.id === styleId.value) || styleOrbList.value[0])
 
+function ensureEngine() {
+  if (!mounted || !usesEngine.value || engine || !glCanvas.value || !fxCanvas.value) return
+  engine = new ImmersiveStageEngine(glCanvas.value, fxCanvas.value, {
+    marikaUrl: withBase(themeImagePath('/images/grace-archive/reading-figures/marika-gold.webp')),
+    ranniUrl: withBase(themeImagePath('/images/grace-archive/reading-figures/ranni-moon.webp')),
+    fatalisUrl: withBase(themeImagePath('/images/monster-hunter/immersive/fatalis-cutout.webp')),
+    zinogreUrl: withBase(themeImagePath('/images/monster-hunter/immersive/zinogre-cutout.webp')),
+  })
+}
+
 function syncEngine() {
+  if (usesEngine.value) ensureEngine()
   if (!engine) return
   if (!usesEngine.value) {
     engine.setPaused(true)
@@ -323,6 +336,8 @@ function sectionPreviewSrc(sectionId: string): string | undefined {
 }
 
 function warmSiblingScenes() {
+  if (!usesEngine.value || isSoftwareRenderer()) return
+  ensureEngine()
   if (!engine) return
   const urls = scenes.value
     .map(item => resolvedSceneImage(item, isDark.value))
@@ -335,16 +350,9 @@ watch([activeScene, activeImageUrl, isDark], syncEngine)
 watch([styleId, isDark], warmSiblingScenes)
 
 onMounted(() => {
-  if (glCanvas.value && fxCanvas.value) {
-    engine = new ImmersiveStageEngine(glCanvas.value, fxCanvas.value, {
-      marikaUrl: withBase(themeImagePath('/images/grace-archive/reading-figures/marika-gold.webp')),
-      ranniUrl: withBase(themeImagePath('/images/grace-archive/reading-figures/ranni-moon.webp')),
-      fatalisUrl: withBase(themeImagePath('/images/monster-hunter/immersive/fatalis-cutout.webp')),
-      zinogreUrl: withBase(themeImagePath('/images/monster-hunter/immersive/zinogre-cutout.webp')),
-    })
-    syncEngine()
-    warmSiblingScenes()
-  }
+  mounted = true
+  syncEngine()
+  warmSiblingScenes()
   window.addEventListener('keydown', onKeydown)
 })
 
@@ -1015,19 +1023,28 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
   cursor: pointer;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   transform: translate(0, 0) scale(0.32);
   transition:
     transform 0.48s var(--im-spring) var(--delay),
     opacity 0.28s ease var(--delay),
     border-color 0.22s ease,
-    box-shadow 0.26s ease;
+    box-shadow 0.26s ease,
+    visibility 0s linear 0.5s;
 }
 
 .im-compass.is-open .im-style-orb {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   transform: translate(calc(var(--dx) * var(--orbit-r)), calc(var(--dy) * var(--orbit-r))) scale(1);
+  transition:
+    transform 0.48s var(--im-spring) var(--delay),
+    opacity 0.28s ease var(--delay),
+    border-color 0.22s ease,
+    box-shadow 0.26s ease,
+    visibility 0s linear 0s;
 }
 
 .im-compass.is-open .im-style-orb:hover,
@@ -1379,10 +1396,16 @@ html.dark .immersive-stage[data-style='grace-archive'][data-accent='gold'] {
   backdrop-filter: blur(24px) saturate(1.1);
   -webkit-backdrop-filter: blur(24px) saturate(1.1);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.34s var(--im-ease);
+  transition: opacity 0.34s var(--im-ease), visibility 0s linear 0.34s;
 }
-.im-gallery.is-open { opacity: 1; pointer-events: auto; }
+.im-gallery.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.34s var(--im-ease), visibility 0s linear 0s;
+}
 
 .im-gallery-inner {
   width: min(880px, 100%);

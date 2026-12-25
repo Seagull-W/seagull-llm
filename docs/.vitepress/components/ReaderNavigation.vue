@@ -50,16 +50,35 @@ const collection = computed(() => {
   return pages.filter(p => p.section === section.value?.id).sort((a, b) => ordered.indexOf(normalizeContentPath(a.url)) - ordered.indexOf(normalizeContentPath(b.url)))
 })
 let frame = 0, trigger: HTMLElement | null = null, oldOverflow = '', locked = false
+let cachedStops: { id: string; top: number }[] = []
+let cachedMaxScroll = 0
+let docResizeObserver: ResizeObserver | undefined
+function measureHeadings() {
+  const scrollTop = window.scrollY
+  cachedStops = headings.value.flatMap(h => {
+    if (!h.element?.getClientRects().length) return []
+    return [{ id: h.id, top: h.element.getBoundingClientRect().top + scrollTop }]
+  })
+  cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  schedule()
+}
 function update() {
   frame = 0
-  let current = headings.value[0]?.id || ''
-  for (const h of headings.value) {
-    if (!h.element?.getClientRects().length) continue
-    if (h.element.getBoundingClientRect().top <= 140) current = h.id
+  const fallback = headings.value[0]?.id || ''
+  if (!cachedStops.length) {
+    if (active.value !== fallback) active.value = fallback
+    return
+  }
+  const threshold = window.scrollY + 140
+  let current = cachedStops[0].id
+  for (const stop of cachedStops) {
+    if (stop.top <= threshold) current = stop.id
     else break
   }
-  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4) current = headings.value.filter(h => h.element?.getClientRects().length).at(-1)?.id || current
-  active.value = current
+  if (cachedMaxScroll > 0 && window.scrollY >= cachedMaxScroll - 4) {
+    current = cachedStops[cachedStops.length - 1].id
+  }
+  if (current !== active.value) active.value = current
 }
 function schedule() { if (!frame) frame = requestAnimationFrame(update) }
 function refresh() {
@@ -69,7 +88,11 @@ function refresh() {
     label.querySelectorAll('.header-anchor').forEach(a => a.remove())
     return { id: element.id, text: (label.textContent || '').trim(), level: Number(element.tagName[1]), element }
   })
-  expanded.value = headings.value[0]?.id || ''; schedule()
+  expanded.value = headings.value[0]?.id || ''
+  docResizeObserver?.disconnect()
+  const docEl = document.querySelector<HTMLElement>('.vp-doc')
+  if (docEl && docResizeObserver) docResizeObserver.observe(docEl)
+  measureHeadings()
 }
 onContentUpdated(refresh)
 watch(active, id => {
@@ -106,11 +129,20 @@ function jump(id: string) {
 watch(() => route.path, close)
 onMounted(() => {
   try { outlineOpen.value = localStorage.getItem(outlinePreference) !== 'closed' } catch { /* Use the default when storage is unavailable. */ }
+  if (typeof ResizeObserver !== 'undefined') docResizeObserver = new ResizeObserver(measureHeadings)
   window.addEventListener('scroll', schedule, { passive: true })
-  window.addEventListener('resize', schedule)
+  window.addEventListener('resize', measureHeadings)
+  document.addEventListener('toggle', measureHeadings, true)
   refresh()
 })
-onUnmounted(() => { close(); cancelAnimationFrame(frame); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule) })
+onUnmounted(() => {
+  close()
+  docResizeObserver?.disconnect()
+  cancelAnimationFrame(frame)
+  window.removeEventListener('scroll', schedule)
+  window.removeEventListener('resize', measureHeadings)
+  document.removeEventListener('toggle', measureHeadings, true)
+})
 </script>
 <template>
   <div v-if="enabled" class="reader-navigation" :class="{ 'has-toc': tocRail, 'toc-collapsed': tocRail && !outlineOpen }">

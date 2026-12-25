@@ -11,6 +11,9 @@ const slider = ref({ x: 0, y: 0, w: 0, h: 0, ready: false })
 let frame = 0
 let resize: ResizeObserver | undefined
 let headingInset = 0
+let cachedGroupTops: { id: string; top: number }[] = []
+let cachedMaxScroll = 0
+let dirContainer: HTMLElement | null = null
 
 function syncSlider(centerInStrip = false) {
   const el = strip.value
@@ -26,19 +29,22 @@ function syncSlider(centerInStrip = false) {
 
 function updatePosition() {
   frame = 0
+  if (!cachedGroupTops.length) return
   const readingLine = Math.max(headingInset + 2, innerHeight * .2)
-  let current = groups.value[0]
-  for (const group of groups.value) {
-    if (group.heading.getBoundingClientRect().top > readingLine) break
-    current = group
+  const threshold = window.scrollY + readingLine
+  let nextId = cachedGroupTops[0].id
+  for (const stop of cachedGroupTops) {
+    if (stop.top > threshold) break
+    nextId = stop.id
   }
-  if (scrollY > 0 && Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight) {
-    current = groups.value[groups.value.length - 1]
+  if (window.scrollY > 0 && cachedMaxScroll > 0 && Math.ceil(window.scrollY) >= cachedMaxScroll) {
+    nextId = cachedGroupTops[cachedGroupTops.length - 1].id
   }
-  active.value = current?.heading.id ?? ''
+  if (nextId !== active.value) active.value = nextId
 }
 
 function schedulePosition() {
+  if (groups.value.length <= 3) return
   if (!frame) frame = requestAnimationFrame(updatePosition)
 }
 
@@ -51,12 +57,19 @@ function measureStrip() {
 function measureLayout() {
   const heading = groups.value[0]?.heading
   headingInset = heading ? parseFloat(getComputedStyle(heading).scrollMarginTop) || 0 : 0
+  const scrollTop = window.scrollY
+  cachedGroupTops = groups.value.map(group => ({
+    id: group.heading.id,
+    top: group.heading.getBoundingClientRect().top + scrollTop
+  }))
+  cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
   measureStrip()
   schedulePosition()
   nextTick(() => syncSlider(false))
 }
 
 async function refresh() {
+  dirContainer = document.querySelector<HTMLElement>('.format-directory')
   groups.value = Array.from(document.querySelectorAll<HTMLElement>('.format-directory .note-panel > h2[id]'), heading => ({
     heading,
     title: (heading.textContent || '').replace(/\u200b/g, '').trim(),
@@ -65,6 +78,7 @@ async function refresh() {
   await nextTick()
   resize?.disconnect()
   if (strip.value) resize?.observe(strip.value)
+  if (dirContainer) resize?.observe(dirContainer)
   measureLayout()
 }
 

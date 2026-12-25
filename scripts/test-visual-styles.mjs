@@ -13,7 +13,8 @@ import { homeModeBoot, immersiveSceneImages, immersiveScenes, pigmentBoot, resol
 import { defaultPigment, pigments, pigmentScenePrefix } from '../docs/.vitepress/theme/pigment.ts'
 import { pixelArtPalettes, pixelDaylightMatrix } from '../docs/.vitepress/theme/pixel-daylight.ts'
 import { paperSectionArtwork, pixelSectionArtwork } from '../docs/.vitepress/components/section-artwork.ts'
-import { FRACTAL_DEFS, createCamera, formatMagnification, panCamera, phaseAt, zoomCameraAt } from '../docs/.vitepress/components/immersive/fractal-engine.ts'
+import { FRACTAL_DEFS, createCamera, evaluateFractalBakeSample, fastGlow135, fastSrgbGamma, formatMagnification, panCamera, phaseAt, zoomCameraAt } from '../docs/.vitepress/components/immersive/fractal-engine.ts'
+import { isSoftwareRenderer, resetRenderCapabilityCacheForTests } from '../docs/.vitepress/theme/render-capability.ts'
 import { graceParties, graceCharacterFor, graceReadingPortraits, readingPortraitFor, portraitPath } from '../docs/.vitepress/components/grace-characters.ts'
 import { monsterReadingPortraits, monsterReadingPortraitFor } from '../docs/.vitepress/components/monster-characters.ts'
 import { huntSheetPath, sheets } from '../docs/.vitepress/components/pixel-hunt/choreography.ts'
@@ -450,4 +451,164 @@ test('paper-coast fractal style registers 2K hero, 6 distinct fractals, Base-3 i
     signatures.add(bits.join(''))
   }
   assert.equal(signatures.size, 8, 'all 8 fractal section artworks are visually distinct')
+})
+
+test('software renderer detection identifies CPU rasterizers, ignores stub mocks, and releases probe contexts', () => {
+  const prevWindow = globalThis.window
+  const prevDocument = globalThis.document
+  const makeFakeGl = (renderer, unmasked = '', onLose = () => {}) => ({
+    RENDERER: 0x1f01,
+    getParameter(param) {
+      if (param === 0x1f01) return renderer
+      if (param === 0x9246) return unmasked
+      return undefined
+    },
+    getExtension(name) {
+      if (name === 'WEBGL_debug_renderer_info') return { UNMASKED_RENDERER_WEBGL: 0x9246 }
+      if (name === 'WEBGL_lose_context') return { loseContext: onLose }
+      return null
+    },
+  })
+  const installBrowser = ({ caveatGl = null, fallbackGl = null, hasWebglCtor = true } = {}) => {
+    const win = hasWebglCtor ? { WebGLRenderingContext: function WebGLRenderingContext() {} } : {}
+    globalThis.window = win
+    globalThis.document = {
+      createElement(tag) {
+        assert.equal(tag, 'canvas')
+        return {
+          width: 0,
+          height: 0,
+          getContext(_kind, opts) {
+            return opts?.failIfMajorPerformanceCaveat ? caveatGl : fallbackGl
+          },
+        }
+      },
+    }
+  }
+  try {
+    // SSR (no window/document) returns false.
+    delete globalThis.window
+    delete globalThis.document
+    resetRenderCapabilityCacheForTests()
+    assert.equal(isSoftwareRenderer(), false)
+
+    // Stub mock GL (getParameter returns undefined) does not falsely trigger software mode.
+    installBrowser({ caveatGl: makeFakeGl(undefined) })
+    resetRenderCapabilityCacheForTests()
+    assert.equal(isSoftwareRenderer(makeFakeGl(undefined)), false)
+
+    // Known software renderer strings return true.
+    for (const label of [
+      'Google SwiftShader',
+      'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))',
+      'llvmpipe (LLVM 15.0.7, 256 bits)',
+      'Microsoft Basic Render Driver',
+    ]) {
+      let lost = 0
+      installBrowser({ caveatGl: makeFakeGl('WebKit WebGL', label, () => { lost++ }) })
+      resetRenderCapabilityCacheForTests()
+      assert.equal(isSoftwareRenderer(), true, label)
+      assert.equal(lost, 1, `probe context released for ${label}`)
+    }
+
+    // Hardware renderer string with passing caveat context returns false and releases probe.
+    {
+      let lost = 0
+      installBrowser({
+        caveatGl: makeFakeGl('WebKit WebGL', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4070)', () => { lost++ }),
+      })
+      resetRenderCapabilityCacheForTests()
+      assert.equal(isSoftwareRenderer(), false)
+      assert.equal(lost, 1)
+    }
+
+    // Caveat rejected while plain WebGL succeeds returns true and releases fallback probe.
+    {
+      let lost = 0
+      installBrowser({
+        caveatGl: null,
+        fallbackGl: makeFakeGl('WebKit WebGL', 'ANGLE (Unknown GPU)', () => { lost++ }),
+      })
+      resetRenderCapabilityCacheForTests()
+      assert.equal(isSoftwareRenderer(), true)
+      assert.equal(lost, 1)
+    }
+  } finally {
+    resetRenderCapabilityCacheForTests()
+    if (prevWindow === undefined) delete globalThis.window
+    else globalThis.window = prevWindow
+    if (prevDocument === undefined) delete globalThis.document
+    else globalThis.document = prevDocument
+  }
+})
+
+test('fractal sqrt rational approximations match pow() within sub-LSB 8-bit error', () => {
+  let maxGammaErr = 0
+  let maxGlowErr = 0
+  for (let i = 0; i <= 10000; i++) {
+    const x = i / 10000
+    maxGammaErr = Math.max(maxGammaErr, Math.abs(Math.pow(x, 0.45454545) - fastSrgbGamma(x)) * 255)
+    maxGlowErr = Math.max(maxGlowErr, Math.abs(Math.pow(x, 1.35) - fastGlow135(x)) * 0.055 * 255)
+  }
+  assert.ok(maxGammaErr < 0.05, `fastSrgbGamma max 8-bit error ${maxGammaErr.toFixed(4)} >= 0.05`)
+  assert.ok(maxGlowErr < 0.01, `fastGlow135 weighted max 8-bit error ${maxGlowErr.toFixed(5)} >= 0.01`)
+})
+
+test('fractal zoom is visually continuous across forward zoom-in, Seahorse Valley 2.94x, reverse zoom-out, and macro ceiling', () => {
+  const grid = []
+  for (const sy of [-0.5, 0, 0.5]) {
+    for (const sx of [-0.9, 0, 0.9]) {
+      grid.push([sx, sy])
+    }
+  }
+  const snap = cam => grid.map(([sx, sy]) => evaluateFractalBakeSample(cam, sx, sy))
+  const maxErr = (a, b) => {
+    let m = 0
+    for (let i = 0; i < a.length; i++) {
+      for (let k = 0; k < 4; k++) m = Math.max(m, Math.abs(a[i][k] - b[i][k]))
+    }
+    return m
+  }
+
+  // 1. Mandelbrot Seahorse Valley (× 1 -> × 2.94 -> × 150 -> × 1)
+  const mandel = FRACTAL_DEFS[0]
+  for (const [px, py] of [[0, 0], [0.28, -0.16], [-0.31, 0.22]]) {
+    const cam = createCamera(mandel.initX, mandel.initY, mandel.id, mandel.initScale)
+    const start = snap(cam)
+    for (let i = 0; i < 70; i++) {
+      zoomCameraAt(cam, px, py, 0.06)
+    }
+    for (let i = 0; i < 70; i++) {
+      zoomCameraAt(cam, px, py, -0.06)
+    }
+    assert.equal(cam.genOffset, 0, `mandelbrot (${px}, ${py}) returns to generation 0`)
+    const rt = maxErr(start, snap(cam))
+    assert.ok(rt < 0.02, `mandelbrot (${px}, ${py}) round-trip diff ${rt.toFixed(5)} >= 0.02`)
+  }
+
+  // 2. All 6 fractals bidirectional peel & un-peel round-trip
+  for (const def of FRACTAL_DEFS) {
+    const cam = createCamera(def.initX, def.initY, def.id, def.initScale)
+    const start = snap(cam)
+    for (let i = 0; i < 95; i++) {
+      zoomCameraAt(cam, 0.42, -0.31, 0.08)
+    }
+    for (let i = 0; i < 95; i++) {
+      zoomCameraAt(cam, 0.42, -0.31, -0.08)
+    }
+    assert.equal(cam.genOffset, 0, `${def.id} returns to generation 0`)
+    const rt = maxErr(start, snap(cam))
+    assert.ok(rt < 0.02, `${def.id} round-trip diff ${rt.toFixed(5)} >= 0.02`)
+  }
+
+  // 3. Macro zoom-out past × 1.00 does not trigger HOME_POCKETS jump
+  for (const def of FRACTAL_DEFS) {
+    const cam = createCamera(def.initX, def.initY, def.id, def.initScale)
+    for (let i = 0; i < 35; i++) {
+      zoomCameraAt(cam, 0, 0, -0.12)
+    }
+    assert.equal(cam.genOffset, 0, `${def.id} stays at generation 0 on macro zoom-out`)
+    const sc = Math.hypot(cam.chartJ[0], cam.chartJ[2])
+    assert.ok(Number.isFinite(sc) && sc <= 1.651, `${def.id} chartScale ${sc} stays bounded`)
+  }
 })

@@ -1,4 +1,5 @@
 import type { GraphNode } from '../../data/knowledge-graph.data.mts'
+import { isSoftwareRenderer, onScrollActivity } from '../../theme/render-capability'
 
 type Link = { source: string; target: string }
 type RGB = [number, number, number]
@@ -8,6 +9,7 @@ export interface GalaxyAtlasEngine {
   setPalette(style: string, dark: boolean): void
   setActive(id: string): void
   setQuietLabels(quiet: boolean): void
+  setPaused(paused: boolean): void
   zoom(factor: number): void
   fit(): void
   dispose(): void
@@ -179,6 +181,34 @@ function makeStarSprite(rgb: RGB, spiked = false): HTMLCanvasElement {
   return c
 }
 
+function makeHaloSprite(p: CosmicPalette): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const g = c.getContext('2d')!
+  const grad = g.createRadialGradient(128, 128, 1, 128, 128, 128)
+  grad.addColorStop(0, rgba(p.core, 0.36))
+  grad.addColorStop(0.18, rgba(p.inner, 0.22))
+  grad.addColorStop(0.45, rgba(p.armA, 0.11))
+  grad.addColorStop(0.75, rgba(p.armB, 0.05))
+  grad.addColorStop(1, 'transparent')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 256, 256)
+  return c
+}
+
+function makeDotSprite(rgb: RGB): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = 16
+  c.height = 16
+  const g = c.getContext('2d')!
+  g.fillStyle = rgba(rgb, 1)
+  g.beginPath()
+  g.arc(8, 8, 6, 0, TAU)
+  g.fill()
+  return c
+}
+
 function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const rr = Math.min(r, w * 0.5, h * 0.5)
   ctx.beginPath()
@@ -197,10 +227,14 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
   const ctx: CanvasRenderingContext2D = context
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const software = isSoftwareRenderer()
   let reduced = motion.matches
   let disposed = false
   let visible = true
+  let paused = false
+  let scrolling = false
   let frame = 0
+  let idleTimer: number | undefined
   let width = 1
   let height = 1
   let dpr = 1
@@ -334,12 +368,15 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
   let screenPts: { node: GraphNode; x: number; y: number; r: number; z: number }[] = []
 
   // Sprite caches
+  let haloSprite: HTMLCanvasElement
   let cloudSprites: Record<SpectralKey | 'dust', HTMLCanvasElement>
   let starSprites: Record<SpectralKey, HTMLCanvasElement>
   let flareSprites: Record<SpectralKey, HTMLCanvasElement>
+  let dotSprites: Record<SpectralKey, HTMLCanvasElement>
 
   function rebuildSprites() {
     const keys: SpectralKey[] = ['core', 'inner', 'armA', 'armB', 'knot']
+    haloSprite = makeHaloSprite(palette)
     cloudSprites = {
       core: makeCloudSprite(palette.core),
       inner: makeCloudSprite(palette.inner),
@@ -350,6 +387,7 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
     }
     starSprites = Object.fromEntries(keys.map(k => [k, makeStarSprite(palette[k], false)])) as Record<SpectralKey, HTMLCanvasElement>
     flareSprites = Object.fromEntries(keys.map(k => [k, makeStarSprite(palette[k], true)])) as Record<SpectralKey, HTMLCanvasElement>
+    dotSprites = Object.fromEntries(keys.map(k => [k, makeDotSprite(palette[k])])) as Record<SpectralKey, HTMLCanvasElement>
   }
 
   function setGraph(nodes: GraphNode[], links: Link[]) {
@@ -473,15 +511,26 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
     return { x: width * 0.5 + p.x * scale * k, y: height * 0.51 - p.y * scale * k, k, z: p.z }
   }
 
+  function clearIdleTimer() {
+    if (idleTimer !== undefined) {
+      window.clearTimeout(idleTimer)
+      idleTimer = undefined
+    }
+  }
+
   function invalidate() {
-    if (!disposed && visible && !document.hidden && !frame) {
+    if (disposed || !visible || paused || document.hidden) return
+    if (scrolling && !dragging) return
+    clearIdleTimer()
+    if (!frame) {
       frame = requestAnimationFrame(render)
     }
   }
 
   function render(ts: number) {
     frame = 0
-    if (disposed || !visible || document.hidden) return
+    if (disposed || !visible || paused || document.hidden) return
+    if (scrolling && !dragging) return
     const dt = Math.min(40, lastTs ? ts - lastTs : 16.67)
     lastTs = ts
     if (!reduced) time += dt
@@ -507,19 +556,13 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
     const xform = (x: number, y: number, z: number) =>
       rotate3D(x * cr - y * sr, x * sr + y * cr, z, rotX, rotY)
 
-    // 1. Deep Atmospheric Galactic Core Halo
+    // 1. Deep Atmospheric Galactic Core Halo (pre-baked radial sprite)
     ctx.save()
     ctx.globalCompositeOperation = 'screen'
     const coreP = project(xform(0, 0, 0), scale)
     const haloR = scale * 1.15
-    const gHalo = ctx.createRadialGradient(coreP.x, coreP.y, 4, coreP.x, coreP.y, haloR)
-    gHalo.addColorStop(0, rgba(palette.core, 0.36 * dimBg))
-    gHalo.addColorStop(0.18, rgba(palette.inner, 0.22 * dimBg))
-    gHalo.addColorStop(0.45, rgba(palette.armA, 0.11 * dimBg))
-    gHalo.addColorStop(0.75, rgba(palette.armB, 0.05 * dimBg))
-    gHalo.addColorStop(1, 'transparent')
-    ctx.fillStyle = gHalo
-    ctx.fillRect(0, 0, width, height)
+    ctx.globalAlpha = dimBg
+    ctx.drawImage(haloSprite, coreP.x - haloR, coreP.y - haloR, haloR * 2, haloR * 2)
     ctx.restore()
 
     // 2. Volumetric Nebula Clouds
@@ -570,11 +613,10 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
         ctx.globalAlpha = a * 0.84
         ctx.drawImage(starSprites[s.kind], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz)
       } else {
+        const r = s.size * p.k * 0.65
+        const d = r * (16 / 6)
         ctx.globalAlpha = a * 0.80
-        ctx.fillStyle = rgba(palette[s.kind], 1)
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, s.size * p.k * 0.65, 0, TAU)
-        ctx.fill()
+        ctx.drawImage(dotSprites[s.kind], p.x - d * 0.5, p.y - d * 0.5, d, d)
       }
     }
 
@@ -796,14 +838,32 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
       ctx.restore()
     }
 
-    if (!reduced) invalidate()
+    if (!reduced) {
+      const idleSoftware = software
+        && !dragging
+        && !pointerInside
+        && !hoveredId
+        && !activeId
+        && Math.abs(rotY - targetRotY) < 1e-3
+        && Math.abs(rotX - targetRotX) < 1e-3
+        && Math.abs(zoomScale - targetZoom) < 1e-3
+      if (idleSoftware) {
+        clearIdleTimer()
+        idleTimer = window.setTimeout(() => {
+          idleTimer = undefined
+          invalidate()
+        }, 33)
+      } else {
+        invalidate()
+      }
+    }
   }
 
   // ---------- Sizing, Visibility & Input ----------
   function resize() {
     const rect = canvas.getBoundingClientRect()
     if (!rect.width || !rect.height) return
-    const nextDpr = Math.min(2, window.devicePixelRatio || 1)
+    const nextDpr = software ? 1 : Math.min(2, window.devicePixelRatio || 1)
     if (width === rect.width && height === rect.height && dpr === nextDpr) return
     width = rect.width
     height = rect.height
@@ -921,6 +981,7 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
 
   function onVisibility() {
     if (document.hidden) {
+      clearIdleTimer()
       if (frame) cancelAnimationFrame(frame)
       frame = 0
       lastTs = 0
@@ -929,15 +990,34 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
     }
   }
 
+  const stopScrollWatch = onScrollActivity(active => {
+    scrolling = active
+    if (active) {
+      if (!dragging) {
+        clearIdleTimer()
+        if (frame) {
+          cancelAnimationFrame(frame)
+          frame = 0
+          lastTs = 0
+        }
+      }
+    } else {
+      invalidate()
+    }
+  })
+
   const resizeObserver = new ResizeObserver(resize)
   const intersectionObserver = typeof IntersectionObserver !== 'undefined'
     ? new IntersectionObserver(entries => {
         visible = entries.some(entry => entry.isIntersecting)
         if (visible) invalidate()
-        else if (frame) {
-          cancelAnimationFrame(frame)
-          frame = 0
-          lastTs = 0
+        else {
+          clearIdleTimer()
+          if (frame) {
+            cancelAnimationFrame(frame)
+            frame = 0
+            lastTs = 0
+          }
         }
       }, { rootMargin: '120px' })
     : null
@@ -979,6 +1059,20 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
         invalidate()
       }
     },
+    setPaused(nextPaused) {
+      if (paused === nextPaused) return
+      paused = nextPaused
+      if (paused) {
+        clearIdleTimer()
+        if (frame) {
+          cancelAnimationFrame(frame)
+          frame = 0
+          lastTs = 0
+        }
+      } else {
+        invalidate()
+      }
+    },
     zoom(factor) {
       targetZoom = clamp(targetZoom * factor, 0.65, 2.2)
       invalidate()
@@ -994,6 +1088,8 @@ export function createGalaxyAtlasEngine(options: GalaxyOptions): GalaxyAtlasEngi
     },
     dispose() {
       disposed = true
+      clearIdleTimer()
+      stopScrollWatch()
       if (frame) cancelAnimationFrame(frame)
       resizeObserver.disconnect()
       intersectionObserver?.disconnect()

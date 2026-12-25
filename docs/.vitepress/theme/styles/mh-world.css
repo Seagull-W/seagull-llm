@@ -10,6 +10,7 @@
   overflow: hidden;
   pointer-events: none;
   background: #171418;
+  contain: strict;
 }
 .mh-world img {
   width: 100%;

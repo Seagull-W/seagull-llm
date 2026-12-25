@@ -58,6 +58,7 @@
   overflow: hidden;
   pointer-events: none;
   background: var(--vp-c-bg);
+  contain: strict;
 }
 .fractal-world-poster {
   position: absolute;
@@ -133,6 +134,10 @@
   backdrop-filter: var(--ui-aero-blur);
   border-top: 1px solid var(--ui-edge);
 }
+html[data-render-tier='software'] .Layout[data-visual-style='paper-coast'] .VPHome :is(.home-stage, .video-card) {
+  -webkit-backdrop-filter: var(--ui-aero-blur);
+  backdrop-filter: var(--ui-aero-blur);
+}
 .paper-world {
   position: fixed;
   inset: 0;
@@ -140,6 +145,7 @@
   overflow: hidden;
   pointer-events: none;
   background: var(--vp-c-bg);
+  contain: strict;
 }
 .paper-world img {
   display: block;

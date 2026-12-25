@@ -1,4 +1,5 @@
 import { resolvedSceneFocal, type ImmersiveScene, type ParticlePreset, type ShaderWorld } from '../../theme/immersive-home'
+import { isSoftwareRenderer } from '../../theme/render-capability'
 import { ParticleSculptureRenderer, type SculptureAssets, type SculpturePreset } from './particle-sculptures'
 
 const VERT_SRC = `
@@ -466,8 +467,11 @@ export class ImmersiveStageEngine {
   private pulseY = 0.5
   private pulseTime = -10
   private reducedMotion = false
+  private software = false
   private paused = false
   private destroyed = false
+  private lastDrawTs = 0
+  private glowSprites = new Map<string, HTMLCanvasElement>()
 
   private particles: Particle[] = []
   private trail: { x: number; y: number; life: number }[] = []
@@ -482,8 +486,9 @@ export class ImmersiveStageEngine {
     this.fxCtx = fxCanvas.getContext('2d')
     this.reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    this.gl = glCanvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
-      || glCanvas.getContext('webgl', { alpha: false, antialias: true })
+    this.gl = glCanvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
+      || glCanvas.getContext('webgl', { alpha: false, antialias: false })
+    this.software = isSoftwareRenderer(this.gl)
 
     this.initGL()
     if (this.gl) {
@@ -739,7 +744,7 @@ export class ImmersiveStageEngine {
   private resize() {
     this.width = window.innerWidth
     this.height = window.innerHeight
-    const maxDpr = this.width <= 720 ? 1.5 : 2
+    const maxDpr = this.software ? 1 : (this.width <= 720 ? 1.5 : 2)
     this.dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
 
     this.glCanvas.width = Math.round(this.width * this.dpr)
@@ -771,6 +776,25 @@ export class ImmersiveStageEngine {
         alpha: 0.30 + Math.random() * 0.62,
       })
     }
+  }
+
+  private getGlowSprite(key: string, c0: string, midStop: number, c1: string, c2: string): HTMLCanvasElement {
+    const existing = this.glowSprites.get(key)
+    if (existing) return existing
+    const c = document.createElement('canvas')
+    c.width = 64
+    c.height = 64
+    const g = c.getContext('2d')
+    if (g) {
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+      grad.addColorStop(0, c0)
+      grad.addColorStop(midStop, c1)
+      grad.addColorStop(1, c2)
+      g.fillStyle = grad
+      g.fillRect(0, 0, 64, 64)
+    }
+    this.glowSprites.set(key, c)
+    return c
   }
 
   private renderParticles(dt: number) {
@@ -987,47 +1011,33 @@ export class ImmersiveStageEngine {
           ctx.lineTo(-vx * 9.5, -vy * 9.5)
           ctx.stroke()
         }
-        const rad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3.0)
+        const radSize = r * 3.0
+        let sprite: HTMLCanvasElement
         if (preset === 'embers') {
-          rad.addColorStop(0, `rgba(255, 246, 210, ${alpha})`)
-          rad.addColorStop(0.32, `rgba(255, 140, 44, ${alpha * 0.78})`)
-          rad.addColorStop(1, 'rgba(210, 52, 16, 0)')
+          sprite = this.getGlowSprite('embers', 'rgba(255, 246, 210, 1)', 0.32, 'rgba(255, 140, 44, 0.78)', 'rgba(210, 52, 16, 0)')
         } else if (preset === 'mh-crimson-slash') {
-          rad.addColorStop(0, `rgba(255, 232, 230, ${alpha})`)
-          rad.addColorStop(0.32, `rgba(255, 62, 74, ${alpha * 0.82})`)
-          rad.addColorStop(1, 'rgba(180, 18, 36, 0)')
+          sprite = this.getGlowSprite('mh-crimson-slash', 'rgba(255, 232, 230, 1)', 0.32, 'rgba(255, 62, 74, 0.82)', 'rgba(180, 18, 36, 0)')
         } else if (preset === 'mh-thunder') {
-          rad.addColorStop(0, `rgba(234, 252, 255, ${alpha})`)
-          rad.addColorStop(0.34, `rgba(88, 222, 255, ${alpha * 0.78})`)
-          rad.addColorStop(1, 'rgba(32, 138, 224, 0)')
+          sprite = this.getGlowSprite('mh-thunder', 'rgba(234, 252, 255, 1)', 0.34, 'rgba(88, 222, 255, 0.78)', 'rgba(32, 138, 224, 0)')
         } else if (preset === 'mh-golden-sparks') {
-          rad.addColorStop(0, `rgba(255, 252, 232, ${alpha})`)
-          rad.addColorStop(0.34, `rgba(255, 214, 72, ${alpha * 0.82})`)
-          rad.addColorStop(1, 'rgba(230, 146, 24, 0)')
+          sprite = this.getGlowSprite('mh-golden-sparks', 'rgba(255, 252, 232, 1)', 0.34, 'rgba(255, 214, 72, 0.82)', 'rgba(230, 146, 24, 0)')
         } else if (preset === 'mh-sakura') {
           // Night Qurio crimson-violet motes for Primordial Malzeno x Fiorayne
           const isViolet = p.kind > 0.52
-          rad.addColorStop(0, `rgba(255, 236, 248, ${alpha})`)
-          rad.addColorStop(0.36, isViolet ? `rgba(186, 128, 255, ${alpha * 0.72})` : `rgba(255, 86, 132, ${alpha * 0.76})`)
-          rad.addColorStop(1, 'rgba(128, 34, 96, 0)')
+          sprite = isViolet
+            ? this.getGlowSprite('mh-sakura-v', 'rgba(255, 236, 248, 1)', 0.36, 'rgba(186, 128, 255, 0.72)', 'rgba(128, 34, 96, 0)')
+            : this.getGlowSprite('mh-sakura-p', 'rgba(255, 236, 248, 1)', 0.36, 'rgba(255, 86, 132, 0.76)', 'rgba(128, 34, 96, 0)')
         } else if (preset === 'nokron-stars' || (preset === 'generative-flow' && night >= 0.5)) {
-          rad.addColorStop(0, `rgba(230, 244, 255, ${alpha})`)
-          rad.addColorStop(0.35, `rgba(130, 186, 255, ${alpha * 0.58})`)
-          rad.addColorStop(1, 'rgba(84, 140, 224, 0)')
+          sprite = this.getGlowSprite('nokron-stars', 'rgba(230, 244, 255, 1)', 0.35, 'rgba(130, 186, 255, 0.58)', 'rgba(84, 140, 224, 0)')
         } else if (preset === 'cinema-dust' && night >= 0.5) {
-          const hue = p.kind < 0.33 ? '255, 152, 118' : (p.kind < 0.66 ? '252, 220, 134' : '152, 226, 186')
-          rad.addColorStop(0, `rgba(255, 248, 236, ${alpha * 0.82})`)
-          rad.addColorStop(0.4, `rgba(${hue}, ${alpha * 0.52})`)
-          rad.addColorStop(1, `rgba(${hue}, 0)`)
+          const bucket = p.kind < 0.33 ? 'c1' : (p.kind < 0.66 ? 'c2' : 'c3')
+          const hue = bucket === 'c1' ? '255, 152, 118' : (bucket === 'c2' ? '252, 220, 134' : '152, 226, 186')
+          sprite = this.getGlowSprite(`cinema-${bucket}`, 'rgba(255, 248, 236, 0.82)', 0.4, `rgba(${hue}, 0.52)`, `rgba(${hue}, 0)`)
         } else {
-          rad.addColorStop(0, `rgba(255, 249, 220, ${alpha * 0.88})`)
-          rad.addColorStop(0.38, `rgba(246, 205, 108, ${alpha * 0.55})`)
-          rad.addColorStop(1, 'rgba(218, 162, 58, 0)')
+          sprite = this.getGlowSprite('default-gold', 'rgba(255, 249, 220, 0.88)', 0.38, 'rgba(246, 205, 108, 0.55)', 'rgba(218, 162, 58, 0)')
         }
-        ctx.fillStyle = rad
-        ctx.beginPath()
-        ctx.arc(0, 0, r * 3.0, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.globalAlpha = alpha
+        ctx.drawImage(sprite, -radSize, -radSize, radSize * 2, radSize * 2)
       }
       ctx.restore()
     }
@@ -1065,23 +1075,34 @@ export class ImmersiveStageEngine {
       if (b.life <= 0) { this.bursts.splice(i, 1); continue }
       ctx.save()
       ctx.globalCompositeOperation = preset === 'paper-petals' && night < 0.5 ? 'source-over' : 'lighter'
-      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.size * 3)
       const rgb = preset === 'embers' ? '255, 142, 52'
         : preset === 'mh-crimson-slash' ? '255, 66, 78'
         : preset === 'mh-thunder' ? '96, 224, 255'
         : preset === 'mh-golden-sparks' ? '255, 214, 82'
         : preset === 'paper-petals' ? '92, 168, 178'
         : preset === 'nokron-stars' || night > 0.5 ? '130, 190, 255' : '246, 204, 108'
-      g.addColorStop(0, `rgba(255, 250, 232, ${b.life * (preset === 'paper-petals' && night < 0.5 ? 0.55 : 1)})`)
-      g.addColorStop(1, `rgba(${rgb}, 0)`)
-      ctx.fillStyle = g
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.size * 3, 0, Math.PI * 2); ctx.fill()
+      const bAlpha = b.life * (preset === 'paper-petals' && night < 0.5 ? 0.55 : 1)
+      const bSprite = this.getGlowSprite(`burst-${rgb}`, 'rgba(255, 250, 232, 1)', 0.5, `rgba(${rgb}, 0.5)`, `rgba(${rgb}, 0)`)
+      const bRad = b.size * 3
+      ctx.globalAlpha = bAlpha
+      ctx.drawImage(bSprite, b.x - bRad, b.y - bRad, bRad * 2, bRad * 2)
       ctx.restore()
     }
   }
 
   private tick(ts: number) {
     if (this.destroyed) return
+    const calmSoftware = this.software
+      && Math.hypot(this.velX, this.velY) < 0.05
+      && Math.hypot(this.mouseX - this.smoothX, this.mouseY - this.smoothY) < 0.005
+      && (this.time - this.pulseTime) >= 2.2
+      && this.texMix === 0
+      && Math.abs(this.nightMix - this.targetNight) < 0.005
+    if (calmSoftware && this.lastDrawTs > 0 && (ts - this.lastDrawTs) < 31) {
+      this.rafId = requestAnimationFrame(nextTs => this.tick(nextTs))
+      return
+    }
+    this.lastDrawTs = ts
     const dt = Math.min((ts - this.lastTs) / 1000, 0.05)
     this.lastTs = ts
     this.time += dt
@@ -1097,7 +1118,7 @@ export class ImmersiveStageEngine {
     this.menuHover += (this.targetMenuHover - this.menuHover) * Math.min(1, dt * 6.0)
 
     if (this.activeSculpture && this.sculptureRenderer) {
-      this.sculptureRenderer.render(dt, this.time, this.width, this.height, this.dpr, this.smoothX, this.smoothY, this.reducedMotion, this.menuFocus)
+      this.sculptureRenderer.render(dt, this.time, this.width, this.height, this.dpr, this.smoothX, this.smoothY, this.reducedMotion, this.menuFocus, this.software)
       this.renderParticles(dt)
       this.rafId = requestAnimationFrame(nextTs => this.tick(nextTs))
       return
@@ -1174,6 +1195,7 @@ export class ImmersiveStageEngine {
   public destroy() {
     this.destroyed = true
     cancelAnimationFrame(this.rafId)
+    this.glowSprites.clear()
     this.teardownVideo()
     this.sculptureRenderer?.destroy()
     window.removeEventListener('resize', this.onResizeBound)

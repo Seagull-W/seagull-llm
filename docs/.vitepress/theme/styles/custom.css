@@ -42,6 +42,16 @@
   --ui-shadow-sm: 0 5px 14px -4px rgb(0 0 0 / .44), 0 1px 2px rgb(0 0 0 / .26);
   --ui-shadow: 0 24px 56px -14px rgb(0 0 0 / .62), 0 8px 20px -6px rgb(0 0 0 / .38);
 }
+html[data-render-tier='software'] {
+  --ui-aero-blur: blur(10px);
+  --ui-aero-dialog-blur: blur(14px);
+  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg-alt) 74%, color-mix(in srgb, var(--vp-c-brand-1) 8%, transparent));
+  --ui-dialog-glass: color-mix(in srgb, var(--vp-c-bg-alt) 75%, color-mix(in srgb, var(--vp-c-brand-1) 7%, transparent));
+}
+html.dark[data-render-tier='software'] {
+  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg-alt) 73%, color-mix(in srgb, var(--vp-c-brand-1) 4%, transparent));
+  --ui-dialog-glass: color-mix(in srgb, var(--vp-c-bg-alt) 78%, color-mix(in srgb, var(--vp-c-brand-1) 4%, transparent));
+}
 body,.Layout { background:var(--vp-c-bg); }
 body { min-width:0; }
 .ui-keycap {
@@ -92,6 +102,7 @@ button,summary,select { cursor:pointer; }
   background:linear-gradient(90deg, var(--vp-c-brand-1), var(--vp-c-brand-2));
   box-shadow:inset 0 1px 0 rgb(255 255 255 / .55), 0 0 8px color-mix(in srgb, var(--vp-c-brand-1) 48%, transparent);
   transform-origin:left; z-index:100; pointer-events:none;
+  contain:layout paint;
 }
 
 /* Compact, illustrated home opening. */
