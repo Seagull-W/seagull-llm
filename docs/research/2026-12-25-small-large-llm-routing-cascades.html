@@ -1,0 +1,842 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="大小模型协同路由与级联推理的成本真相：冷缓存账单、诊断简报与特权提示自蒸馏">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Survey &amp; Synthesis</p>
+            <h1 id="small-large-llm-routing-cascades" tabindex="-1">大小模型协同路由与级联推理的成本真相：冷缓存账单、诊断简报与特权提示自蒸馏 <a class="header-anchor" href="#small-large-llm-routing-cascades" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-25">2026 年 12 月 25 日</time>
+              <span>聚焦大小模型协同路由、级联推理与 Agentic 成本核算</span>
+              <span>人工调研</span>
+            </div>
+            <p class="lead">
+              在单轮问答里，“简单题派小模型、难题派大模型”几乎是无痛省钱的直觉常识。但到了 30–60 步的编码与工具智能体（Agent）里，这套直觉却频繁失灵：<strong>因为 KV 前缀缓存绑定于单个模型权重，任何一次全上下文跨模型移交都会触发冷启动预填充（Cold Prefill）</strong>，不仅把首字延迟拉长 1.5–3.2 倍，还让用户白白放弃 90% 以上的缓存读折扣。本文梳理从 <code>FrugalGPT</code>、<code>RouteLLM</code>、<code>Cascade Routing</code> 到 <code>Router-R1</code>、<code>TSDS</code>、<code>Timeout Cascades</code> 与 <code>ShadowPrefill</code> 的演进脉络，并在真实多流价格向量下剖析一个前沿替代范式：让小模型不再“交出全盘轨迹找代驾”，而是通过窄带宽诊断简报“向云端问路”，并借由事后特权提示自蒸馏完成能力内化。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 为何多轮路由省不下钱？</span><span>Hit 80–89% → 44–65%</span></div>
+                <p class="thesis-verdict">跨模型切换会作废 Prefix KV 缓存，触发昂贵的“模型切换税”。</p>
+                <p class="thesis-evidence">ShadowPrefill 在真实编码 trace（均值 63K tokens）中测得，切换调用的缓存命中率从 80–89% 跌至 44–65%，单次耗时拉长 1.5–3.2×<sup id="cite-1"><a href="#ref-2">[2]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 复杂难度路由器值不值得训？</span><span>−16.4% vs. −17.9%</span></div>
+                <p class="thesis-verdict">异步编码任务上，极简超时级联几乎逼近理论 Oracle 难度路由器。</p>
+                <p class="thesis-evidence">Timeout Cascades 在 SWE-bench Verified 测得小模型先试+超时回退可降 GPU 时长 16.4%（易题 −33.5%），仅落后 Oracle 路由器 1.5pp<sup id="cite-2"><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 删减历史上下文就能省钱吗？</span><span>+38% ~ +116% 反涨</span></div>
+                <p class="thesis-verdict">在 0.1× 缓存读定价下，改写或裁剪前序历史往往令账单剧烈反涨。</p>
+                <p class="thesis-evidence">Context Has a Price 基于 23,000+ 次运行发现：滑动掩码在无折扣时省 19–25%，但 0.1× 缓存下因破坏前缀并诱发多步重试，费用反涨 87%–116%<sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 端云协同的下一跃迁在哪？</span><span>≈59× 单次降本</span></div>
+                <p class="thesis-verdict">把“全上下文移交”改为“窄带宽简报问路 + 特权提示在线自蒸馏”。</p>
+                <p class="thesis-evidence">按典型 $5/$25 参考价计，80k 冷移交单次 $0.450，而 ≤768 tok 简报 / ≤150 tok 指引仅 $0.0076（降 59.3×）；并可结合 HinT-SD / Ahead 实现策略内化<sup id="cite-4"><a href="#ref-11">[11]</a></sup><sup id="cite-5"><a href="#ref-12">[12]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研核查的核心文献与一手来源（共 16 项）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026.11</span>
+                  <strong>Timeout Cascades</strong>
+                  Zhou et al. (AMD / NTU) 在 36 个开源模型与 SWE-bench Verified 上系统比较超时级联与难度路由。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026.11</span>
+                  <strong>ShadowPrefill</strong>
+                  Qiu et al. (Microsoft Azure) 首次量化 Agent 逐步路由的模型切换税，并用 SLO 空隙后台暖机。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026.11/12</span>
+                  <strong>Context Has a Price</strong>
+                  Yang et al. (Huawei) 在 6 种商业计费口径与 23,000+ 运行中揭示前缀缓存下的成本符号翻转。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026.07</span>
+                  <strong>TSDS (Think Short, Defer Smart)</strong>
+                  Farzaneh &amp; Simeone 用收敛探针与困惑度卸载结合 LTT 校准，降低边缘 Agent 43%–65% 思考算力。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2025</span>
+                  <strong>Router-R1</strong>
+                  Zhang, Feng &amp; You (UIUC) 将多轮 LLM 路由与聚合建模为强化学习序列决策，交替执行 think 与 route。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2023–2025 奠基线</span>
+                  <strong>FrugalGPT · Hybrid LLM · RouteLLM</strong>
+                  确立单轮级联、偏好学习路由与统一最优框架 Cascade Routing、Speculative Cascades。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026.05 / 08</span>
+                  <strong>HinT-SD &amp; Ahead</strong>
+                  以事后环境反馈与纠正提示作为特权信息（PI），通过定向自蒸馏化解长程 Agent 信用分配难题。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">核心基准族</span>
+                  <strong>SWE-bench Verified · Terminal-Bench · τ/τ²-bench</strong>
+                  覆盖仓库级补丁、真实 CLI 长程任务与双控工具-用户对话策略可靠性评测。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 核心概念与冷缓存成本陷阱</a></li>
+                <li><a href="#sec-2">02 主流技术路线与系统暖机对比</a></li>
+                <li><a href="#sec-3">03 窄带宽诊断简报与特权提示自蒸馏</a></li>
+                <li><a href="#sec-4">04 评测基准、开放瓶颈与失效边界</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>核心概念与问题界定：路由、级联、非对称委托与冷缓存陷阱 <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>传统路由与级联文献默认“每步调用彼此独立、Token 单价恒定”，但在长程 Agent 中，前序上下文随步数线性增长且深度依赖前缀 KV 缓存，决定真实美元账单的主导项已经从“模型每百万 Token 标价”切换为“是否打断缓存前缀”。
+            </div>
+
+            <div class="prose">
+              <p>在进入具体算法对比之前，先把大小模型协同中容易混用的四个概念严格区分开。<strong>模型路由（Routing）</strong>指的是“事前单选”：在请求尚未进入大模型推理前，由轻量分类器或难度估计器判断问题难易，只把请求派发给模型池中的<strong>唯一一个</strong>模型<sup id="cite-6"><a href="#ref-8">[8]</a></sup><sup id="cite-7"><a href="#ref-9">[9]</a></sup>。<strong>模型级联（Cascading）</strong>则是“先小后大、按需升级”：所有请求默认先由廉价小模型尝试，只有当输出置信度过低、未通过验证器或超时失败时，才顺序升级给更大模型重跑<sup id="cite-8"><a href="#ref-7">[7]</a></sup>。后来 ETH Zurich 的 <code>Cascade Routing</code><sup id="cite-9"><a href="#ref-6">[6]</a></sup> 证明了两者可以在统一的最优决策框架下结合——先由路由器决定起始层级，再允许级联向上回退；而 Google Research 的 <code>Speculative Cascades</code><sup id="cite-10"><a href="#ref-10">[10]</a></sup> 则把级联卸载规则下沉到 Token 级，借助投机解码（Speculative Decoding）的并行验证同时追求成本下降与分布无损。</p>
+              <p>但这三类范式依然共享一个隐含前提：<strong>当小模型兜不住时，把完整原始输入 <em>x</em>（或完整轨迹 <em>C<sub>t</sub></em>）全盘交给大模型接管</strong>。与之形成本质区分的第四类范式是<strong>非对称委托-代理（Asymmetric Delegation）</strong>：本地小模型拥有完整工作环境、终端输出与源代码读写权，而远端大模型扮演“只听汇报、不看原始日志”的窄带宽顾问角色——小模型只压缩出高信噪比的诊断简报发给大模型，大模型只返回简短方向指引，真正敲代码、跑测试、翻文件的脏活仍由小模型执行。</p>
+              <p>为什么这种看似别扭的“问路”接口在长程 Agent 时代变得如此关键？因为现代商业 API 与自托管引擎都采用<strong>三流前缀缓存计费向量</strong>。如 <code>Context Has a Price</code><sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 与公开计费文档所述，真实编码会话（如 8,058 条 Claude Code 与 Codex 轨迹统计）中，高达 <strong>95.6% 的输入 Token 命中缓存读</strong>，在缓存读单价为未缓存输入 <em>c</em> = 0.1 倍、输出单价为 <em>p</em><sub>out</sub> = 5 倍的典型口径下，账单构成约 61% 为缓存读、28% 为新增未缓存输入、11% 为输出。一个持续运行在模型 <em>m</em> 上的第 <em>t</em> 步调用成本，可以写成：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mtext>Cost</mtext><mi>t</mi></msub>
+                  <mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>,</mo><msub><mi>m</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>)</mo>
+                  <mo>=</mo>
+                  <msub><mi>p</mi><mtext>in</mtext></msub><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>)</mo>
+                  <mo>⋅</mo>
+                  <mo>[</mo>
+                  <underbrace>
+                    <mrow>
+                      <mi>c</mi><mo>⋅</mo><msubsup><mi>L</mi><mi>t</mi><mtext>pref</mtext></msubsup>
+                      <mo>⋅</mo><mn>𝟙</mn><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>=</mo><msub><mi>m</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>)</mo>
+                    </mrow>
+                    <mtext>同模型热缓存读 (c ∈ [0.025, 0.1])</mtext>
+                  </underbrace>
+                  <mo>+</mo>
+                  <underbrace>
+                    <mrow>
+                      <mi>w</mi><mo>⋅</mo><msubsup><mi>L</mi><mi>t</mi><mtext>pref</mtext></msubsup>
+                      <mo>⋅</mo><mn>𝟙</mn><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>≠</mo><msub><mi>m</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>)</mo>
+                    </mrow>
+                    <mtext>跨模型冷预填充罚金 (w ∈ [1.0, 2.0])</mtext>
+                  </underbrace>
+                  <mo>+</mo>
+                  <mi>Δ</mi><msub><mi>L</mi><mi>t</mi></msub>
+                  <mo>]</mo>
+                  <mo>+</mo>
+                  <msub><mi>p</mi><mtext>out</mtext></msub><mo>(</mo><msub><mi>m</mi><mi>t</mi></msub><mo>)</mo>
+                  <mo>⋅</mo>
+                  <msubsup><mi>L</mi><mi>t</mi><mtext>out</mtext></msubsup>
+                </mrow>
+              </math>
+              <p class="equation-note">当 <em>m<sub>t</sub></em> ≠ <em>m</em><sub><em>t</em>−1</sub>（发生跨模型切换）时，因为不同模型的 KV 缓存张量不可共享，整段累积上下文 <em>L<sub>t</sub></em><sup>pref</sup>（编码 Agent 常达 30k–80k+ Token）被迫从折扣价 <em>c</em> 跳回全价 1.0×（若触发 5 分钟/1 小时缓存写甚至达 <em>w</em> = 1.25×–2.0×），单步输入单价瞬间暴涨 <strong>10–40 倍</strong>。</p>
+            </div>
+
+            <div class="prose">
+              <p>这就是所谓<strong>冷缓存预填充账单爆炸（Cold-Prefill Cost Explosion）</strong>。更糟糕的是，即便在同一模型内，只要上层 Harness 改写、摘要或截断了前序工具输出，字节级前缀匹配就会被破坏，同样触发大面积重算。Microsoft Azure 的 <code>ShadowPrefill</code><sup id="cite-1-a"><a href="#ref-2">[2]</a></sup> 对五套真实多轮路由工作负载（含 GitHub Copilot 编码 trace <code>GHCP-coding</code> 与 <code>SWE-bench</code>）做了一次扎实的系统解剖，首次把这笔隐形成本量了出来：</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜ShadowPrefill 如何量化真实 Agent 逐步路由的“模型切换税”</strong>
+                <span class="visual-badge">来源：Qiu et al. (arXiv:2611.13176) Figure 2 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/small-large-llm-routing-cascades/shadowprefill-fig2-switch-tax.png', 'ShadowPrefill Figure 2：多轮 Agent 逐步路由的模型切换税四联图', '来源 arXiv:2611.13176 Figure 2。(a) 每个会话的模型切换次数 CDF（SWE-bench 均值高达 10.9 次）；(b) 切换瞬间携带的上下文长度（GHCP-coding 均值 63K、p99 达 131K tokens）；(c) 同模型连续调用 vs 切换调用的 token 加权前缀缓存命中率（从 80–89% 跌至 44–65%）；(d) 无暖机下的平均单步延迟放大倍数（1.5×–3.2×，斜线部分为首字延迟 TTFT）。')">
+                  <img src="/research/small-large-llm-routing-cascades/shadowprefill-fig2-switch-tax.png" alt="ShadowPrefill Figure 2：多轮 Agent 逐步路由的模型切换税四联图">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 看 (a)(b)：高频切换撞上超长上下文</strong>
+                    逐步路由在 <code>SWE-bench</code> 会话中平均切换 <strong>10.9 次</strong>（表 1 口径），而 <code>GHCP-coding</code> 每次切换平均携带 <strong>63K tokens</strong>（p99 高达 131K）。长程编码把单轮路由的“小开销切换”放大成了重型事故。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 看 (c)：缓存命中率近乎腰斩</strong>
+                    浅蓝柱代表留守同一模型的调用，前缀缓存命中率稳居 <strong>80–89%</strong>；橙柱代表跨模型切换后的首轮调用，命中率骤跌至 <strong>44–65%</strong>（<code>GHCP-coding</code> 仅 44%），直接损失绝大部分缓存折扣。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 看 (d)：首字延迟主导 1.5–3.2× 拖慢</strong>
+                    斜线填充的 TTFT 吃掉了绝大部分增幅：在 <code>xRouteBench</code> 上切换调用耗时是同模型调用的 <strong>3.2×</strong>，在 <code>GHCP-coding</code> 上冷切换平均需要 <strong>19.0 秒</strong>（全量放慢 1.5×）。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>主流技术路线演进：从单轮省钱分类器到多轮级联与系统暖机 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>过去三年社区沿“单轮路由 → 多轮强化学习路由 → 系统层暖机与执行时级联”推进，但无论算法如何精细，只要没有打破“把全量轨迹喂给大模型”的耦合假设，多轮节省幅度就始终被冷预填充税和长尾重跑锁死在 16%–46% 区间。
+            </div>
+
+            <div class="prose">
+              <p>回顾这条技术脉络，可以清晰分为三个世代。<strong>第一代（2023–2024，单轮静态分配）</strong>聚焦于单次问答请求：<code>FrugalGPT</code><sup id="cite-8-a"><a href="#ref-7">[7]</a></sup> 提出结合提示词适配、模型近似与按序级联打分的 LLM Cascade 框架；<code>Hybrid LLM</code><sup id="cite-7-a"><a href="#ref-9">[9]</a></sup> 训练轻量预测器评估小模型相对质量并做单次路由；<code>RouteLLM</code><sup id="cite-6-a"><a href="#ref-8">[8]</a></sup> 引入 Chatbot Arena 人类偏好数据训练强弱二元路由器，解决跨分布泛化问题；<code>Cascade Routing</code><sup id="cite-9-a"><a href="#ref-6">[6]</a></sup> 与 <code>Speculative Cascades</code><sup id="cite-10-a"><a href="#ref-10">[10]</a></sup> 则分别在理论最优性（指出质量估计器才是真正瓶颈）和 Token 级投机执行上补齐了第一代的拼图。</p>
+              <p><strong>第二代（2025–2026，多轮推理与 Agent 级联）</strong>开始直面多步工具调用与长推理链。UIUC 的 <code>Router-R1</code><sup id="cite-11"><a href="#ref-5">[5]</a></sup> 不再把路由器写成外部黑盒分类器，而是直接把路由器实例化为一个具备推理能力的 LLM，用 PPO 交替学习 <code>&lt;think&gt;</code>（内部规划）与 <code>&lt;route&gt;</code>（动态调用模型池）动作，配合格式奖励、终局正确性奖励与基于输出长度和模型单价的成本奖励 <em>R</em><sub>cost</sub> ∝ −<em>m</em>(<em>P</em><sub>LLM</sub>) · <em>T</em><sub>out</sub>，在七个 QA 基准上实现了 0.409–0.416 平均 EM 并具备向未见候选模型泛化的能力。Northeastern University London 的 <code>TSDS</code>（<em>Think Short, Defer Smart</em>）<sup id="cite-12"><a href="#ref-4">[4]</a></sup> 则切入边缘端 ReAct 智能体：先用轻量收敛探针（每 16 个思考 Token 探测一次）在动作趋稳时提前叫停本地思考，再用基于困惑度（PPL）的不确定性规则把高风险步卸载给云端，并通过多目标 <code>Learn-Then-Test (LTT)</code> 给出期望奖励下限与云端调用率上限的有限样本统计保证，在 HotpotQA、MBPP 与具身规划上相对纯卸载基线节省了 <strong>43%–65% 的思考算力</strong>。</p>
+              <p><strong>第三代（2026 下半年，直面真实编码负载与系统账单）</strong>带来了两个极具反直觉的实证校准。一个是 AMD 与 NTU 团队的 <code>Timeout Cascades</code><sup id="cite-2-a"><a href="#ref-1">[1]</a></sup>：他们在 <code>mini-swe-agent</code> 统一框架下评测了 2024–2026 年初发布的 36 个开源大小模型，发现小模型（如 30B 级 <code>GLM-4.7-Flash</code>）在 Easy 题上已经接近大模型，<strong>差距高度集中在仅占 9% 的 Hard 题上</strong>；因此一个零训练开销的“小模型先跑、超时或失败即冷重启大模型”的级联规则，在 <code>SWE-bench Verified</code> 上就拿到了 16.4% 的总 GPU 时长节省，几乎逼近拥有上帝视角的 Oracle 难度路由器（17.9%）。另一个则是系统侧的 <code>ShadowPrefill</code><sup id="cite-1-b"><a href="#ref-2">[2]</a></sup>：它不动路由算法，而是在未被选中的目标模型实例上利用正常流量的 SLO 空隙后台“影子预填充”会话上下文，把切换调用的首字延迟 TTFT 砍掉 <strong>44.1%–47.0%</strong>，在等精度下把路由 Token 账单再压低 <strong>28.5%–32.0%</strong>（单模型对最高 46.1%）。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜SWE-bench Verified 上大小模型的能力断层与“极简超时级联”的帕累托前沿</strong>
+                <span class="visual-badge">来源：Zhou et al. (arXiv:2611.24324) Figure 2 &amp; Figure 6 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot-pair">
+                  <div class="paper-shot" @click="openLightbox('/research/small-large-llm-routing-cascades/timeout-cascades-fig2-difficulty.png', 'Timeout Cascades Figure 2：GLM-4.7-Flash 与 GLM-4.7 在 SWE-bench Verified 按难度拆分的解决率', '来源 arXiv:2611.24324 Figure 2。在 Easy (n=194, 38.8%) 题上 GLM-4.7-Flash (30B) 达到 62% vs 大模型 77%；Medium (n=261, 52.2%) 为 36% vs 68%；而在仅占 9% 的 Hard (n=45) 题上跌至 2% vs 36%。')">
+                    <img src="/research/small-large-llm-routing-cascades/timeout-cascades-fig2-difficulty.png" alt="Timeout Cascades Figure 2：按难度拆分的解决率">
+                    <span class="zoom-hint">点击放大 Fig. 2</span>
+                  </div>
+                  <div class="paper-shot" @click="openLightbox('/research/small-large-llm-routing-cascades/timeout-cascades-fig6-pareto.png', 'Timeout Cascades Figure 6：超时级联与 Oracle 难度路由器的 GPU 时长-解决率帕累托对比', '来源 arXiv:2611.24324 Figure 6。橙色折线扫描小模型超时上限（0m–120m），蓝色折线扫描路由器分类准确率（0%–100%）。120m 超时级联降本 16.4%（73.4% 解决率），距 100% Oracle 路由（17.9%）仅差 1.5pp。')">
+                    <img src="/research/small-large-llm-routing-cascades/timeout-cascades-fig6-pareto.png" alt="Timeout Cascades Figure 6：超时级联与路由器帕累托对比">
+                    <span class="zoom-hint">点击放大 Fig. 6</span>
+                  </div>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 左图揭示极度偏斜的能力差</strong>
+                    在 <code>Easy</code>（占 38.8%）上 30B 小模型已能独立解决 <strong>62%</strong>（大模型 77%），而在仅占 9.0% 的 <code>Hard</code>（n=45）上小模型骤跌至 <strong>2%</strong>（大模型 36%）。这是级联成立的先决统计结构。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 右图打破“必须训复杂分类器”迷思</strong>
+                    橙线（低复杂度超时级联，120m 上限）压低总 GPU 时长从 2585h 到 <strong>2160h（−16.4%）</strong>，而 100% 完美的 Oracle 难度路由器也只到 <strong>2122h（−17.9%）</strong>，两者仅差 1.5pp，且短超时段（30–90m）级联还因避免误路由占优。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 留意单次采样与冷重启代价</strong>
+                    级联解决率（73.4%）微超纯大模型（71.2%），作者谨慎指出部分可能来自单次采样方差；且它以<strong>翻倍墙钟耗时</strong>为代价（均值 41.6 分钟升至 84.5 分钟），只适合异步后台任务。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-paradigms" tabindex="0">
+                <table>
+                  <caption id="tbl-paradigms">
+                    表 1｜大小模型协同路由与级联代表方法横评（核对自各论文正文与原表）
+                    <span>注：各文献评测基准、模型规模与成本计量口径（API 标价 / 输出 Token / 独占 GPU-hour）不同，本表用于结构机制与自身基线相对增益对照，不宜跨行直接比较绝对数字。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">代表工作</th>
+                      <th scope="col">决策粒度与机制</th>
+                      <th scope="col">前缀缓存友好度</th>
+                      <th scope="col" class="bar-cell">论文报告的核心相对增益（对自身基线）</th>
+                      <th scope="col">关键局限</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">FrugalGPT<br><span class="delta-tag">2023 · TMLR</span></th>
+                      <td>单轮查询级顺序级联 + 得分阈值停止</td>
+                      <td>单轮无长历史包袱</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">单轮高降本</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:72%"></div></div>
+                        </div>
+                      </td>
+                      <td>未建模多轮上下文膨胀与缓存失效</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">RouteLLM / Hybrid LLM<br><span class="delta-tag">2024 · ICLR</span></th>
+                      <td>单轮事前二元分类（偏好数据 / 质量预测）</td>
+                      <td>单轮静态分配</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">免试错派发</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:68%"></div></div>
+                        </div>
+                      </td>
+                      <td>分布漂移脆弱；多步任务中途不可纠偏</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Cascade Routing<br><span class="delta-tag">2024 · ETH</span></th>
+                      <td>统一路由与级联的理论最优选择框架</td>
+                      <td>取决于外部质量估计</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">最优边界证明</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:74%"></div></div>
+                        </div>
+                      </td>
+                      <td>强依赖高质量估计器，未计 KV 切换税</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Speculative Cascades<br><span class="delta-tag">2024 · Google</span></th>
+                      <td>Token 级投机执行 + 卸载分布规则</td>
+                      <td>同机并行验证，高带宽要求</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">质量中性加速</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:76%"></div></div>
+                        </div>
+                      </td>
+                      <td>需白盒 logits 访问，难以直接接闭源 API</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Router-R1<br><span class="delta-tag">2025 · NeurIPS</span></th>
+                      <td>多轮 LLM 路由器，RL 交替 think / route</td>
+                      <td>成本项仅计输出 <em>T</em><sub>out</sub></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.416 EM</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:64%"></div></div>
+                        </div>
+                      </td>
+                      <td>聚焦短输入 QA；未计冷预填充长输入账单</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">TSDS<br><span class="delta-tag">2026.07</span></th>
+                      <td>ReAct 步内思考早停探针 + PPL 卸载 + LTT</td>
+                      <td>逐动作短上下文卸载</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−43% ~ −65%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:65%"></div></div>
+                        </div>
+                        <span class="delta-tag">思考算力</span>
+                      </td>
+                      <td>需边缘模型 PPL，暂未覆盖 80k 仓库级代码</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">Timeout Cascades<br><span class="delta-tag">2026.11</span></th>
+                      <td>任务级先小后大，超时即冷重启大模型</td>
+                      <td>失败任务整段重跑</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−16.4%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:36%"></div></div>
+                        </div>
+                        <span class="delta-tag">GPU-h</span>
+                      </td>
+                      <td>墙钟耗时翻倍（41.6m → 84.5m），非交互式</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">ShadowPrefill<br><span class="delta-tag">2026.11</span></th>
+                      <td>系统层：利用 SLO 空隙在备用模型影子暖机</td>
+                      <td><strong>命中率 55.4% → 76.3%</strong></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−28.5% ~ −32%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:70%"></div></div>
+                        </div>
+                        <span class="delta-tag">路由账单</span>
+                      </td>
+                      <td>需集群级多模型同托管权限，不适用于纯闭源 API</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜真实账单解剖：轮级全上下文冷移交（80k Prefill）vs. 窄带宽诊断简报（≤768 tok 问路）</strong>
+                <span class="visual-badge">标准 c=0.1 / p_out=5× 参考价测算（base in $5/1M, out $25/1M）</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 360" role="img" aria-label="轮级全上下文移交与窄带宽诊断简报的真实美元成本解剖对比图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+                    </marker>
+                    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+                    </marker>
+                  </defs>
+
+                  <rect x="14" y="14" width="832" height="332" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+
+                  <!-- Left Panel: Full-context cold switch -->
+                  <rect x="30" y="30" width="388" height="236" rx="8" fill="#ffffff" stroke="#e4a49f" stroke-width="1.5"/>
+                  <rect x="30" y="30" width="388" height="34" rx="8" fill="#b23b35"/>
+                  <text x="224" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">方案 A｜轮级全上下文移交（Full-Context Cold Switch）</text>
+
+                  <rect x="48" y="80" width="128" height="58" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="112" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2e4f8a">本地 4B/8B Agent</text>
+                  <text x="112" y="119" text-anchor="middle" font-size="10.5" fill="#3d4f60">第 30 步卡壳</text>
+                  <text x="112" y="132" text-anchor="middle" font-size="10" fill="#667686">已积 80k 终端/源码</text>
+
+                  <line x1="176" y1="109" x2="256" y2="109" stroke="#b23b35" stroke-width="2.2" marker-end="url(#arr-red)"/>
+                  <rect x="181" y="88" width="70" height="17" rx="4" fill="#fceceb"/>
+                  <text x="216" y="100" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b23b35">80k 原始轨迹</text>
+                  <text x="216" y="123" text-anchor="middle" font-size="9" fill="#b23b35">无云端 KV 缓存</text>
+
+                  <rect x="260" y="80" width="142" height="58" rx="7" fill="#fceceb" stroke="#e4a49f"/>
+                  <text x="331" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b23b35">云端旗舰模型</text>
+                  <text x="331" y="119" text-anchor="middle" font-size="10.5" fill="#3d4f60">全价冷预填充 (1.0×)</text>
+                  <text x="331" y="132" text-anchor="middle" font-size="10" fill="#b23b35">输出 2,000 tok 代驾</text>
+
+                  <!-- Cost breakdown bar A -->
+                  <text x="48" y="164" font-size="11" font-weight="700" fill="#182635">单次移交账单构成（缓存读折扣失灵）：</text>
+                  <rect x="48" y="174" width="314" height="22" rx="4" fill="#b23b35"/>
+                  <rect x="362" y="174" width="40" height="22" rx="4" fill="#e7b877"/>
+                  <text x="205" y="189" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">80k 冷输入 $0.400 (89%)</text>
+                  <text x="382" y="210" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b56517">2k 输出</text>
+                  <text x="382" y="222" text-anchor="middle" font-size="9.5" fill="#b56517">$0.050</text>
+                  <text x="48" y="216" font-size="11" fill="#3d4f60">单次合计：<tspan font-weight="700" fill="#b23b35">$0.450</tspan>（若计 1.25× 缓存写达 <tspan font-weight="700" fill="#b23b35">$0.550</tspan>）</text>
+                  <text x="48" y="236" font-size="10.5" fill="#667686">• 同模型热缓存续写仅 $0.070 → 冷切换贵 6.4×–7.9×</text>
+                  <text x="48" y="253" font-size="10.5" fill="#667686">• 全库源码与私密日志出域；小模型零成长</text>
+
+                  <!-- Right Panel: Narrow-bandwidth briefing -->
+                  <rect x="442" y="30" width="388" height="236" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="442" y="30" width="388" height="34" rx="8" fill="#124e4a"/>
+                  <text x="636" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">方案 B｜窄带宽诊断简报（COMPASS-RL 范式）</text>
+
+                  <rect x="460" y="80" width="128" height="58" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="524" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">本地 4B/8B Agent</text>
+                  <text x="524" y="119" text-anchor="middle" font-size="10.5" fill="#3d4f60">保留 80k 本地 KV</text>
+                  <text x="524" y="132" text-anchor="middle" font-size="10" fill="#667686">提炼最小充分简报</text>
+
+                  <line x1="588" y1="98" x2="668" y2="98" stroke="#124e4a" stroke-width="2" marker-end="url(#arr-teal)"/>
+                  <rect x="593" y="79" width="70" height="16" rx="4" fill="#e7f3f1"/>
+                  <text x="628" y="90" text-anchor="middle" font-size="9.5" font-weight="700" fill="#124e4a">≤768 tok 简报</text>
+
+                  <line x1="668" y1="120" x2="588" y2="120" stroke="#2e4f8a" stroke-width="2" marker-end="url(#arr-dark)"/>
+                  <rect x="593" y="124" width="70" height="16" rx="4" fill="#eaf0fa"/>
+                  <text x="628" y="135" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2e4f8a">≤150 tok 指引</text>
+
+                  <rect x="672" y="80" width="142" height="58" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="743" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">云端黑盒神谕</text>
+                  <text x="743" y="119" text-anchor="middle" font-size="10.5" fill="#3d4f60">不接触原始轨迹</text>
+                  <text x="743" y="132" text-anchor="middle" font-size="10" fill="#124e4a">仅返关键分叉指南针</text>
+
+                  <!-- Cost breakdown bar B -->
+                  <text x="460" y="164" font-size="11" font-weight="700" fill="#182635">单次问路账单构成（严格物理截断带宽）：</text>
+                  <rect x="460" y="174" width="6" height="22" rx="2" fill="#124e4a"/>
+                  <rect x="468" y="174" width="6" height="22" rx="2" fill="#2e4f8a"/>
+                  <rect x="480" y="174" width="334" height="22" rx="4" fill="#f3efe6" stroke="#dfd9ce" stroke-dasharray="4 3"/>
+                  <text x="647" y="189" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">同比例尺下仅占方案 A 的 1.69%（省 98.3%！）</text>
+                  <text x="460" y="216" font-size="11" fill="#3d4f60">输入 $0.00384 + 输出 $0.00375 = <tspan font-weight="700" fill="#124e4a">$0.00759 / 次</tspan></text>
+                  <text x="460" y="236" font-size="10.5" fill="#667686">• 相对 80k 冷移交：单次降本 <tspan font-weight="700" fill="#124e4a">59.3×</tspan>（40 tok 快检 150×）</text>
+                  <text x="460" y="253" font-size="10.5" fill="#667686">• 不上传全库代码；提示可回流做自蒸馏内化</text>
+
+                  <!-- Bottom summary strip: 4-switch crossover paradox -->
+                  <rect x="30" y="280" width="800" height="52" rx="8" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.2"/>
+                  <text x="46" y="302" font-size="11.5" font-weight="700" fill="#b56517">倒挂临界点算账（40 步任务，均值 45k 上下文）：</text>
+                  <text x="46" y="320" font-size="10.8" fill="#3d4f60">全程云端热缓存（40 步 × $0.042）= <tspan font-weight="700" fill="#182635">$1.68</tspan>　|　4 次 80k 冷移交 = <tspan font-weight="700" fill="#b23b35">$1.80（已反超全程云端！）</tspan>　|　4 次窄简报问路 = <tspan font-weight="700" fill="#124e4a">$0.030（仅 1.8%）</tspan></text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>在 <code>$5 / 1M</code> 未缓存输入、<code>$0.50 / 1M</code> 缓存读（<em>c</em> = 0.1）与 <code>$25 / 1M</code> 输出的参考价体系下，仅仅触发 4 次 80k 上下文的冷切换就花费 <code>$1.80</code>，直接超过全程保持热缓存运行在云端旗舰上的 <code>$1.68</code>；把云端接口压缩为 <code>≤768 tok</code> 简报与 <code>≤150 tok</code> 指引后，单次成本压至 <code>$0.0076</code>（4 次仅 <code>$0.030</code>）。
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>破局思路：窄带宽诊断简报、预算约束强化学习与特权提示自蒸馏 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>“求指路而非找代驾”不只是省钱的接口工程，它把传统分类路由升级为两个可闭环学习的算法问题：如何在严格美元预算下写好最小充分简报，以及如何把云端给过的提示内化回小模型权重。
+            </div>
+
+            <div class="prose">
+              <p>基于上述冷缓存账单悖论，研究课题构想 <strong>COMPASS-RL</strong>（注：该方案属于本文梳理的<strong>前瞻研究框架与文献综合，尚未开展在线强化学习实测</strong>）提出了一种极简的 <code>1+1</code> 端云协作协议：本地小策略 <em>π<sub>θ</sub></em> 全程独占仓库与终端交互，仅在遇到架构分叉或连续报错卡壳时调用窄带宽工具 <code>CONSULT_ORACLE(tier, diagnostic_brief)</code>。简报被硬性截断在 ≤768 Tokens 以内（强制涵盖当前目标、核心报错/代码片段、已排除假设与具体分叉疑问），并支持三级返回粒度：轻量校验（<code>SANITY_CHECK</code> ≤40 tok）、方向指南针（<code>COMPASS_HINT</code> ≤150 tok）与最小片段救援（<code>SNIPPET_RESCUE</code> ≤400 tok）。</p>
+              <p>从信息论与控制论角度看，这个设计同时激活了两项来自不同子领域的成熟技术支柱。第一项是<strong>带约束马尔可夫决策过程（CMDP）的对偶拉格朗日优化</strong>：小模型写出的简报质量不需要人工打分，而是由“神谕只看简报给出的短提示 <em>h<sub>k</sub></em> 能否帮助小模型随后独立解题”端到端验证。在真实美元预算上限 <em>B</em> 下，联合策略目标函数可形式化为：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <munder><mo>max</mo><mi>θ</mi></munder>
+                  <munder><mo>min</mo><mrow><mi>μ</mi><mo>≥</mo><mn>0</mn></mrow></munder>
+                  <msub><mi>𝔼</mi><mrow><mi>τ</mi><mo>∼</mo><mo>(</mo><msub><mi>π</mi><mi>θ</mi></msub><mo>,</mo><mi>𝒪</mi><mo>)</mo></mrow></msub>
+                  <mo>[</mo>
+                  <msub><mi>R</mi><mtext>solve</mtext></msub><mo>(</mo><mi>τ</mi><mo>)</mo>
+                  <mo>−</mo>
+                  <mi>λ</mi><msub><mi>T</mi><mtext>steps</mtext></msub><mo>(</mo><mi>τ</mi><mo>)</mo>
+                  <mo>−</mo>
+                  <mi>μ</mi>
+                  <mo>(</mo>
+                  <munder><mo>∑</mo><mi>k</mi></munder>
+                  <msub><mi>c</mi><mtext>API</mtext></msub>
+                  <mo>(</mo><msub><mtext>brief</mtext><mi>k</mi></msub><mo>,</mo><msub><mi>h</mi><mi>k</mi></msub><mo>)</mo>
+                  <mo>−</mo>
+                  <mi>B</mi>
+                  <mo>)</mo>
+                  <mo>]</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">拉格朗日乘子 <em>μ</em> ≥ 0 自动依据实际 API 支出与目标预算 <em>B</em> 的差值动态升降：预算吃紧时抬高 <em>μ</em> 逼迫策略减少无效问路、偏爱更便宜的 <code>SANITY_CHECK</code> 档位并提高简报信噪比。</p>
+            </div>
+
+            <div class="prose">
+              <p>第二项支柱则是 2026 年迅速升温的<strong>特权提示在线自蒸馏（Hindsight Hint Internalization / Privileged-Information Self-Distillation）</strong>。传统代驾式级联的最大浪费在于：大模型帮小模型解完 1,000 道题后，小模型本身没有任何进步，第 1,001 道同类题依然要花钱求助。而 2026 年的两篇代表性工作证明了“把事后提示内化到小策略分布”的可行性与关键前提：KAIST 的 <code>HinT-SD</code><sup id="cite-4-a"><a href="#ref-11">[11]</a></sup> 在 BFCL v3 与 AppWorld 上发现，<strong>仅在关键失败回溯步施加反馈条件自蒸馏</strong>，比密集逐轮反馈平均高出 <strong>13.60 个百分点</strong>且每步训练提速 2.26×；AWS AI Labs 的 <code>Ahead</code><sup id="cite-5-a"><a href="#ref-12">[12]</a></sup> 同样验证了“日常步靠环境信号、关键错误步才注入 LLM 纠正提示作为特权信息（PI）”的非对称监督，在 7B 模型上相对标准 GRPO 将 ALFWorld 提高 <strong>+13.3pp</strong>、WebShop 提高 <strong>+11.0pp</strong>。</p>
+              <p>在窄带宽求助框架中，这个机制显得尤为自然——因为“神谕刚给过的那条短提示 <em>h</em><sub><em>t</em>*</sub>”本身就是现成的、与当前失败状态高度对齐的特权信息！每当小模型借助 <em>h</em><sub><em>t</em>*</sub> 在 <em>t</em>* 步成功扭转局势并解题成功，训练批内即可同步构造无需额外 API 开销的<strong>事后自内化蒸馏损失</strong>：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mi>ℒ</mi><mtext>int</mtext></msub><mo>(</mo><mi>θ</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <msub><mi>D</mi><mtext>KL</mtext></msub>
+                  <mo>(</mo>
+                  <msub><mi>π</mi><mtext>stopgrad</mtext></msub>
+                  <mo>(</mo><mo>⋅</mo><mo>∣</mo><msub><mi>C</mi><msup><mi>t</mi><mo>*</mo></msup></msub><mo>,</mo><msub><mi>h</mi><msup><mi>t</mi><mo>*</mo></msup></msub><mo>)</mo>
+                  <mspace width="0.25em"/>
+                  <mo>∥</mo>
+                  <mspace width="0.25em"/>
+                  <msub><mi>π</mi><mi>θ</mi></msub>
+                  <mo>(</mo><mo>⋅</mo><mo>∣</mo><msub><mi>C</mi><msup><mi>t</mi><mo>*</mo></msup></msub><mo>)</mo>
+                  <mo>)</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">左侧冻结梯度（<code>stopgrad</code>）的“看过提示的自己”作为同源教师，引导右侧“没看提示的自己”在原始状态 <em>C</em><sub><em>t</em>*</sub> 下复现相同的决策直觉——这正是“前期问路破局 → 中期内化直觉 → 后期求助率自然衰减”的飞轮引擎。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜范式演进全景：从单轮路由、多轮级联到窄带宽简报自内化飞轮</strong>
+                <span class="visual-badge">2023–2026+ 文献演化脉络</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 320" role="img" aria-label="从单轮路由到多轮级联再到窄带宽简报与特权提示自内化飞轮的三代演进图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-ev" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                    <marker id="arr-loop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+                    </marker>
+                  </defs>
+
+                  <rect x="14" y="14" width="832" height="292" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+
+                  <!-- Stage 1 -->
+                  <rect x="30" y="34" width="236" height="224" rx="9" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+                  <rect x="30" y="34" width="236" height="34" rx="9" fill="#2e4f8a"/>
+                  <text x="148" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">第一代｜单轮静态路由与级联</text>
+                  <text x="148" y="84" text-anchor="middle" font-size="10.5" fill="#2e4f8a" font-weight="700">2023–2024 · FrugalGPT / RouteLLM</text>
+                  <text x="148" y="99" text-anchor="middle" font-size="10" fill="#667686">Hybrid LLM · Cascade Routing · Spec. Casc.</text>
+
+                  <rect x="52" y="114" width="60" height="32" rx="5" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="82" y="134" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2e4f8a">Query x</text>
+                  <line x1="112" y1="130" x2="132" y2="130" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-ev)"/>
+                  <rect x="135" y="114" width="44" height="32" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="157" y="134" text-anchor="middle" font-size="10" font-weight="700" fill="#b56517">分流</text>
+                  <line x1="179" y1="122" x2="198" y2="115" stroke="#667686" stroke-width="1.3" marker-end="url(#arr-ev)"/>
+                  <line x1="179" y1="138" x2="198" y2="145" stroke="#667686" stroke-width="1.3" marker-end="url(#arr-ev)"/>
+                  <rect x="201" y="102" width="48" height="22" rx="4" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="225" y="117" text-anchor="middle" font-size="9.5" font-weight="700" fill="#124e4a">小模型</text>
+                  <rect x="201" y="134" width="48" height="22" rx="4" fill="#fceceb" stroke="#e4a49f"/>
+                  <text x="225" y="149" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b23b35">大模型</text>
+
+                  <rect x="46" y="172" width="204" height="70" rx="6" fill="#f7f4ee"/>
+                  <text x="56" y="191" font-size="10.5" font-weight="700" fill="#182635">假设与盲区：</text>
+                  <text x="56" y="208" font-size="10" fill="#3d4f60">✓ 单轮输入短，无 KV 缓存税</text>
+                  <text x="56" y="224" font-size="10" fill="#b23b35">✗ 不支持多步工具纠偏与成长</text>
+
+                  <!-- Connector 1 -> 2 -->
+                  <line x1="266" y1="146" x2="306" y2="146" stroke="#667686" stroke-width="2" marker-end="url(#arr-ev)"/>
+
+                  <!-- Stage 2 -->
+                  <rect x="310" y="34" width="236" height="224" rx="9" fill="#ffffff" stroke="#e7b877" stroke-width="1.5"/>
+                  <rect x="310" y="34" width="236" height="34" rx="9" fill="#b56517"/>
+                  <text x="428" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">第二代｜多轮级联与系统暖机</text>
+                  <text x="428" y="84" text-anchor="middle" font-size="10.5" fill="#b56517" font-weight="700">2025–2026 · Router-R1 / TSDS</text>
+                  <text x="428" y="99" text-anchor="middle" font-size="10" fill="#667686">Timeout Cascades · ShadowPrefill</text>
+
+                  <rect x="330" y="114" width="54" height="32" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="357" y="134" text-anchor="middle" font-size="9.5" font-weight="700" fill="#124e4a">Step 1..k</text>
+                  <line x1="384" y1="130" x2="404" y2="130" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-ev)"/>
+                  <rect x="407" y="114" width="50" height="32" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="432" y="128" text-anchor="middle" font-size="9" font-weight="700" fill="#b56517">超时/</text>
+                  <text x="432" y="140" text-anchor="middle" font-size="9" font-weight="700" fill="#b56517">PPL 触发</text>
+                  <line x1="457" y1="130" x2="476" y2="130" stroke="#b23b35" stroke-width="1.6" marker-end="url(#arr-ev)"/>
+                  <rect x="479" y="114" width="50" height="32" rx="5" fill="#fceceb" stroke="#e4a49f"/>
+                  <text x="504" y="128" text-anchor="middle" font-size="9" font-weight="700" fill="#b23b35">全上下文</text>
+                  <text x="504" y="140" text-anchor="middle" font-size="9" font-weight="700" fill="#b23b35">接管重跑</text>
+
+                  <rect x="326" y="172" width="204" height="70" rx="6" fill="#f7f4ee"/>
+                  <text x="336" y="191" font-size="10.5" font-weight="700" fill="#182635">突破与残留瓶颈：</text>
+                  <text x="336" y="208" font-size="10" fill="#3d4f60">✓ 省算力 16–65%（ShadowPrefill 暖机）</text>
+                  <text x="336" y="224" font-size="10" fill="#b23b35">✗ 冷切换税与代驾依赖仍未根除</text>
+
+                  <!-- Connector 2 -> 3 -->
+                  <line x1="546" y1="146" x2="586" y2="146" stroke="#124e4a" stroke-width="2" marker-end="url(#arr-loop)"/>
+
+                  <!-- Stage 3 -->
+                  <rect x="590" y="34" width="240" height="224" rx="9" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.8"/>
+                  <rect x="590" y="34" width="240" height="34" rx="9" fill="#124e4a"/>
+                  <text x="710" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">第三代｜窄带宽简报与自内化飞轮</text>
+                  <text x="710" y="84" text-anchor="middle" font-size="10.5" fill="#124e4a" font-weight="700">2026+ · COMPASS-RL / HinT-SD / Ahead</text>
+                  <text x="710" y="99" text-anchor="middle" font-size="10" fill="#667686">预算 CMDP · 特权信息自蒸馏</text>
+
+                  <rect x="610" y="110" width="84" height="36" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="652" y="126" text-anchor="middle" font-size="9.5" font-weight="700" fill="#124e4a">本地 π_θ 执行</text>
+                  <text x="652" y="139" text-anchor="middle" font-size="9" fill="#3d4f60">遇分叉写简报</text>
+
+                  <line x1="694" y1="120" x2="726" y2="120" stroke="#124e4a" stroke-width="1.6" marker-end="url(#arr-loop)"/>
+                  <line x1="726" y1="136" x2="694" y2="136" stroke="#2e4f8a" stroke-width="1.6" marker-end="url(#arr-ev)"/>
+
+                  <rect x="729" y="110" width="82" height="36" rx="5" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="770" y="126" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2e4f8a">云端神谕 O</text>
+                  <text x="770" y="139" text-anchor="middle" font-size="9" fill="#3d4f60">短提示 h_t*</text>
+
+                  <!-- Internalization feedback arc -->
+                  <path d="M 770 146 L 770 162 L 652 162 L 652 149" fill="none" stroke="#124e4a" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#arr-loop)"/>
+                  <rect x="671" y="154" width="82" height="15" rx="4" fill="#e7f3f1"/>
+                  <text x="712" y="165" text-anchor="middle" font-size="8.8" font-weight="700" fill="#124e4a">KL 内化至 π_θ</text>
+
+                  <rect x="606" y="176" width="208" height="66" rx="6" fill="#e7f3f1"/>
+                  <text x="616" y="194" font-size="10.5" font-weight="700" fill="#124e4a">核心范式跃迁：</text>
+                  <text x="616" y="211" font-size="10" fill="#182635">✓ 物理切断 80k 冷缓存与源码泄露</text>
+                  <text x="616" y="227" font-size="10" fill="#182635">✓ 提示回流蒸馏，求助率随迭代衰减</text>
+
+                  <!-- Bottom axis -->
+                  <line x1="50" y1="280" x2="810" y2="280" stroke="#c5bdb0" stroke-width="1.5" marker-end="url(#arr-ev)"/>
+                  <text x="148" y="295" text-anchor="middle" font-size="10" fill="#667686">优化目标：单次查询省钱</text>
+                  <text x="428" y="295" text-anchor="middle" font-size="10" fill="#667686">优化目标：多轮成本-延迟帕累托</text>
+                  <text x="710" y="295" text-anchor="middle" font-size="10" font-weight="700" fill="#124e4a">优化目标：边际求助成本趋零的自进化</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>三代演进的本质是把协同接口从“全量请求单向分流”逐步收窄为“关键分叉点上的受限信息博弈”，并打通从远端高智提示向本地小策略权重的反向知识回流通道。
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>窄带宽问路 + 提示自蒸馏</span><span class="pill-good">预算可控 · 策略自成长</span></h4>
+                <p>通过 ≤768 tok 简报隔离长历史，单次费用可压至全上下文冷切换的 ~1/59；结合 <code>HinT-SD / Ahead</code> 式的选择性特权信息蒸馏，仅在关键分叉步向自身注入提示信号，不上传全量代码库且求助频次随迭代自然下降。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>全盘代驾式跨模型接管</span><span class="pill-bad">冷切换税 · 永远依赖云端</span></h4>
+                <p>遇到困难即整段移交 30k–80k+ 上下文，触发 1.0×–2.0× 冷预填充罚金和 1.5–3.2× 首字延迟膨胀；即便偶有解决，本地小模型在权重层面对该类错误分叉毫无记忆，长期边际 API 开销难以收敛。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>评测基准、开放瓶颈与失效边界 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>大小模型协同的学术论文很容易在“只计输出 Token”或“忽略共享缓存污染”的实验室设定下虚报降本幅度；放到真实多流计费向量、长程容器基准与商业 API 约束下，四道硬边界立刻浮出水面。
+            </div>
+
+            <div class="prose">
+              <p>先看主流评测基准如何刻画不同的协作难点。<code>SWE-bench</code><sup id="cite-13"><a href="#ref-13">[13]</a></sup> 与 OpenAI 合作人工筛选的 <code>SWE-bench Verified</code>（500 题，194 Easy / 261 Medium / 45 Hard）是目前检验仓库级补丁与长程上下文管理的核心标尺，其长轨迹（常达 30–60 步、36k–80k+ tokens）恰恰是冷缓存账单放大的重灾区。<code>Terminal-Bench</code><sup id="cite-14"><a href="#ref-14">[14]</a></sup> 将考验延伸到更广的真实命令行运维、编译、调试与安全沙盒，强调多工具链协同与极严的终端状态校验。而 Sierra 团队的 <code>τ-bench</code> 与双控版 <code>τ²-bench</code><sup id="cite-15"><a href="#ref-15">[15]</a></sup> 则专门戳中商业业务规则与多轮稳定性痛点——在 <code>τ-bench</code> 中即便是 GPT-4o 的 <code>pass^1</code> 也不足 50%，零售域 <code>pass^8</code> 更是跌破 25%，<code>τ²-bench</code> 又把环境升级为“智能体与用户共同持有工具”的 Dec-POMDP，直接放大了策略漂移与反复试错的成本。</p>
+              <p>跨过单一基准后，现有文献共同揭示了四条必须正视的<strong>开放瓶颈与失效边界</strong>：</p>
+              <p><strong>1. 真实美元账单对缓存定价与实验并发污染极度敏感。</strong>Huawei 的 <code>Context Has a Price</code><sup id="cite-3-b"><a href="#ref-3">[3]</a></sup> 在 6 种商业计费口径下做了超过 23,000 次对照运行，暴露出两个足以推翻过往结论的陷阱。第一是<strong>符号翻转</strong>：在无缓存折扣（<em>c</em> = 1.0）下，滚动屏蔽旧工具输出（保留最近 10 步）能稳省 19%–25%，但一旦切入真实商业 API 的 0.1× 缓存读定价（<em>c</em> = 0.1），破坏前缀加上模型因失忆而多走步数，费用反而暴涨 <strong>+87% 与 +116%</strong>；33 种“方法 × 模型 × 框架”历史组合中没有任何一种能在当前商业 API 全价格区间持续省钱。第二是<strong>并发共享缓存泄漏</strong>：若同一批消融实验的对照条件并发打到同一台推理服务，兄弟条件预热的前缀会被服务器误记为当前条件的缓存命中——在 Verified 上剔除该污染后，证据包（Evidence Package）的成本溢价直接从 <strong>+8% 跳升至 +36%</strong>。相对而言，仅在尾端折叠（<code>KFET-1</code>，<em>S</em> ≈ 0）才把全计费区间拉回净节省（−8.1% DeepSeek 至 −30.8% 未缓存）。</p>
+              <p><strong>2. 成本与墙钟延迟（Wall-Clock Latency）的刚性冲突。</strong>在 <code>Timeout Cascades</code><sup id="cite-2-b"><a href="#ref-1">[1]</a></sup> 中，小模型先试再回退把总 GPU 时长降了 16.4%，但平均单题串行墙钟耗时却从纯大模型的 <strong>41.6 分钟</strong>拉长到 <strong>65.5 分钟</strong>（30m 超时）乃至 <strong>84.5 分钟</strong>（120m 超时）。因此，基于“先败后升”的级联只适用于 Google Jules、Open SWE 等异步托管批处理场景；对于 IDE 实时补全与交互式排错，用户绝无可能接受翻倍等待。</p>
+              <p><strong>3. 商业 API 限流、黑盒价格与策略漂移。</strong>一旦大小模型协同引入高频在线 RL（如在真实云端 API 上触发数万次 <code>CONSULT_ORACLE</code>），商业接口的 TPM/RPM 限流、静默模型版本更新（Silent Model Drift）与缓存 TTL 过期（Anthropic 默认 5 分钟缓存写收 1.25×、1 小时收 2.0×，若人工审查或单测卡顿超过 5 分钟即全额失效）都会直接击穿训练稳定性与账单预期。</p>
+              <p><strong>4. 窄带宽简报的“可表达性天花板”与错误提示毒化。</strong><code>COMPASS-RL</code> 的窄带宽前提并非放之四海皆准：如果卡壳根源本身是跨十几个文件的隐蔽状态耦合（小模型根本没能把相关文件定位出来，因此写不进 ≤768 tok 简报里），神谕给的指南针就会因为信息不全而退化成泛泛猜测；同理，<code>HinT-SD</code> 与 <code>Ahead</code> 的消融均提醒我们，<strong>未经对齐或时机错位的特权提示会直接伤害学生策略</strong>。此时，单纯缩窄带宽无法取代真正的文件定位或受控的局部代码片段救援。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-billing" tabindex="0">
+                <table>
+                  <caption id="tbl-billing">
+                    表 2｜不同前缀缓存计费口径（<em>c</em> = 缓存读 / 未缓存输入）对典型协同与上下文策略的影响
+                    <span>综合自 Yang et al. (arXiv:2611.22238) 实测、Qiu et al. (arXiv:2611.13176) 实测与第 1 节标准单价模型测算（<em>p</em><sub>out</sub> = 5×）。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">策略类型</th>
+                      <th scope="col">无折扣（<em>c</em> = 1.0）</th>
+                      <th scope="col">温和折扣（<em>c</em> = 0.25）</th>
+                      <th scope="col" class="bar-cell">主流商业档（<em>c</em> = 0.10）</th>
+                      <th scope="col">深度折扣（<em>c</em> = 0.025）</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">滚动观察掩码（改写前序）<br><span class="delta-tag">2611.22238</span></th>
+                      <td><strong>省 19%–25%</strong></td>
+                      <td>盈亏临界附近波动</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">+87%~+116%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:92%"></div></div>
+                        </div>
+                        <span class="delta-tag">严重反涨</span>
+                      </td>
+                      <td>前缀失配惩罚更剧烈</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">前置注入检索证据包<br><span class="delta-tag">2611.22238</span></th>
+                      <td>检索降 18–34%</td>
+                      <td>成本偏高，收益不稳</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">+33%~+42%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:65%"></div></div>
+                        </div>
+                        <span class="delta-tag">无解决率增益</span>
+                      </td>
+                      <td>仍难摊平新增前置成本</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">尾端原位折叠 KFET-1<br><span class="delta-tag">2611.22238</span></th>
+                      <td><strong>省 30.8%</strong></td>
+                      <td>持续净节省</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−18.9% (Ideal)</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:55%"></div></div>
+                        </div>
+                        <span class="delta-tag">TTFT −27.6%</span>
+                      </td>
+                      <td>DeepSeek 口径仍省 <strong>8.1%</strong></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">逐步路由 + ShadowPrefill<br><span class="delta-tag">2611.13176</span></th>
+                      <td>仅改善 TTFT 延迟</td>
+                      <td>切换省费随 <em>c</em> 缩小增强</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−28.5%~−32%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:68%"></div></div>
+                        </div>
+                        <span class="delta-tag">较无暖机</span>
+                      </td>
+                      <td>冷切换罚金高达 40×，暖机价值更大</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">窄简报问路（解析测算）<br><span class="delta-tag">≤768 / ≤150 tok</span></th>
+                      <td>单次 $0.0076 vs $0.450</td>
+                      <td>不依赖云端前缀状态</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">单次省 98.3%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:98%"></div></div>
+                        </div>
+                        <span class="delta-tag">≈59× 降本</span>
+                      </td>
+                      <td>与缓存折扣解耦，稳健免疫</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>2026–2027 年的 Agent 成本工程正在告别“唯 Token 数论”：先算清自己的前缀缓存价格向量与延迟预算，再决定是上超时级联、自托管影子暖机，还是探索窄带宽简报 + 特权提示自蒸馏。
+            </div>
+
+            <div class="prose">
+              <p>综合现有实证与理论边界，一条清晰的演进主线已经成型：在<strong>系统层</strong>，前缀缓存亲和路由（Prefix-Aware Routing）、尾端不破缓存折叠（如 <code>KFET-1</code>）以及跨模型后台暖机（<code>ShadowPrefill</code>）正在成为多模型托管服务的标配基础设施，因为任何无视 KV 局部性的上层路由算法都会被切换税吞噬大半收益。在<strong>算法层</strong>，路由决策正从“无监督静态分类器”转向两极分化——部署侧向极简低方差的规则（如 <code>Timeout Cascades</code> 与 <code>TSDS</code> 的 LTT 认证早停）收敛；研究侧则沿着 <code>Router-R1</code>、<code>HinT-SD</code>、<code>Ahead</code> 与 <code>COMPASS-RL</code> 的方向，把“何时求助、如何压缩状态、如何把外部高智反馈回流内化为本地直觉”统一进端到端的预算约束强化学习闭环。</p>
+            </div>
+
+            <div class="decision-widget" aria-label="不同场景协同推理选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 异步后台编码任务</strong>
+                  如 SWE-bench 批修 Bug / CI 自动 PR
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 交互式低延迟多模型托管</strong>
+                  自建集群、对 TTFT 与吞吐敏感
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 隐私敏感 / 端云协同预研</strong>
+                  禁传全库代码、严格控制 API 美元预算
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-async" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>Timeout Cascades + 尾端折叠</strong><br>直接让 30B 级高性价比开源模型先跑，设置合理超时阈值失败再回退旗舰模型；上下文治理优先用尾端原位折叠避免破坏 Prefix Cache。</div>
+                <div class="dp-box"><span class="kicker">预期收益</span><strong>−16% ~ −33% 总成本</strong><br>无需训练复杂难度分类器即可逼近 Oracle 路由；若同时跑多组对比评测，务必隔离前缀缓存避免兄弟命中污染账单。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>勿误用于实时交互</strong><br>失败回退任务的平均墙钟耗时可达纯大模型的 1.6×–2.0×，不适合人盯着终端等待的场景。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-interactive" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>Prefix-Aware + ShadowPrefill</strong><br>在多模型托管集群上保留逐步路由，同时收割常规流量的 TPOT SLO 空隙在未选中模型上预填充影子 KV（必要时溢写 Host 内存）。</div>
+                <div class="dp-box"><span class="kicker">预期收益</span><strong>TTFT −44%~−47% / 账单 −28%~−32%</strong><br>可让切换命中率从 ~55% 抬升至 ~76%，无须额外采购专门的常驻热备 GPU 集群。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>勿套用到纯闭源 API</strong><br>闭源厂商不开放跨实例影子预填充原语；若只能调商业 API，频繁跨模型切换仍会遭遇完整冷预填充罚金。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-edge" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>窄带宽诊断简报 + 选择性提示内化</strong><br>先用免训练规则（连续失败 3 步发 ≤600 tok 简报索 ≤150 tok 提示）在 30 题上做 MVP 验证；有条件后再上 CMDP 拉格朗日 RL 与 HinT-SD / Ahead 式内化。</div>
+                <div class="dp-box"><span class="kicker">预算与合规</span><strong>单次约 $0.0076，不传全库代码</strong><br>即便触发 3 万次简报求助，总云端 API 费用仍可压在百余美元量级，且主训练期可用高并发开源 API 预热以防限流。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>定位失败时窄带宽会失明</strong><br>若小模型未能定位关键文件，简报会漏掉核心证据；须为无法靠文字概括的复杂故障保留可控的 <code>SNIPPET_RESCUE</code> 档位。</div>
+              </div>
+            </div>
+
+            <details class="supplement">
+              <summary>补充说明：计费假设、跨论文可比性口径与 COMPASS-RL 定位说明</summary>
+              <p><strong>1. 本文第 1 节与信息图 1 的标准价格模型：</strong>参考商业 API 典型价差与 <code>arXiv:2611.22238</code>（<em>c</em> = 0.1, <em>p</em><sub>out</sub> = 5×）的对照设定，取未缓存输入 <code>$5.00 / 1M tok</code>、缓存读 <code>$0.50 / 1M tok</code>（0.1×）、输出 <code>$25.00 / 1M tok</code>（5×）。若改用 Anthropic 5 分钟缓存写（1.25×），则 80k 冷切换额外增加 <code>$0.100</code> 至 <code>$0.550</code>；若改用 DeepSeek 类深缓存折扣（约 0.02×–0.03×），冷切换相对热缓存的倍率还会进一步放大至 30–50×。</p>
+              <p><strong>2. 跨文献数字不可直接横排比高低：</strong><code>Timeout Cascades</code>（<code>arXiv:2611.24324</code>）计量的成本是 MI300X 独占 <code>GPU-hour</code>（并发批跑不摊薄单题壁钟时间）；<code>TSDS</code>（<code>arXiv:2607.26865</code>）主要报告思考 Token 计算量与云端调用率认证上限；<code>Router-R1</code>（<code>arXiv:2506.09033</code>）在 7 个短文本 QA 上报告 EM 与输出 Token 成本奖励。只有 <code>ShadowPrefill</code>（<code>arXiv:2611.13176</code>）与 <code>Context Has a Price</code>（<code>arXiv:2611.22238</code>）直接建模了长上下文 Prefix Cache 命中率与真实三流账单。</p>
+              <p><strong>3. COMPASS-RL 的研究状态声明：</strong>本文第 3 节介绍的 <code>COMPASS-RL</code> 为尚未执行在线强化学习训练的前瞻课题构想（因完整闭环需约 30,000 次在线神谕调用及多轮容器沙盒算力支持而保留于课题归档库），文中对其单次成本的 <code>$0.00759</code> 与 <code>59.3×</code> 属于给定 Token 截断上限与公开单价公式下的<strong>解析测算边界</strong>，而非已完成 RL 实测结果。</p>
+            </details>
+          </section>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围：一手文献定位 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Zhou et al. (arXiv:2611.24324, 2026.11).</cite> Reducing Inference Cost of Coding Agents with Timeout Cascades. 阅读范围：arXiv HTML 正文（§IV-C/D/E、§V-C/D/E）及 300 DPI 原图核对（Fig. 2、Fig. 6）。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>Qiu et al. (arXiv:2611.13176, 2026.11).</cite> ShadowPrefill: Keeping Your Next Model Warm for Per-Step Model Routing in Agentic LLM Serving. 阅读范围：arXiv HTML 正文（摘要、§2、§5.2 原表与指标）及 300 DPI 原图核对（Fig. 2）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Yang et al. (arXiv:2611.22238, 2026.11/12).</cite> Context Has a Price: Adding and Removing Context for LLM Coding Agents under Prefix Caching. 阅读范围：arXiv HTML 摘要、§1 Findings 与 §2 Reference prices。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Farzaneh &amp; Simeone (arXiv:2607.26865, 2026.07).</cite> Think Short, Defer Smart, Act, and Repeat: Calibrated Reasoning and Uncertainty-Aware Deferral for Edge LLM Agents (TSDS). 阅读范围：arXiv HTML 摘要、§5 实验设置与 §6 结论。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Zhang, Feng &amp; You (NeurIPS 2025, arXiv:2506.09033).</cite> Router-R1: Teaching LLMs Multi-Round Routing and Aggregation via Reinforcement Learning. 阅读范围：arXiv HTML 摘要、§3.2.3 成本奖励公式与 §5.1 主实验结果。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Dekoninck, Baader &amp; Vechev (arXiv:2410.10347, 2024.10).</cite> A Unified Approach to Routing and Cascading for LLMs. 阅读范围：arXiv HTML 摘要、目录结构与核心理论框架概述。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Chen, Zaharia &amp; Zou (TMLR, arXiv:2305.05176, 2023.05).</cite> FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance. 阅读范围：文献检索摘要与核心机制核验。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Ong et al. (ICLR 2025, arXiv:2406.18665, 2024.06).</cite> RouteLLM: Learning to Route LLMs with Preference Data. 阅读范围：文献检索元数据、OpenReview 与核心思路核验。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Ding et al. (ICLR 2024, arXiv:2404.14618, 2024.04).</cite> Hybrid LLM: Cost-Efficient and Quality-Aware Query Routing. 阅读范围：文献检索元数据、作者机构与摘要核验。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Narasimhan et al. (arXiv:2405.19261, 2024.05).</cite> Faster Cascades via Speculative Decoding (Speculative Cascades). 阅读范围：arXiv HTML 摘要与目录结构核验。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11"><cite>Yeo et al. (arXiv:2605.17873, 2026.05).</cite> HinT-SD: Targeted Hindsight Self-Distillation for Long-Horizon Agents. 阅读范围：arXiv HTML 摘要与目录结构核验。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12"><cite>Jin et al. (arXiv:2608.24114, 2026.08).</cite> Ahead: Adaptive Hindsight with Environment-Augmented Distillation for Agentic RL. 阅读范围：arXiv HTML 摘要与方法大纲核验。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-13"><cite>Jimenez et al. (ICLR 2024 Oral, arXiv:2310.06770) &amp; OpenAI (2024.08).</cite> SWE-bench / SWE-bench Verified. 阅读范围：arXiv 摘要元数据与 OpenAI 官方 Verified 子集发布说明核验。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-14"><cite>Merrill, Shaw et al. (arXiv:2601.11868, 2026.01).</cite> Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces. 阅读范围：arXiv HTML 首页作者信息与章节大纲核验。<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-15"><cite>Yao et al. (arXiv:2406.12045, 2024.06) &amp; Barres et al. (arXiv:2506.07982, 2025.06).</cite> τ-bench / τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment. 阅读范围：arXiv HTML 摘要与关键指标（<code>pass^k</code>、Dec-POMDP）核验。<a class="reference-backlink" href="#cite-15" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-16"><cite>Anthropic / OpenAI / DeepSeek API Docs (2025–2026).</cite> 官方 Prompt Caching 多流定价倍率（Anthropic 默认 5 分钟缓存写 1.25×、1 小时写 2.0×、标准缓存读 0.1×；DeepSeek 自动前缀命中深折扣）。阅读范围：公开定价文档与 <code>arXiv:2611.22238</code> §2 参考口径交叉核对。<a class="reference-backlink" href="#sec-4" aria-label="返回正文相关章节">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

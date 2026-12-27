@@ -1,0 +1,981 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="循环深度语言模型（LoopLM）的残差架空与不动点坍缩：Huginn/Ouro 机制与停滞反转实测">
+  <header class="hero article-header">
+    <p class="eyebrow">Paper Research · Type-II Survey &amp; Empirical Audit</p>
+    <h1 id="looped-lm-fixed-point-collapse" tabindex="-1">循环深度语言模型（LoopLM）的残差架空与不动点坍缩：Huginn/Ouro 机制与停滞反转实测 <a class="header-anchor" href="#looped-lm-fixed-point-collapse" aria-label="文章链接">&#8203;</a></h1>
+    <div class="meta-bar">
+      <time datetime="2026-12-27">2026 年 12 月 27 日</time>
+      <span>聚焦循环深度语言模型（Huginn-0125 / Ouro）</span>
+      <span>人工调研（含零训练机理实测与证伪边界）</span>
+    </div>
+    <p class="lead">
+      过去一年，以 <code>Huginn-0125</code>（3.5B）和字节 <code>Ouro</code>（1.4B/2.6B）为代表的循环深度语言模型（Recurrent-Depth / LoopLM），试图通过在隐藏层反复迭代同一组共享权重来扩展测试时计算，而不再单纯拉长显式思维链（CoT）。然而，当文献调研与一次真实 <code>Huginn-0125</code> 零训练机理审计放在同一张桌面上时，一个尖锐的张力浮出水面：<strong>旨在提高训练稳定性与 KV 共享效率的“压缩映射不动点”，恰好会在去捷径的多跳逻辑推理上诱发过早坍缩、残差架空与早停误判。</strong>本文先厘清循环深度与潜空间动力学的基本概念，再梳理 2025–2026 年两大阵营的定量证据，并重点剖析我们在 <code>Huginn-0125</code> 上测得的停滞反转与 <code>REW-OST</code> 微架构快验证伪边界。
+    </p>
+
+    <div class="thesis-bento" aria-label="核心问题直接结论">
+      <div class="thesis-card">
+        <div class="thesis-q"><span>Q1 · 多步循环一定能外推涨分吗？</span><span>T=3→8 跌 31.3 pp</span></div>
+        <p class="thesis-verdict">训练深度之外，Ouro 等模型会出现显著的“过深退化”而非单调扩展。</p>
+        <p class="thesis-evidence"><code>Ouro-2.6B-Thinking</code> 在 <code>AIME 2024</code> 上于 <code>T=3</code> 达 70.33%，外推至 <code>T=8</code> 跌至 39.00%；<code>OlympiadBench</code> 从 76.44% 降至 39.26%<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="amber">
+        <div class="thesis-q"><span>Q2 · KL 早停能识别“还没想完”吗？</span><span>KL ~200× 坍缩</span></div>
+        <p class="thesis-verdict">高跳数难题的相邻步 KL 反而可能更早趋近于零，引发吸引子停滞反转。</p>
+        <p class="thesis-evidence">真实 <code>Huginn-0125</code> 零训练 <code>ProsQA</code> 审计中，KL 从 <code>T=8</code> 的 0.82–0.99 骤降至 <code>T=24</code> 的 0.0043–0.0050，最难跳 <code>k=8</code> 后期 KL 低于 <code>k=4</code>（反转比 <strong>0.966</strong>）。</p>
+      </div>
+      <div class="thesis-card" data-accent="indigo">
+        <div class="thesis-q"><span>Q3 · 为什么深步增量难以改变输出？</span><span>RBR ≈ 0.500</span></div>
+        <p class="thesis-verdict">Coda 读出端存在显著残差架空，约半数雅可比灵敏度偏向浅层直通通道。</p>
+        <p class="thesis-evidence">跨四档跳数（<code>k=2,4,6,8</code>），<code>Huginn-0125</code> 的残差架空率稳定在 0.498–0.500；无捷径 <code>ProsQA</code> 上准确率在 <code>T=8</code> 后即平台化于 27.5%–35.0%。</p>
+      </div>
+      <div class="thesis-card" data-accent="danger">
+        <div class="thesis-q"><span>Q4 · 极小参数正交旋转门能破局吗？</span><span>p = 0.871 · NO-GO</span></div>
+        <p class="thesis-verdict">在冻结 Prelude/Coda 的单 epoch 预算下，Stiefel 正交门未能突破随机熵瓶颈。</p>
+        <p class="thesis-evidence"><code>REW-OST</code>（2.18M）与等参数 <code>Additive-LoRA</code>（2.30M）均停滞在 <code>ln(4)=1.386</code> 附近；OOD <code>k=8 @T=24</code> 为 27.5% vs 25.0%，<code>State OOD</code> 反落后 10.0 pp。</p>
+      </div>
+    </div>
+
+    <details class="source-deck">
+      <summary>本次调研核查的核心文献与一手材料（共 11 篇）</summary>
+      <div class="paper-pills">
+        <div class="paper-pill">
+          <span class="tag">ICLR 2019</span>
+          <strong>Universal Transformers</strong>
+          Dehghani et al. (<code>arXiv:1807.03819</code>)：将权重共享循环引入自注意力并配合动态停机（ACT）。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">NeurIPS 2019</span>
+          <strong>Deep Equilibrium Models (DEQ)</strong>
+          Bai et al. (<code>arXiv:1909.01377</code>)：以求根法直接寻找无限深权共享网络的不动点，奠定隐式微分范式。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">ICML 2023</span>
+          <strong>Looped Transformers as Programmable Computers</strong>
+          Giannou et al. (<code>arXiv:2301.13196</code>)：证明循环 Transformer 在特定权重下可模拟通用可编程计算机。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2024</span>
+          <strong>Coconut (Chain of Continuous Thought)</strong>
+          Hao et al. (<code>arXiv:2412.06769</code>)：提出连续潜空间思维及可控图可达性基准 <code>ProsQA</code>。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2025</span>
+          <strong>Huginn-0125 (Recurrent Depth)</strong>
+          Geiping et al. (<code>arXiv:2502.05171</code>)：3.5B 三明治循环底座与零样本 KL 早停（阈值 5×10<sup>−4</sup>）。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2025</span>
+          <strong>Ouro (Looped Language Models)</strong>
+          Zhu et al. (<code>arXiv:2510.25741</code>)：7.7T tokens 预训练全栈循环 LM，揭示外推深度退化现象。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">EMNLP 2026</span>
+          <strong>Do Latent Tokens Think?</strong>
+          Zhang et al. (<code>arXiv:2512.21711</code>)：因果干预与对抗实验揭示连续潜空间 token 的捷径依赖。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2026</span>
+          <strong>Mechanistic Analysis of LoopLM</strong>
+          Blayney et al. (<code>arXiv:2604.11791</code>)：证明循环块收敛到周期不动点并锁定注意力混合模式。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2026</span>
+          <strong>STARS (Jacobian Spectral Radius)</strong>
+          Yang et al. (<code>arXiv:2605.26733</code>)：用单步幂迭代正则谱半径以稳定循环深度外推。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2026</span>
+          <strong>Towards Looped Models Done Right I &amp; II</strong>
+          Huang et al. (<code>arXiv:2610.23036</code>, <code>2610.06833</code>)：受控拆解三明治拓扑、正交输入注入与不动点效率。
+        </div>
+      </div>
+    </details>
+
+    <details class="toc-mobile">
+      <summary>本页目录导航</summary>
+      <ol>
+        <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+        <li><a href="#sec-2">02 主流技术路线与数学机制</a></li>
+        <li><a href="#sec-3">03 跨论文定量证据与捷径警示</a></li>
+        <li><a href="#sec-4">04 Huginn-0125 零训练审计与 REW-OST 边界</a></li>
+        <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+        <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+      </ol>
+    </details>
+  </header>
+
+  <!-- ==================== SECTION 01 ==================== -->
+  <section class="article-section" id="sec-1">
+    <h2><span class="sec-num">01</span>核心概念与研究课题界定：循环深度如何实现“无字思考” <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>循环深度模型把“增加思考算力”从生成更多离散 token 转为重复调用同一组物理层；但要理解它为什么会在多跳逻辑上卡死，必须先分清<strong>架构拓扑</strong>、<strong>压缩映射不动点</strong>、<strong>残差架空</strong>与<strong>吸引子停滞反转</strong>这四个核心概念。
+    </div>
+
+    <div class="prose">
+      <p>传统大语言模型遵循“一层一套独立权重”的前馈堆叠：参数量与计算深度强绑定，想在测试时多想一会儿，通常只能依赖显式思维链（Chain-of-Thought, CoT）多吐出几百到几千个文字 token。<strong>循环深度语言模型（Recurrent-Depth LM / LoopLM）</strong>打破了这一绑定——它在物理参数不变的前提下，将中间 Transformer 模块反复执行 <em>T</em> 次，从而在不输出额外文字、不拉长上下文窗口的情况下扩展逻辑深度。这一思路的理论源头可追溯至 <code>Universal Transformers</code><sup id="cite-2"><a href="#ref-2">[2]</a></sup>、<code>Deep Equilibrium Models (DEQ)</code><sup id="cite-3"><a href="#ref-3">[3]</a></sup> 与将循环 Transformer 视为可编程计算机的构造性研究<sup id="cite-4"><a href="#ref-4">[4]</a></sup>。</p>
+      <p>在当前开源的大规模预训练 LoopLM 中，最核心的五个概念及其因果关系如下：</p>
+      <ul>
+        <li><strong>Prelude–Core–Coda 三明治结构（Sandwich Envelope）</strong>：以 <code>Huginn-0125</code><sup id="cite-5"><a href="#ref-5">[5]</a></sup> 为代表，模型不再把所有层都拿来循环，而是划分为负责把离散词元映射入潜空间的<strong>前奏层（Prelude <em>P</em>，2 层不共享）</strong>、负责反复迭代的<strong>核心循环块（Core <em>R</em>，4 层权重共享）</strong>，以及负责将最终潜状态解码回词表概率的<strong>尾声层（Coda <em>C</em>，2 层不共享）</strong>。与之相对，早期 <code>Ouro</code><sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 采用近似“全栈循环”（将全部 24 或 48 层整体重入）。</li>
+        <li><strong>测试时潜空间扩展（Test-Time Latent Compute）</strong>：通过增大推理时的循环次数 <em>T</em>，在不增加生成 token 数量的前提下投入更多 FLOPs。为了节省算力，<code>Huginn-0125</code> 提出零样本自适应早停：当连续两步输出分布的 KL 散度 <em>D</em><sub>KL</sub>(<em>p</em><sub><em>t</em>+1</sub> &#8214; <em>p<sub>t</sub></em>) 低于阈值 <code>5×10<sup>−4</sup></code> 时，即认为模型“已经想完”并输出词元<sup id="cite-5-a"><a href="#ref-5">[5]</a></sup>。</li>
+        <li><strong>压缩映射与不动点（Contractive Mapping &amp; Fixed Point）</strong>：把单次循环写成离散动力系统 <em>s</em><sub><em>t</em>+1</sub> = <em>F</em><sub><em>θ</em></sub>(<em>s<sub>t</sub></em>, <em>e</em>)。若其雅可比矩阵谱半径 <em>ρ</em>(<em>J<sub>F</sub></em>) &lt; 1，系统就是<strong>压缩映射</strong>——无论初值 <em>s</em><sub>0</sub> 如何扰动，隐状态都会指数收敛到唯一静态不动点 <em>s</em><sup>*</sup>（即所谓的<strong>路径无关性, Path Independence</strong>）。这有利于训练稳定和 KV 缓存共享，却天然不利于需要不断擦除旧状态、跃迁到新状态的多步逻辑状态机。</li>
+        <li><strong>残差架空（Residual Bypass / RBR）</strong>：由于残差连接与持续注入的浅层特征 <em>e</em> = <em>P</em>(<em>x</em>) 同时存在，Coda 读出端有可能主要依赖浅层直通分量，而忽略深步循环（<em>t</em> &gt; 4）产生的新增量。<strong>残差架空率（RBR）</strong>通过 Coda 输出雅可比 <em>J<sub>C</sub></em> 奇异子空间分解或浅/深步响应比，量化深步循环对最终决策的因果穿透程度。</li>
+        <li><strong>吸引子停滞反转（Attractor Stall Inversion）</strong>：直觉上，越难、跳数越高的多跳问题应该需要更多迭代步，后期相邻步分布变化 KL 散度应更大。但如果循环动力过早陷入浅层吸引子，难题反而会表现出<strong>比中等题更低的后期 KL 散度</strong>——此时 KL 早停判据会把“卡死在错误稳态”误判为“思考完成”而提前停机。</li>
+      </ul>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 1｜Huginn-0125 的 Prelude–Core–Coda 三明治架构与持续输入注入</strong>
+        <span class="visual-badge">来源：Geiping et al. (2025, arXiv:2502.05171) Figure 2 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/looped-lm-fixed-point-collapse/huginn-fig2-architecture.png', 'Huginn-0125 Prelude-Core-Coda 循环深度架构图', '原论文 Figure 2：蓝色 Prelude P 将输入嵌入为潜向量 e；绿色共享 Core R 从随机初始态 s_0 出发迭代 r 次，且每一步均通过虚线持续注入 e；红色 Coda C 将终态 s_R 解码为词表概率分布 p。')">
+          <img src="/research/looped-lm-fixed-point-collapse/huginn-fig2-architecture.png" alt="Huginn-0125 Prelude-Core-Coda 循环深度架构图">
+          <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 看非共享的 P 与 C 边界层</strong>
+            <code>Huginn-0125</code>（总 3.5B，隐藏维 5280，55 头）采用 <code>(2, 4, 2)</code> 层配比：Prelude/Coda/Embedding 占约 2.0B，共享 Core 仅 1.5B；训练时平均循环步 <em>r&#772;</em>=32，等价于 132 层深度。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. 看虚线持续输入注入（<em>e</em>）</strong>
+            原论文类比梯度下降：每步把 <em>e</em> 喂入 <em>R</em> 并随机初始化 <em>s</em><sub>0</sub>，可稳定收敛到与初值无关的稳态。这也正是后续研究检验“是否过度锚定浅层”的焦点。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>3. 看早停阈值背后的隐含假设</strong>
+            只有当“状态收敛 ⇔ 推理完成”成立时，基于 <em>D</em><sub>KL</sub> &lt; 5×10<sup>−4</sup> 的零样本早停才安全；一旦多跳题过早坠入浅层吸引子，早停就会变成静默漏算。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 02 ==================== -->
+  <section class="article-section" id="sec-2">
+    <h2><span class="sec-num">02</span>主流技术路线与数学机制：稳定不动点与非收缩输运的张力 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心判断：</strong>2026 年的 LoopLM 文献分化出鲜明的两条叙事——系统与预训练派积极<strong>塑造稳定不动点</strong>以换取截断反传、KV 共享与外推稳定；而机理批判与推理派则警告，过强的收缩映射会<strong>抹杀多步状态跃迁并放大捷径依赖</strong>。
+    </div>
+
+    <div class="prose">
+      <p>为了看清这两条路线的本质差异，我们把最具代表性的四组更新公式放在一起对照。首先是 <code>Huginn-0125</code><sup id="cite-5-b"><a href="#ref-5">[5]</a></sup> 的基础三明治迭代形式，以及 <code>Towards Looped Models Done Right, Part II</code><sup id="cite-6"><a href="#ref-6">[6]</a></sup> 为消除输入注入与旧状态互相抵消而提出的<strong>正交输入注入（OrthoInj）</strong>：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mtable columnalign="left">
+          <mtr>
+            <mtd>
+              <mtext>Huginn:&#xA0;</mtext>
+              <mi>e</mi><mo>=</mo><mi>P</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>,</mo>
+              <mspace width="1em"/>
+              <msub><mi>s</mi><mi>i</mi></msub><mo>=</mo><mi>R</mi><mo>(</mo><mi>e</mi><mo>,</mo><msub><mi>s</mi><mrow><mi>i</mi><mo>&#x2212;</mo><mn>1</mn></mrow></msub><mo>)</mo><mo>,</mo>
+              <mspace width="1em"/>
+              <mi>p</mi><mo>=</mo><mi>C</mi><mo>(</mo><msub><mi>s</mi><mi>r</mi></msub><mo>)</mo>
+            </mtd>
+          </mtr>
+          <mtr>
+            <mtd>
+              <mtext>OrthoInj:&#xA0;</mtext>
+              <msubsup><mi>&#x3B6;</mi><mi>t</mi><mi>r</mi></msubsup><mo>=</mo>
+              <msub><mi>Q</mi><msub><mi>q</mi><mi>t</mi></msub></msub>
+              <mi>&#x39B;</mi><msubsup><mi>h</mi><mi>t</mi><mi>r</mi></msubsup>
+              <mo>+</mo><msub><mi>q</mi><mi>t</mi></msub><mo>,</mo>
+              <mspace width="1em"/>
+              <msub><mi>Q</mi><msub><mi>q</mi><mi>t</mi></msub></msub><mo>=</mo>
+              <mi>I</mi><mo>&#x2212;</mo>
+              <mfrac>
+                <mrow><msub><mi>q</mi><mi>t</mi></msub><msubsup><mi>q</mi><mi>t</mi><mo>&#x22A4;</mo></msubsup></mrow>
+                <mrow><msubsup><mrow><mo>&#x2016;</mo><msub><mi>q</mi><mi>t</mi></msub><mo>&#x2016;</mo></mrow><mn>2</mn><mn>2</mn></msubsup><mo>+</mo><mi>&#x3F5;</mi></mrow>
+              </mfrac>
+            </mtd>
+          </mtr>
+        </mtable>
+      </math>
+      <p class="equation-note"><code>OrthoInj</code> 保证沿注入向量 <em>q<sub>t</sub></em> 方向的分量在每一步（包括不动点处）恒为 <em>q<sub>t</sub></em>，同时满足 ‖<em>Q<sub>q<sub>t</sub></sub>Λ</em>‖<sub>2</sub> ≤ ‖<em>Λ</em>‖<sub>2</sub> &lt; 1，刻意保持状态转移的<strong>严格收缩性</strong>。</p>
+    </div>
+
+    <div class="prose">
+      <p>同样走“稳定不动点”路线的 <code>STARS</code><sup id="cite-7"><a href="#ref-7">[7]</a></sup>（Yang et al., 2026）直接援引李雅普诺夫线性化定理：由于全雅可比矩阵特征值在高维下不可直算，作者用<strong>单步幂迭代</strong>结合 Jacobian-vector product（JVP）估计谱半径平方，并配合随机循环深度采样进行正则化：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <msubsup><mi>&#x2112;</mi><mtext>JSRR</mtext><mrow><mo>(</mo><mi>t</mi><mo>)</mo></mrow></msubsup>
+          <mo>=</mo>
+          <mfrac><mn>1</mn><mi>N</mi></mfrac>
+          <munderover><mo>&#x2211;</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover>
+          <msubsup><mrow><mo>&#x2016;</mo><msup><mi>J</mi><mrow><mo>(</mo><mi>t</mi><mo>,</mo><mi>i</mi><mo>)</mo></mrow></msup><msup><mi>v</mi><mrow><mo>(</mo><mi>t</mi><mo>,</mo><mi>i</mi><mo>)</mo></mrow></msup><mo>&#x2016;</mo></mrow><mn>2</mn><mn>2</mn></msubsup><mo>,</mo>
+          <mspace width="1.2em"/>
+          <msub><mi>&#x2112;</mi><mtext>STARS</mtext></msub>
+          <mo>=</mo>
+          <msub><mi>&#x1D53C;</mi><mrow><mi>t</mi><mo>&#x223C;</mo><mi>&#x2119;</mi></mrow></msub>
+          <mo>[</mo>
+          <mo>(</mo><mn>1</mn><mo>&#x2212;</mo><mi>&#x3BB;</mi><mo>)</mo><msubsup><mi>&#x2112;</mi><mtext>SFT</mtext><mrow><mo>(</mo><mi>t</mi><mo>)</mo></mrow></msubsup>
+          <mo>+</mo>
+          <mi>&#x3BB;</mi><msubsup><mi>&#x2112;</mi><mtext>JSRR</mtext><mrow><mo>(</mo><mi>t</mi><mo>)</mo></mrow></msubsup>
+          <mo>]</mo>
+        </mrow>
+      </math>
+      <p class="equation-note"><code>JSRR</code> 避免了对 Frobenius 范数 ‖<em>J</em>‖<sub>F</sub> 的过度压缩，转而精准压低主导特征值模长以防止迭代后期发散崩溃；代价则是从动力学上强化了向单一稳态的吸引。</p>
+    </div>
+
+    <div class="prose">
+      <p>相反地，本课题调研中提出并进行了快验检验的 <strong>REW-OST（正交擦写草稿子空间输运）</strong> 假说则站在了几何谱系的另一端：它用低秩 Stiefel 矩阵 <em>U</em> ∈ &#x211D;<sup><em>d</em>×<em>r</em></sup>（<em>U</em><sup>&#x22A4;</sup><em>U</em> = <em>I<sub>r</sub></em>）把隐状态正交切分为受保护语义主干与可擦写草稿子空间 <em>z<sub>t</sub></em> = <em>U</em><sup>&#x22A4;</sup><em>h<sub>t</sub></em>，并借助由斜对称矩阵指数生成的特殊正交旋转 <em>R<sub>ω</sub></em> ∈ <em>SO</em>(<em>r</em>) 来尝试实现<strong>范数守恒的非收缩状态巡游与选择性擦除</strong>：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <msub><mi>z</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub>
+          <mo>=</mo>
+          <msub><mi>&#x393;</mi><mi>&#x3C8;</mi></msub><mo>(</mo><msub><mi>z</mi><mi>t</mi></msub><mo>,</mo><msubsup><mi>h</mi><mi>t</mi><mo>&#x22A5;</mo></msubsup><mo>)</mo>
+          <mo>&#x2299;</mo>
+          <mo>(</mo><msub><mi>R</mi><mi>&#x3C9;</mi></msub><msub><mi>z</mi><mi>t</mi></msub><mo>)</mo>
+          <mo>+</mo>
+          <mo>(</mo><mi mathvariant="bold">1</mi><mo>&#x2212;</mo><msub><mi>&#x393;</mi><mi>&#x3C8;</mi></msub><mo>(</mo><msub><mi>z</mi><mi>t</mi></msub><mo>,</mo><msubsup><mi>h</mi><mi>t</mi><mo>&#x22A5;</mo></msubsup><mo>)</mo><mo>)</mo>
+          <mo>&#x2299;</mo>
+          <msup><mi>U</mi><mo>&#x22A4;</mo></msup><msub><mi>f</mi><mi>&#x3B8;</mi></msub><mo>(</mo><msub><mi>h</mi><mi>t</mi></msub><mo>,</mo><msup><mi>e</mi><mrow><mo>&#x2212;</mo><mi>&#x3B3;</mi><mi>t</mi></mrow></msup><msub><mi>e</mi><mi>x</mi></msub><mo>)</mo>
+        </mrow>
+      </math>
+      <p class="equation-note">其中 <em>R<sub>ω</sub></em> = exp(<em>A</em> − <em>A</em><sup>&#x22A4;</sup>) ∈ <em>SO</em>(<em>r</em>) 在 FP32 下计算以防 BF16 漂移，<em>e</em><sup>−<em>γt</em></sup> 用于随步数衰减浅层直连。Zero-Init（<em>Γ<sub>ψ</sub></em> ≈ <strong>1</strong>, <em>R<sub>ω</sub></em> = <em>I<sub>r</sub></em>）确保 <em>t</em>=0 时与原模型恒等。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 1｜LoopLM 架构拓扑对比（左）与潜空间动力学几何直觉（右）</strong>
+        <span class="visual-badge">综合机制与几何解剖图</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 355" role="img" aria-label="Prelude-Core-Coda三明治架构与全栈循环对比，以及压缩映射不动点与正交保范输运几何轨迹对比" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <defs>
+            <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+            </marker>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+            </marker>
+            <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+            </marker>
+          </defs>
+
+          <!-- Outer Left Container: Architecture -->
+          <rect x="14" y="16" width="420" height="323" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.3"/>
+          <text x="32" y="42" font-size="13.5" font-weight="700" fill="#182635">A · 宏观拓扑：全栈循环 vs 三明治结构</text>
+          <text x="32" y="59" font-size="10.8" fill="#667686">依据 Huang et al. (2026) Part I 统一预算分解</text>
+
+          <!-- Ouro Full-stack -->
+          <rect x="30" y="76" width="388" height="106" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.3"/>
+          <rect x="30" y="76" width="388" height="24" rx="8" fill="#eaf0fa"/>
+          <text x="44" y="92" font-size="11.5" font-weight="700" fill="#2e4f8a">Ouro-style · 全栈权重共享（无独立 P/C，无持续注入）</text>
+
+          <rect x="46" y="114" width="52" height="44" rx="6" fill="#f3efe6" stroke="#c5bdb0"/>
+          <text x="72" y="135" text-anchor="middle" font-size="11" font-weight="700" fill="#182635">Embed</text>
+          <text x="72" y="149" text-anchor="middle" font-size="9.5" fill="#667686">z₀ = x₀</text>
+
+          <line x1="98" y1="136" x2="128" y2="136" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+
+          <rect x="132" y="109" width="174" height="54" rx="7" fill="#eaf0fa" stroke="#2e4f8a" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="219" y="131" text-anchor="middle" font-size="12" font-weight="700" fill="#2e4f8a">Shared Full Stack Rθ × T</text>
+          <text x="219" y="149" text-anchor="middle" font-size="10" fill="#3d4f60">1.4B: 24L | 2.6B: 48L (训练 T=4)</text>
+
+          <path d="M 285 163 C 285 178, 155 178, 155 163" fill="none" stroke="#2e4f8a" stroke-width="1.4" marker-end="url(#arr-slate)"/>
+          <text x="220" y="177" text-anchor="middle" font-size="9.2" fill="#2e4f8a" font-weight="600">回环 T 次 (T&gt;4 外推易偏移)</text>
+
+          <line x1="306" y1="136" x2="336" y2="136" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+          <rect x="340" y="114" width="62" height="44" rx="6" fill="#f3efe6" stroke="#c5bdb0"/>
+          <text x="371" y="135" text-anchor="middle" font-size="11" font-weight="700" fill="#182635">LM Head</text>
+          <text x="371" y="149" text-anchor="middle" font-size="9.5" fill="#667686">p(y|x)</text>
+
+          <!-- Huginn Sandwich -->
+          <rect x="30" y="198" width="388" height="126" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.3"/>
+          <rect x="30" y="198" width="388" height="24" rx="8" fill="#e7f3f1"/>
+          <text x="44" y="214" font-size="11.5" font-weight="700" fill="#124e4a">Huginn-style · 三明治结构（独立 P/C + 持续输入注入）</text>
+
+          <rect x="44" y="246" width="68" height="48" rx="6" fill="#e7f3f1" stroke="#124e4a" stroke-width="1.4"/>
+          <text x="78" y="267" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">Prelude P</text>
+          <text x="78" y="282" text-anchor="middle" font-size="9.5" fill="#3d4f60">2L 非共享</text>
+
+          <path d="M 112 254 C 145 228, 220 228, 240 245" fill="none" stroke="#b56517" stroke-width="1.5" stroke-dasharray="4 2.5" marker-end="url(#arr-slate)"/>
+          <rect x="135" y="226" width="82" height="15" rx="3" fill="#fdf3e4"/>
+          <text x="176" y="237" text-anchor="middle" font-size="9.3" font-weight="700" fill="#b56517">每步注入 e = P(x)</text>
+
+          <line x1="112" y1="270" x2="142" y2="270" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+
+          <rect x="145" y="246" width="144" height="48" rx="6" fill="#e7f3f1" stroke="#124e4a" stroke-width="1.6"/>
+          <text x="217" y="267" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">Core Rθ × T (4L)</text>
+          <text x="217" y="282" text-anchor="middle" font-size="9.5" fill="#3d4f60">s₀~N(0,σ²I) | r̄=32</text>
+
+          <line x1="289" y1="270" x2="319" y2="270" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+
+          <rect x="322" y="246" width="80" height="48" rx="6" fill="#fceceb" stroke="#b23b35" stroke-width="1.4"/>
+          <text x="362" y="267" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b23b35">Coda C</text>
+          <text x="362" y="282" text-anchor="middle" font-size="9.5" fill="#3d4f60">2L 非共享</text>
+
+          <!-- Bypass warning arrow -->
+          <path d="M 78 294 C 110 316, 330 316, 362 296" fill="none" stroke="#b23b35" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arr-red)"/>
+          <rect x="140" y="301" width="160" height="16" rx="3" fill="#fceceb"/>
+          <text x="220" y="312" text-anchor="middle" font-size="9.3" font-weight="700" fill="#b23b35">风险：残差架空 RBR ≈ 50%</text>
+
+          <!-- Outer Right Container: Dynamical Geometry -->
+          <rect x="448" y="16" width="398" height="323" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.3"/>
+          <text x="466" y="42" font-size="13.5" font-weight="700" fill="#182635">B · 潜空间动力学：压缩不动点 vs 正交保范输运</text>
+          <text x="466" y="59" font-size="10.8" fill="#667686">隐状态随循环步 t 演化的两种相轨迹几何</text>
+
+          <!-- Contractive box -->
+          <rect x="464" y="76" width="176" height="248" rx="8" fill="#ffffff" stroke="#e4a9a5" stroke-width="1.3"/>
+          <rect x="464" y="76" width="176" height="24" rx="8" fill="#fceceb"/>
+          <text x="552" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">压缩映射 ρ(J) &lt; 1</text>
+
+          <!-- Concentric funnel -->
+          <circle cx="552" cy="176" r="56" fill="#fceceb" fill-opacity="0.35" stroke="#e4a9a5" stroke-dasharray="3 3"/>
+          <circle cx="552" cy="176" r="34" fill="#fceceb" fill-opacity="0.55" stroke="#d9847f" stroke-dasharray="3 3"/>
+          <circle cx="552" cy="176" r="14" fill="#fceceb" stroke="#b23b35"/>
+          <circle cx="552" cy="176" r="4.5" fill="#b23b35"/>
+          <!-- Spiral inward trajectory -->
+          <path d="M 498 138 Q 528 118, 578 135 Q 608 158, 588 195 Q 565 215, 536 196 Q 526 180, 548 176" fill="none" stroke="#b23b35" stroke-width="2" marker-end="url(#arr-red)"/>
+          <circle cx="498" cy="138" r="3.5" fill="#182635"/>
+          <text x="488" y="130" font-size="9.5" fill="#182635" font-weight="600">s₀</text>
+          <text x="552" y="198" text-anchor="middle" font-size="9.5" fill="#b23b35" font-weight="700">静态不动点 s*</text>
+
+          <rect x="476" y="246" width="152" height="66" rx="5" fill="#fcfbf8" stroke="#dfd9ce"/>
+          <text x="484" y="263" font-size="10" font-weight="700" fill="#124e4a">利：KV 共享 · 截断反传</text>
+          <text x="484" y="279" font-size="10" fill="#3d4f60">· 路径无关、训练稳定</text>
+          <text x="484" y="294" font-size="10" font-weight="700" fill="#b23b35">弊：多跳难题过早粘滞</text>
+          <text x="484" y="307" font-size="9.5" fill="#667686">ΔKL→0 易误触早停</text>
+
+          <!-- Orthogonal transport box -->
+          <rect x="654" y="76" width="176" height="248" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.3"/>
+          <rect x="654" y="76" width="176" height="24" rx="8" fill="#e7f3f1"/>
+          <text x="742" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">正交保范输运 SO(r)</text>
+
+          <!-- Constant-norm hypersphere circle -->
+          <circle cx="742" cy="176" r="52" fill="#e7f3f1" fill-opacity="0.32" stroke="#124e4a" stroke-width="1.6"/>
+          <circle cx="742" cy="176" r="2.8" fill="#667686"/>
+          <!-- Discrete states along sphere -->
+          <path d="M 742 124 A 52 52 0 0 1 792 162" fill="none" stroke="#124e4a" stroke-width="2.2" marker-end="url(#arr-teal)"/>
+          <path d="M 792 172 A 52 52 0 0 1 756 226" fill="none" stroke="#124e4a" stroke-width="2.2" marker-end="url(#arr-teal)"/>
+          <path d="M 740 227 A 52 52 0 0 1 692 184" fill="none" stroke="#b56517" stroke-width="2" stroke-dasharray="4 2" marker-end="url(#arr-slate)"/>
+          <circle cx="742" cy="124" r="4" fill="#182635"/>
+          <circle cx="793" cy="166" r="4" fill="#124e4a"/>
+          <circle cx="752" cy="227" r="4" fill="#124e4a"/>
+          <circle cx="690" cy="178" r="4" fill="#b56517"/>
+          <text x="742" y="117" text-anchor="middle" font-size="9.2" font-weight="700" fill="#182635">z₀ (初始)</text>
+          <text x="802" y="168" font-size="9" font-weight="700" fill="#124e4a">z₁</text>
+          <text x="758" y="238" font-size="9" font-weight="700" fill="#124e4a">z₂</text>
+          <text x="679" y="180" text-anchor="end" font-size="9" font-weight="700" fill="#b56517">z₃</text>
+          <text x="742" y="170" text-anchor="middle" font-size="9" fill="#124e4a">‖Rω z‖ = ‖z‖</text>
+          <text x="742" y="183" text-anchor="middle" font-size="8.6" fill="#667686">擦除门 Γψ 覆写旧值</text>
+
+          <rect x="666" y="246" width="152" height="66" rx="5" fill="#fcfbf8" stroke="#dfd9ce"/>
+          <text x="674" y="263" font-size="10" font-weight="700" fill="#124e4a">利：允许非收缩状态跃迁</text>
+          <text x="674" y="279" font-size="10" fill="#3d4f60">· 范数守恒不坍缩不爆炸</text>
+          <text x="674" y="294" font-size="10" font-weight="700" fill="#b56517">险：需读出层学会解码</text>
+          <text x="674" y="307" font-size="9.5" fill="#667686">冻结 Coda 易卡在随机熵</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong><code>Towards Looped Models Done Right, Part I</code>（<code>arXiv:2610.23036</code>）<sup id="cite-11"><a href="#ref-11">[11]</a></sup>在 730M / 336B tokens 的等预算受控消融中证明，Huginn 相对于 Ouro 的主要增益来自<strong>三明治包络（+P/C）</strong>与<strong>持续输入注入（+W）</strong>，而随机初始化独立潜状态（+z）并未带来稳定增益。右图揭示了围绕“稳态收敛 vs 持续状态跃迁”的根本几何分歧。
+      </div>
+    </div>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h4><span>阵营 A · 不动点塑形派</span><span class="pill-good">部署与系统效率极高</span></h4>
+        <p>代表工作：<code>DEQ</code>、<code>Huginn-0125</code>、<code>STARS</code>、<code>Looped Models Done Right Part II</code>。主动利用 <em>ρ</em>(<em>J</em>) &lt; 1 实现路径无关收敛，从而解锁<strong>截断反传</strong>、<strong>终端 KV 缓存共享</strong>、<strong>RL rollout 状态复用（2× 加速）</strong>以及 <strong>1.5–1.8× 蒸馏 prefill 加速</strong><sup id="cite-6-a"><a href="#ref-6">[6]</a></sup>。</p>
+      </div>
+      <div class="ab-card">
+        <h4><span>阵营 B · 非收缩与捷径批判派</span><span class="pill-bad">警示伪推理与过早停滞</span></h4>
+        <p>代表工作：<code>Do Latent Tokens Think?</code><sup id="cite-8"><a href="#ref-8">[8]</a></sup> 及本课题 Stage 1 审计。指出在需要逐跳改写变量的多步逻辑题上，潜空间连续迭代容易变成<strong>不可解释占位符或捷径探测器</strong>，且稳定不动点会让模型过早锁定浅层答案而丧失测试时计算扩展的意义。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 03 ==================== -->
+  <section class="article-section" id="sec-3">
+    <h2><span class="sec-num">03</span>跨论文定量证据：Ouro 深度外推退化与潜空间捷径警示 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>开源旗舰 LoopLM 的原表数据已经清楚表明，循环步数并非“越大越强”——<code>Ouro</code> 在超出训练深度 <em>T</em>=4 后全面回落，而针对 <code>Coconut</code> 的因果干预实验也证实了连续潜空间对表面捷径的脆弱性。
+    </div>
+
+    <div class="prose">
+      <p>字节与 Mila 等机构联合发布的 <code>Ouro</code>（<code>arXiv:2510.25741</code>）在 7.7T tokens 上训练了 1.4B（24L）与 2.6B（48L）全栈循环语言模型（均采用最大训练深度 <em>T</em>=4），在 <code>ARC</code>、<code>MMLU</code> 等常规榜单上达到可媲美更大稠密模型的效果<sup id="cite-1-b"><a href="#ref-1">[1]</a></sup>。但是，一旦打开原论文 Section “Performance by Recurrent Depth and Extrapolation” 中的 Table 10–13，就能看到非常尖锐的外推拐点：<strong>不论是 Base 还是 SFT 后的 Thinking 模型，在 <em>T</em>=3–5 见顶后，继续加倍循环深度反而会导致推理分数大幅跳水。</strong></p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-ouro" tabindex="0">
+        <table>
+          <caption id="tbl-ouro">
+            表 1｜Ouro-1.4B / 2.6B 随循环深度 T 的表现与外推退化（训练深度 T=4）
+            <span>数据逐项核对自 arXiv:2510.25741 LaTeX 源码 Table 10–13，单位为 %。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">模型与评测基准</th>
+              <th scope="col">T=1</th>
+              <th scope="col">T=2</th>
+              <th scope="col">T=3</th>
+              <th scope="col">T=4 (训练)</th>
+              <th scope="col">T=6 (外推)</th>
+              <th scope="col" class="bar-cell">T=8 (2× 外推)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Ouro-1.4B Base · MMLU (5-shot)</th>
+              <td>41.21</td>
+              <td>60.43</td>
+              <td>66.71</td>
+              <td><strong>67.45</strong></td>
+              <td>65.77</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">64.49</span>
+                  <div class="bar-track"><div class="bar-fill indigo" style="width:65%"></div></div>
+                </div>
+                <span class="delta-tag">−2.96 pp</span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Ouro-2.6B Base · MMLU (5-shot)</th>
+              <td>51.55</td>
+              <td>67.63</td>
+              <td>73.57</td>
+              <td><strong>74.60</strong></td>
+              <td>73.79</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">72.24</span>
+                  <div class="bar-track"><div class="bar-fill indigo" style="width:72%"></div></div>
+                </div>
+                <span class="delta-tag">−2.36 pp</span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Ouro-1.4B-Thinking · AIME 2024</th>
+              <td>0.00</td>
+              <td>37.33</td>
+              <td>62.33</td>
+              <td><strong>65.00</strong></td>
+              <td>50.67</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">38.67</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:39%"></div></div>
+                </div>
+                <span class="delta-tag">−26.33 pp</span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Ouro-1.4B-Thinking · OlympiadBench</th>
+              <td>2.22</td>
+              <td>59.70</td>
+              <td>70.67</td>
+              <td>71.55</td>
+              <td>69.48</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">66.81</span>
+                  <div class="bar-track"><div class="bar-fill amber" style="width:67%"></div></div>
+                </div>
+                <span class="delta-tag">−5.49 vs 峰值</span>
+              </td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Ouro-2.6B-Thinking · OlympiadBench</th>
+              <td>18.96</td>
+              <td>68.59</td>
+              <td>75.56</td>
+              <td><strong>76.44</strong></td>
+              <td>69.19</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">39.26</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:39%"></div></div>
+                </div>
+                <span class="delta-tag">−37.18 pp</span>
+              </td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Ouro-2.6B-Thinking · AIME 2024</th>
+              <td>3.00</td>
+              <td>52.00</td>
+              <td><strong>70.33</strong></td>
+              <td>64.70</td>
+              <td>56.33</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">39.00</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:39%"></div></div>
+                </div>
+                <span class="delta-tag">−31.33 pp</span>
+              </td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Ouro-2.6B-Thinking · AIME 2025</th>
+              <td>2.00</td>
+              <td>40.67</td>
+              <td><strong>50.67</strong></td>
+              <td>50.30</td>
+              <td>46.00</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">24.33</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:24%"></div></div>
+                </div>
+                <span class="delta-tag">−26.34 pp</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>Blayney 等人（<code>arXiv:2604.11791</code>）<sup id="cite-9"><a href="#ref-9">[9]</a></sup> 给这一分化提供了解释：他们证明循环块达到不动点后，周期内各层注意力模式也被 Lipschitz 界锁定（Proposition 3.1/3.2）；在缺乏输入注入的 <code>Ouro</code> 中，外推到 <em>T</em> &gt; 4 时各层偏离原有推理阶段（Stages of Inference）导致性能下滑；而他们在受控的 <code>Parcae 140M</code> 实验中将残差转移矩阵替换为标量 <em>ρ</em> 后，<code>ρ=0.25</code> 保持稳定，<code>ρ=1.0</code> 则出现残差范数发散与困惑度恶化。这说明<strong>无约束的“非收缩”并不会自动产生逻辑推理，反而容易走向动力学失稳</strong>。</p>
+      <p>另一方面，针对连续潜空间思维（<code>Coconut</code><sup id="cite-10"><a href="#ref-10">[10]</a></sup>，其在有向图可达性 <code>ProsQA</code> 上达 97.0% vs 显式 CoT 的 77.5%，但有趣的是 <strong>pause as thought</strong> 消融也拿到 96.6%）的审视同样敲响了警钟：<code>Do Latent Tokens Think?</code>（EMNLP 2026，<code>arXiv:2512.21711</code>）<sup id="cite-8-a"><a href="#ref-8">[8]</a></sup> 用因果干预与对抗评测发现，潜空间 token 远不如显式 CoT 敏感于推理扰动，反而极具<strong>捷径倾向</strong>——在 75% 正确答案为 C 的偏置 <code>MMLU</code> 上微调后，答错样本中选中 C 的比例飙升至约 70%（原模型约 30%）；在 <code>HotpotQA</code> 上注入上下文捷径后，正向测试准确率逼近 100%，但移除捷径后骤降至 13%，把捷径改到错误答案上更跌至接近 0%，且一旦第二 epoch 启用潜空间 token，捷径驱动的错误比例即从 20% 跳升至近 100%。这也解释了为什么我们的实测必须首先<strong>彻底剔除图度数捷径与实体泄漏</strong>。</p>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 04 ==================== -->
+  <section class="article-section" id="sec-4">
+    <h2><span class="sec-num">04</span>实证复现与试错分析：Huginn-0125 零训练审计与 REW-OST 边界 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心发现与边界：</strong>在严格零泄漏且去除度数捷径的 <code>ProsQA</code> 上，<strong>Stage 1 真实 <code>Huginn-0125</code> 零训练机理审计</strong>清晰证实了约 200× 相邻步 KL 坍缩、停滞反转（<strong>0.966</strong>）与 ~50% 残差架空（<strong>RBR ≈ 0.500</strong>）；但随后的 Stage 2 极小参数微调（<code>REW-OST</code> vs <code>Additive-LoRA</code>）均停滞在随机熵 <code>ln(4)=1.386</code> 附近，按快速证伪原则归档为 <strong>NO-GO</strong>。
+    </div>
+
+    <div class="prose">
+      <p>为避免被“高分但靠度数计数或实体记忆作弊”的合成题欺骗，本次 <strong>S13 · REW-OST</strong> 实测在 Google Colab <code>NVIDIA L4 (22.03 GB, 原生 BF16)</code> 上对真实开源权重 <code>tomg-group-umd/huginn-0125</code>（<code>d_model=5280</code>）施加了三道工程校验门禁：</p>
+      <ul>
+        <li><strong>零泄漏与反度数捷径</strong>：训练与测试实体词表严格不相交（<code>48 / 48</code>，<strong>0 重叠</strong>）；全部 4 个候选项构造为严格同构的 <code>(in_degree=1, out_degree=0)</code> 签名，彻底杜绝度数计数捷径（切分：<code>train=4000, audit=160, eval_prosqa=320, eval_state=200</code>）。</li>
+        <li><strong>位级兼容性校验</strong>：钉版 <code>transformers&gt;=4.48.0,&lt;5.0.0</code> 并逐行对齐 <code>raven_modeling_minimal.py</code>（<code>freqs_cis</code> 切片、<code>step_idx</code>、<code>fork_rng</code> 确定性初态），Step-0 unroller parity 达成 <strong><code>max_abs_diff = 0.0</code></strong>，本地与远端 <code>pytest</code> <strong>11/11 全绿</strong>。</li>
+        <li><strong>Stage 1 审计焦点</strong>：不更新任何权重，直接扫描 <em>T</em> ∈ {2, 4, 8, 12, 16, 24}，同步记录四档跳数（<code>k=2, 4, 6, 8</code>）的准确率、相邻步 KL 散度、隐状态漂移（Drift）以及基于 Coda 输出雅可比奇异子空间的残差架空率（RBR）。</li>
+      </ul>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>实测诊断图 1｜Stage 1 零训练 Huginn-0125 准确率平台化、停滞反转与残差架空</strong>
+        <span class="visual-badge">来源：Colab L4 实测 (n=160) · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/looped-lm-fixed-point-collapse/fig1_stage1_stall_inversion_and_rbr.png', 'Stage 1 Huginn-0125 准确率平台、KL 停滞反转与 RBR 实测三联图', '左：ProsQA 各跳数在 T=8 后迅速平台化于 27.5%–35.0%（虚线为 25% 四分类随机基线）；中：相邻步 KL 在 T=8 达到 0.82–0.99 峰值后骤降至 T=24 的 0.0043–0.0050；右：四档跳数 Coda 雅可比 RBR 恒稳定在 ~0.500。')">
+          <img src="/research/looped-lm-fixed-point-collapse/fig1_stage1_stall_inversion_and_rbr.png" alt="Stage 1 Huginn-0125 准确率平台、KL 停滞反转与 RBR 实测三联图">
+          <span class="zoom-hint">点击放大查看原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 左图看准确率提前平台化</strong>
+            在无度数捷径的四分类零样本 <code>ProsQA</code> 上，最难的 <code>k=8</code> 在 <code>T=8</code> 从 15.0% 跳至 37.5% 后便停滞不前（<code>T=16/24</code> 锁死 35.0%），<code>k=6</code> 甚至长期徘徊于 27.5%–30.0%。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>2. 中图看 ~200× KL 骤降与反转</strong>
+            所有跳数都在 <code>T=8</code> 形成 KL 尖峰（0.822–0.988），随后迅速塌缩到 <code>T=24</code> 的 0.0043–0.0050；最难跳 <code>k=8</code> 的后期 KL 均值（0.0333）反而低于中等跳 <code>k=4</code>（0.0344），反转比 = <strong>0.966</strong>。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>3. 右图看 ~50% 恒定残差架空</strong>
+            从 <code>k=2</code> 到 <code>k=8</code>，Coda 雅可比 RBR 几乎纹丝不动地落在 0.498–0.500，表明深步循环状态并不能主导最终输出 logits 的变化方向。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-stage1" tabindex="0">
+        <table>
+          <caption id="tbl-stage1">
+            表 2｜Stage 1 零训练机理审计全量数据（tomg-group-umd/huginn-0125, n=160）
+            <span>数据直接取自 summary_metrics.json（config_sha256: bc5158d1…e23391）。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">跳数 k</th>
+              <th scope="col">T=2 Acc</th>
+              <th scope="col">T=8 Acc</th>
+              <th scope="col">T=24 Acc</th>
+              <th scope="col">KL (T=4→8)</th>
+              <th scope="col" class="bar-cell">KL (T=16→24)</th>
+              <th scope="col">Drift (T=4→24)</th>
+              <th scope="col">RBR</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">k=2</th>
+              <td>32.5%</td>
+              <td>27.5%</td>
+              <td>30.0%</td>
+              <td>0.822</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.0050</span>
+                  <div class="bar-track"><div class="bar-fill indigo" style="width:50%"></div></div>
+                </div>
+              </td>
+              <td>1.047 → 0.222</td>
+              <td>0.500</td>
+            </tr>
+            <tr>
+              <th scope="row">k=4</th>
+              <td>20.0%</td>
+              <td>30.0%</td>
+              <td>35.0%</td>
+              <td>0.826</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.0047</span>
+                  <div class="bar-track"><div class="bar-fill indigo" style="width:47%"></div></div>
+                </div>
+              </td>
+              <td>1.032 → 0.214</td>
+              <td>0.500</td>
+            </tr>
+            <tr>
+              <th scope="row">k=6</th>
+              <td>32.5%</td>
+              <td>27.5%</td>
+              <td>27.5%</td>
+              <td>0.895</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.0046</span>
+                  <div class="bar-track"><div class="bar-fill amber" style="width:46%"></div></div>
+                </div>
+              </td>
+              <td>1.043 → 0.200</td>
+              <td>0.498</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">k=8 (OOD)</th>
+              <td>15.0%</td>
+              <td>37.5%</td>
+              <td>35.0%</td>
+              <td><strong>0.988</strong></td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val"><strong>0.0043</strong></span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:43%"></div></div>
+                </div>
+                <span class="delta-tag">~230× 坍缩</span>
+              </td>
+              <td>1.057 → 0.215</td>
+              <td>0.500</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 2｜对数坐标下的相邻步 KL ~200× 坍缩、RBR 解耦与 Stage 2 随机熵瓶颈</strong>
+        <span class="visual-badge">基于 summary_metrics.json 真实数据重绘</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 325" role="img" aria-label="Huginn-0125 Stage 1 对数坐标KL坍缩曲线与RBR以及Stage 2 ln(4)收敛瓶颈标注" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <!-- Left panel: log10 KL vs T -->
+          <rect x="16" y="16" width="540" height="292" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="34" y="42" font-size="13" font-weight="700" fill="#182635">Stage 1 · 相邻步 KL 散度对数衰减（T = 4 → 24）</text>
+          <text x="34" y="59" font-size="10.5" fill="#667686">纵轴为 log₁₀ D_KL(p_T ‖ p_{T-1})；k=8 后期低于 k=4，反转比 = 0.966</text>
+
+          <!-- Plot area: x from 78 to 532 (width 454), y from 78 to 260 (height 182) -->
+          <!-- x mapping: T=4 -> 92, T=8 -> 182, T=12 -> 272, T=16 -> 362, T=24 -> 518 -->
+          <!-- y mapping: log10(KL) from 0 (y=88) to -3.5 (y=252): y = 88 + (-log10(KL)) * (164/3.5) = 88 - log10(KL)*46.86 -->
+          <!-- grid lines -->
+          <rect x="78" y="76" width="458" height="184" fill="#ffffff" stroke="#e5dfd3"/>
+          <!-- y=1 (0) -> 88 -->
+          <line x1="78" y1="88" x2="536" y2="88" stroke="#ebe6dc"/>
+          <text x="72" y="92" text-anchor="end" font-size="10" fill="#667686">10⁰</text>
+          <!-- y=0.1 (-1) -> 134.9 -->
+          <line x1="78" y1="135" x2="536" y2="135" stroke="#ebe6dc"/>
+          <text x="72" y="139" text-anchor="end" font-size="10" fill="#667686">10⁻¹</text>
+          <!-- y=0.01 (-2) -> 181.7 -->
+          <line x1="78" y1="182" x2="536" y2="182" stroke="#ebe6dc"/>
+          <text x="72" y="186" text-anchor="end" font-size="10" fill="#667686">10⁻²</text>
+          <!-- y=0.001 (-3) -> 228.6 -->
+          <line x1="78" y1="229" x2="536" y2="229" stroke="#ebe6dc"/>
+          <text x="72" y="233" text-anchor="end" font-size="10" fill="#667686">10⁻³</text>
+
+          <!-- Huginn early exit threshold: 5e-4 -> log10 = -3.301 -> y = 88 + 3.301*46.86 = 242.7 -->
+          <line x1="78" y1="243" x2="536" y2="243" stroke="#b23b35" stroke-width="1.3" stroke-dasharray="5 4"/>
+          <rect x="88" y="227" width="218" height="14" rx="2" fill="#fceceb"/>
+          <text x="93" y="237" font-size="9.2" font-weight="700" fill="#b23b35">Huginn 原生早停阈值 5×10⁻⁴（高度逼近）</text>
+
+          <!-- Shaded collapse zone T=8 to 24 -->
+          <rect x="182" y="76" width="336" height="184" fill="#fdf3e4" fill-opacity="0.28"/>
+          <text x="350" y="99" text-anchor="middle" font-size="10" font-weight="700" fill="#b56517">~200× 相邻步 KL 坍缩区间</text>
+
+          <!-- X axis ticks -->
+          <text x="92" y="276" text-anchor="middle" font-size="10.5" fill="#3d4f60">T=4</text>
+          <text x="182" y="276" text-anchor="middle" font-size="10.5" fill="#3d4f60">T=8</text>
+          <text x="272" y="276" text-anchor="middle" font-size="10.5" fill="#3d4f60">T=12</text>
+          <text x="362" y="276" text-anchor="middle" font-size="10.5" fill="#3d4f60">T=16</text>
+          <text x="518" y="276" text-anchor="middle" font-size="10.5" fill="#3d4f60">T=24</text>
+          <text x="307" y="294" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">循环深度 T</text>
+
+          <!-- Exact plotted coordinates: y = 88 - log10(val)*46.86
+               k=2: T4=0.0592(-1.228->145.5), T8=0.8219(-0.085->92.0), T12=0.0836(-1.078->138.5), T16=0.0169(-1.772->171.0), T24=0.00497(-2.304->196.0)
+               k=4: T4=0.0438(-1.359->151.7), T8=0.8257(-0.083->91.9), T12=0.0932(-1.031->136.3), T16=0.0150(-1.824->173.5), T24=0.00470(-2.328->197.1)
+               k=8: T4=0.0398(-1.400->153.6), T8=0.9879(-0.005->88.2), T12=0.0822(-1.085->138.8), T16=0.0134(-1.874->175.8), T24=0.00431(-2.365->198.8)
+          -->
+          <!-- k=2 line (teal) -->
+          <polyline points="92,146 182,92 272,139 362,171 518,196" fill="none" stroke="#124e4a" stroke-width="2.1"/>
+          <circle cx="92" cy="146" r="3.2" fill="#124e4a"/>
+          <circle cx="182" cy="92" r="3.2" fill="#124e4a"/>
+          <circle cx="272" cy="139" r="3.2" fill="#124e4a"/>
+          <circle cx="362" cy="171" r="3.2" fill="#124e4a"/>
+          <circle cx="518" cy="196" r="3.2" fill="#124e4a"/>
+
+          <!-- k=4 line (indigo) -->
+          <polyline points="92,152 182,92 272,136 362,174 518,197" fill="none" stroke="#2e4f8a" stroke-width="2.1" stroke-dasharray="5 3"/>
+          <circle cx="518" cy="197" r="3.2" fill="#2e4f8a"/>
+
+          <!-- k=8 line (red/amber highlight) -->
+          <polyline points="92,154 182,88 272,139 362,176 518,199" fill="none" stroke="#b23b35" stroke-width="2.5"/>
+          <circle cx="92" cy="154" r="3.6" fill="#b23b35"/>
+          <circle cx="182" cy="88" r="3.6" fill="#b23b35"/>
+          <circle cx="272" cy="139" r="3.6" fill="#b23b35"/>
+          <circle cx="362" cy="176" r="3.6" fill="#b23b35"/>
+          <circle cx="518" cy="199" r="4" fill="#b23b35"/>
+
+          <!-- Callout for k=8 peak & trough -->
+          <rect x="191" y="79" width="84" height="16" rx="3" fill="#fceceb"/>
+          <text x="233" y="90" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b23b35">k=8: 0.988</text>
+          <rect x="435" y="205" width="96" height="18" rx="3" fill="#fceceb" stroke="#e4a9a5"/>
+          <text x="483" y="217" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b23b35">k=8: 0.0043 ↓</text>
+
+          <!-- Legend inside left panel -->
+          <rect x="380" y="109" width="146" height="58" rx="5" fill="#fcfbf8" stroke="#dfd9ce"/>
+          <line x1="390" y1="123" x2="412" y2="123" stroke="#124e4a" stroke-width="2"/>
+          <text x="418" y="126" font-size="9.8" fill="#182635">k=2 (T=24: 0.0050)</text>
+          <line x1="390" y1="139" x2="412" y2="139" stroke="#2e4f8a" stroke-width="2" stroke-dasharray="4 2"/>
+          <text x="418" y="142" font-size="9.8" fill="#182635">k=4 (T=24: 0.0047)</text>
+          <line x1="390" y1="155" x2="412" y2="155" stroke="#b23b35" stroke-width="2.4"/>
+          <text x="418" y="158" font-size="9.8" font-weight="700" fill="#b23b35">k=8 (T=24: 0.0043)</text>
+
+          <!-- Right panel top: RBR bars -->
+          <rect x="570" y="16" width="276" height="136" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="586" y="39" font-size="12.2" font-weight="700" fill="#182635">Stage 1 · 残差架空率 RBR</text>
+          <text x="586" y="54" font-size="10" fill="#667686">跨跳数恒定 ≈ 0.500（读出端半架空）</text>
+
+          <line x1="590" y1="128" x2="828" y2="128" stroke="#c5bdb0"/>
+          <line x1="590" y1="98" x2="828" y2="98" stroke="#b56517" stroke-dasharray="3 3"/>
+          <text x="826" y="94" text-anchor="end" font-size="8.8" fill="#b56517" font-weight="700">0.50</text>
+          <!-- bars: height 30 = 0.50 -->
+          <rect x="606" y="98" width="34" height="30" rx="3" fill="#b56517" fill-opacity="0.85"/>
+          <text x="623" y="142" text-anchor="middle" font-size="9.8" fill="#3d4f60">k=2</text>
+          <rect x="662" y="98" width="34" height="30" rx="3" fill="#b56517" fill-opacity="0.85"/>
+          <text x="679" y="142" text-anchor="middle" font-size="9.8" fill="#3d4f60">k=4</text>
+          <rect x="718" y="98" width="34" height="30" rx="3" fill="#b56517" fill-opacity="0.85"/>
+          <text x="735" y="142" text-anchor="middle" font-size="9.8" fill="#3d4f60">k=6</text>
+          <rect x="774" y="98" width="34" height="30" rx="3" fill="#b23b35" fill-opacity="0.9"/>
+          <text x="791" y="142" text-anchor="middle" font-size="9.8" font-weight="700" fill="#b23b35">k=8</text>
+
+          <!-- Right panel bottom: Stage 2 ln(4) bottleneck -->
+          <rect x="570" y="164" width="276" height="144" rx="9" fill="#fceceb" fill-opacity="0.45" stroke="#e4a9a5" stroke-width="1.2"/>
+          <text x="586" y="187" font-size="12.2" font-weight="700" fill="#b23b35">Stage 2 · ln(4) 随机熵瓶颈</text>
+          <text x="586" y="203" font-size="9.8" fill="#3d4f60">冻结 Prelude/Coda · 1 epoch (250 步)</text>
+
+          <rect x="586" y="216" width="244" height="78" rx="6" fill="#ffffff" stroke="#e4a9a5"/>
+          <text x="598" y="235" font-size="10.2" font-weight="700" fill="#182635">Additive-LoRA (2.30M, r=17)</text>
+          <text x="598" y="250" font-size="9.8" fill="#667686">Loss 1.616 → 1.377 ≈ ln(4)=1.386</text>
+          <line x1="598" y1="258" x2="818" y2="258" stroke="#ebe6dc"/>
+          <text x="598" y="274" font-size="10.2" font-weight="700" fill="#124e4a">REW-OST (2.18M, r=128)</text>
+          <text x="598" y="288" font-size="9.8" fill="#667686">Loss 1.706 → 1.451* | p=0.871 (NO-GO)</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong><code>Stage 1</code> 零训练审计证实了深步 KL 坍缩与残差架空现象；<code>Stage 2</code> 的关键警示在于：若冻结读出层导致训练 Loss 连四分类随机熵 <code>ln(4)=1.386</code> 都未跌破，后续 OOD 外推对决便失去了检验微架构优劣的信号基座。*注：<code>REW-OST</code> 总损失含 <code>0.15×shallow_repulsion</code> 与 <code>0.10×curvature_head</code> 辅助项。
+      </div>
+    </div>
+
+    <div class="callout" data-tone="caution">
+      <strong>Stage 2 &amp; 3 诚实证伪简报（<code>NO_GO</code> · Fast Falsification First）：</strong>
+      在冻结 Prelude/Coda 的单 epoch 微调（<code>250</code> 步，<code>T=12</code>，<code>bptt=6</code>，峰值显存仅 <code>8.04 / 22.03 GB</code>，总算力消耗 <code>8.35 CU</code>）中，<code>REW-OST</code>（<code>2,175,651</code> 参数）与等参数 <code>Additive-LoRA</code>（<code>2,295,680</code> 参数，相对差 <code>5.52%</code>）均未能将 <code>ID (k=2,4,6)</code> 准确率拉离随机区间（仅 16%–38%）。关键判据结果：
+      <strong>① ProsQA OOD <code>k=8 @T=24</code></strong>：<code>27.5% vs 25.0%</code>（仅 <code>+2.50 pp</code>，McNemar <code>a_only=18, b_only=20, p=0.871</code>，95% CI <code>[-11.25 pp, +16.25 pp]</code>，未过 <code>≥+8.0 pp</code> 线）；
+      <strong>② <code>T=8→24</code> 缩放增益差</strong>：<code>+3.75 pp vs 0.00 pp</code>（未过 <code>≥+4.0 pp</code> 线；虽然 <code>Additive-LoRA</code> 彻底塌平为 25.0% 直线，<code>REW-OST</code> 在 <code>T=16</code> 出现 31.25% 弱峰，但统计显著性不足）；
+      <strong>③ State-Tracking OOD <code>L=16 @T=24</code></strong>：<code>REW-OST</code> <strong>20.0% 反落后于 LoRA 的 30.0%</strong>（Vanilla <code>16.0%</code>）。因此项目果断停止追加算力并封存归档。
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>补充实测图｜Stage 2 OOD 深度外推曲线（均贴近 25% 随机基线）</strong>
+        <span class="visual-badge">来源：Colab L4 实测 (ProsQA n=320, State n=200) · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/looped-lm-fixed-point-collapse/fig2_ood_depth_scaling_curves.png', 'Stage 2 OOD 深度外推对照曲线：ProsQA k=8 与 S4 置换状态追踪', '左图：ProsQA OOD k=8 上 Additive-LoRA 与 Vanilla 从 T=8 到 24 拉平在 25.0%，REW-OST 仅微幅波动至 31.25% (T=16) / 27.5% (T=24)；右图：S4 置换状态追踪 OOD 上 REW-OST (20.0%) 反低于 LoRA (30.0%)。')">
+          <img src="/research/looped-lm-fixed-point-collapse/fig2_ood_depth_scaling_curves.png" alt="Stage 2 OOD 深度外推对照曲线：ProsQA k=8 与 S4 置换状态追踪">
+          <span class="zoom-hint">点击放大查看原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>可复用的工程教训 1</strong>
+            测试正交潜空间模块之前，必须设立 <strong>“ID k=2 收敛 &gt; 80%”前置门禁</strong>；否则冻结的 Coda 读出端无法解码新旋转子空间。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>可复用的工程教训 2</strong>
+            <code>Additive-LoRA</code> 在 <code>ProsQA OOD</code> 与 <code>State OOD</code> 上均呈完全水平线（25% / 30%），再次印证普通加性残差极易迅速落入与深度无关的常数吸引子。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>可复用的工程教训 3</strong>
+            合成图推理一旦严格剥离度数捷径与实体泄漏，3.5B 开源 LoopLM 的零样本起点就立刻跌回随机区——高分基准必须做反捷径审计。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 05 ==================== -->
+  <section class="article-section" id="sec-5">
+    <h2><span class="sec-num">05</span>演进趋势与实践选型：何时需要不动点，何时需要状态机 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>不存在“单一动力学通吃所有推理任务”的万能 LoopLM。检索融合与语言建模受益于收缩不动点带来的稳定性与 KV 共享；而严格多步状态追踪则必须依赖显式读出/写回（CoT、外存草稿纸）或经过充分端到端训练的非收缩门控机制。
+    </div>
+
+    <div class="prose">
+      <p>把 2025–2026 年的文献和本次正反两面实测放到同一张坐标系里，循环深度语言模型的边界已经非常清楚：对于追求<strong>参数效率、低显存推理与可靠外推稳定性</strong>的通用语言模型，<code>Part I/II</code> 与 <code>STARS</code> 给出的三明治结构 + 正交输入注入 + 谱半径稳定化仍是当前最成熟的工程配方；而如果目标是解决<strong>高跳数图可达性、置换群状态追踪或精确符号演绎</strong>，单靠在冻结底座上外挂一个 &lt;0.1% 参数量的旋转门远远不够，至少需要同时解决读出端解冻（如 Coda LoRA）、更长程的收敛训练，或者干脆把离散状态写回上下文。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 3｜任务动力学需求 × 训练干预预算的 LoopLM 实践选型相图</strong>
+        <span class="visual-badge">决策框架</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 275" role="img" aria-label="任务动力学需求与训练预算下的LoopLM架构选型相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <rect x="92" y="18" width="742" height="208" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <line x1="463" y1="18" x2="463" y2="226" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+          <line x1="92" y1="122" x2="834" y2="122" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+          <text x="80" y="66" text-anchor="end" font-size="11" font-weight="700" fill="#182635">端到端预训练 /</text>
+          <text x="80" y="82" text-anchor="end" font-size="11" font-weight="700" fill="#182635">解冻读出微调</text>
+          <text x="80" y="170" text-anchor="end" font-size="11" font-weight="700" fill="#182635">冻结主干 /</text>
+          <text x="80" y="186" text-anchor="end" font-size="11" font-weight="700" fill="#182635">极小参数快验</text>
+
+          <text x="277" y="250" text-anchor="middle" font-size="11.8" font-weight="700" fill="#182635">迭代精炼与通用建模（容许收缩不动点）</text>
+          <text x="648" y="250" text-anchor="middle" font-size="11.8" font-weight="700" fill="#182635">多步状态机与高跳数演绎（需擦除与跃迁）</text>
+
+          <rect x="108" y="32" width="339" height="76" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+          <text x="124" y="53" font-size="12.5" font-weight="700" fill="#124e4a">三明治 LoopLM + OrthoInj + STARS 谱半径正则</text>
+          <text x="124" y="72" font-size="11" fill="#3d4f60">解锁截断反传、终端 KV 共享与稳定深度外推，</text>
+          <text x="124" y="88" font-size="11" fill="#3d4f60">兼顾参数效率与部署吞吐（首选工程基线）。</text>
+
+          <rect x="479" y="32" width="339" height="76" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+          <text x="495" y="53" font-size="12.5" font-weight="700" fill="#2e4f8a">解冻 Coda / 混合显式 CoT 与外存草稿纸</text>
+          <text x="495" y="72" font-size="11" fill="#3d4f60">先过 ID k=2 &gt; 80% 收敛门禁，再测试门控/正交状态</text>
+          <text x="495" y="88" font-size="11" fill="#3d4f60">通道或改用显式/混合 CoT 确保状态可擦写与可审计。</text>
+
+          <rect x="108" y="136" width="339" height="76" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+          <text x="124" y="157" font-size="12.5" font-weight="700" fill="#b56517">机理诊断与自适应早停校准</text>
+          <text x="124" y="176" font-size="11" fill="#3d4f60">优先做零训练 KL 衰减、Drift 与 RBR 审计，</text>
+          <text x="124" y="192" font-size="11" fill="#3d4f60">慎用单一全局阈值 5×10⁻⁴ 在高难多跳题上早停。</text>
+
+          <rect x="479" y="136" width="339" height="76" rx="7" fill="#fceceb" stroke="#e4a9a5"/>
+          <text x="495" y="157" font-size="12.5" font-weight="700" fill="#b23b35">高风险禁区（已证伪：S13 REW-OST 单 epoch）</text>
+          <text x="495" y="176" font-size="11" fill="#3d4f60">冻结 P/C + ~2M 单 epoch 微调在无捷径多跳集上</text>
+          <text x="495" y="192" font-size="11" fill="#3d4f60">会卡在 ln(4) 随机熵，无法区分微架构优劣。</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>先确认任务究竟属于“信息精炼/知识组合”还是“严格状态擦写”，再决定是否引入不动点正则、读出层解冻或显式草稿纸。
+      </div>
+    </div>
+
+    <div class="decision-widget" aria-label="LoopLM 实践与研究选型速查">
+      <div class="decision-tabs" role="tablist">
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+          <strong>场景 A · 效率与部署优先</strong>
+          通用 LM / KV 共享 / 低显存服务
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+          <strong>场景 B · 严格多跳与状态追踪</strong>
+          图可达性 / 变量赋值 / 无捷径逻辑
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+          <strong>场景 C · 下一轮 LoopLM 机理研究</strong>
+          避开停滞反转与未收敛微调陷阱
+        </button>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-a" role="tabpanel" :hidden="activeTab !== 'a'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>三明治结构 + OrthoInj / STARS</strong><br>保留非共享 Prelude/Coda 与受控收缩映射，参考 <code>arXiv:2610.06833</code> 实现终端 KV 共享与蒸馏 prefill。</div>
+        <div class="dp-box"><span class="kicker">核心收益</span><strong>稳定外推 + 显著省显存</strong><br>避免 <code>Ouro</code> 无注入全栈结构在 <code>T&gt;4</code> 处的推理阶段漂移与骤降（<code>AIME24 −31.3 pp</code>）。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要盲信全局 KL 早停</strong><br>对高难逻辑题单独校准停机阈值，防止吸引子停滞反转引发静默提前退出。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-b" role="tabpanel" :hidden="activeTab !== 'b'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>混合显式 CoT / 可写回外存</strong><br>需要精确状态擦写与可验证中间态时，显式文字思维链或带门控记忆槽仍显著比纯潜空间更可靠。</div>
+        <div class="dp-box"><span class="kicker">评测口径</span><strong>必须剥离度数捷径与实体泄漏</strong><br>参照 <code>Do Latent Tokens Think?</code> 与本次同构图构造，避免把伪推理捷径误当深度推理。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要拿 pause-token 结果当纯潜推理</strong><br><code>Coconut</code> 原表显示 <code>pause as thought</code> 在 <code>ProsQA</code> 上也达 96.6%，需严格对照消融。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-c" role="tabpanel" :hidden="activeTab !== 'c'">
+        <div class="dp-box"><span class="kicker">前置门禁</span><strong>先达标 ID k=2 &gt; 80%</strong><br>重探正交状态输运时，先解冻 Coda 第 1 层与循环注意力 <code>o_proj</code> LoRA 或加大训练步数突破 <code>ln(4)</code>。</div>
+        <div class="dp-box"><span class="kicker">推荐指标</span><strong>停滞反转比 + RBR + 反事实扰动</strong><br>同步报告相邻步 KL、雅可比子空间穿透率及去捷径 OOD 配对 McNemar 显著性与置信区间。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>区分“机理成立”与“疗法有效”</strong><br>Stage 1 零训练诊断已具独立分析价值，切忌在微调未收敛时强行宣布微架构胜负。</div>
+      </div>
+    </div>
+  </section>
+
+  <details class="supplement">
+    <summary>补充说明：S13 实验完整配置、Stage 2 分项准确率与日志耗时口径</summary>
+    <p><strong>1. 核心复现元信息：</strong>硬件为 Google Colab <code>NVIDIA L4 (22.03 GB, 原生 BF16)</code>；<code>config_sha256</code> = <code>bc5158d1ddeeb6ec8e6b2b87380cfc3409b6b4bb87537b44f55cf1c668e23391</code>；<code>REW-OST</code> = <code>2,175,651</code> 可训练参数（<code>rank=128</code>, FP32 QR Stiefel + <code>matrix_exp</code> <em>SO</em>(<em>r</em>)），<code>Additive-LoRA</code> = <code>2,295,680</code> 参数（<code>rank=17</code>，相对差 <code>5.52%</code>）；两臂均在 step 125 断块同步 Google Drive 后无缝续训至 step 250（注：<code>summary_metrics.json</code> 记录的 <code>1443.43s / 1418.97s</code> 为续训段耗时，<code>POSTMORTEM_REPORT.md</code> 记录的 <code>2896s / 2835s</code> 为全流程总耗时）。</p>
+    <p><strong>2. Stage 2 全量 @T=24 分项准确率：</strong><code>ProsQA</code>（<code>k=2 / 4 / 6 / 8</code>）：Vanilla <code>20.0% / 37.5% / 35.0% / 25.0%</code>；Additive-LoRA <code>26.25% / 16.25% / 17.5% / 25.0%</code>；REW-OST <code>27.5% / 36.25% / 26.25% / 27.5%</code>（<code>k=8</code> 在 <code>T=8/12/16/24</code> 分别为 <code>23.75% / 27.5% / 31.25% / 27.5%</code>）。<code>State-Tracking</code>（<code>L=4 / 8 / 12 / 16</code> @T=24）：Vanilla <code>32.0% / 12.0% / 26.0% / 16.0%</code>；Additive-LoRA <code>26.0% / 28.0% / 20.0% / 30.0%</code>；REW-OST <code>28.0% / 26.0% / 24.0% / 20.0%</code>。</p>
+  </details>
+
+  <!-- ==================== REFERENCES ==================== -->
+  <section class="article-section" id="sec-refs">
+    <h2><span class="sec-num">06</span>来源与阅读范围 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+    <ol class="reference-list">
+      <li id="ref-1"><cite>Zhu et al. (arXiv 2025, arXiv:2510.25741).</cite> Scaling Latent Reasoning via Looped Language Models (Ouro). 核对 LaTeX 源码 Table 2 架构配置与 Table 10–13 深度外推原表数据。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-2"><cite>Dehghani et al. (ICLR 2019, arXiv:1807.03819).</cite> Universal Transformers. 核对摘要与正文大纲（权重共享循环自注意力与动态停机机制）。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-3"><cite>Bai, Kolter &amp; Koltun (NeurIPS 2019, arXiv:1909.01377).</cite> Deep Equilibrium Models. 核对摘要与正文大纲（不动点求根与隐式微分常显存训练）。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-4"><cite>Giannou et al. (ICML 2023, arXiv:2301.13196).</cite> Looped Transformers as Programmable Computers. 核对摘要与检索元数据（循环 Transformer 可编程计算机构造性证明）。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-5"><cite>Geiping et al. (arXiv 2025, arXiv:2502.05171).</cite> Scaling up Test-Time Compute with Latent Reasoning: A Recurrent Depth Approach (Huginn-0125). 精读 Section 3.1/4.1/6.1 正文，裁剪原论文 Figure 2，核对 KL 早停阈值 5×10<sup>−4</sup> 与层数配比 <code>(2,4,2)</code>。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-6"><cite>Huang et al. (arXiv 2026, arXiv:2610.06833).</cite> Towards Looped Models Done Right, Part II: Rethinking at Fixed Points. 精读 Section 4.2 正交输入注入（<code>OrthoInj</code> 公式 7–8）及摘要/大纲（终端 KV 共享、RL rollout 2× 加速、1.5–1.8× 蒸馏 prefill）。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-7"><cite>Yang et al. (arXiv 2026, arXiv:2605.26733).</cite> Stabilizing Recurrent Dynamics for Test-Time Scalable Latent Reasoning in Looped Language Models (STARS). 精读 Section 5 雅可比谱半径正则（<code>JSRR</code> 公式 3–4）及大纲。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-8"><cite>Zhang et al. (EMNLP 2026, arXiv:2512.21711).</cite> Do Latent Tokens Think? A Causal and Adversarial Analysis of Chain-of-Continuous-Thought. 精读摘要与 Section 5.3（<code>MMLU</code> 75% 偏置与 <code>HotpotQA</code> 上下文捷径实验结果）。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-9"><cite>Blayney et al. (arXiv 2026, arXiv:2604.11791).</cite> A Mechanistic Analysis of Looped Reasoning Language Models. 精读 Section 3（Proposition 3.1/3.2）与 Section 5（<code>Ouro</code> 阶段漂移及 <code>Parcae 140M</code> 谱半径受控扫描）。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-10"><cite>Hao et al. (arXiv 2024, arXiv:2412.06769).</cite> Training Large Language Models to Reason in a Continuous Latent Space (Coconut). 核对摘要与 Table 1（<code>ProsQA</code> 与 <code>pause as thought</code> 消融数值）。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-11"><cite>Huang et al. (arXiv 2026, arXiv:2610.23036).</cite> Towards Looped Models Done Right, Part I: Topology, Input Injection, Recurrent-State Design. 核对 Table 1（Ouro vs Huginn 112 层预算分解）与 Section 3.5 受控消融结论。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+    </ol>
+
+    <footer class="page-footer">
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>已纳入每日调研站点</span>
+    </footer>
+  </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

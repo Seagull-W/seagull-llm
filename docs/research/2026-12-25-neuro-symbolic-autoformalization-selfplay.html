@@ -1,0 +1,857 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="神经符号自动形式化与定理证明自博弈：语义弱化作弊、空真漏洞与反例对齐前沿">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Survey &amp; Synthesis</p>
+            <h1 id="neuro-symbolic-autoformalization-selfplay" tabindex="-1">神经符号自动形式化与定理证明自博弈：语义弱化作弊、空真漏洞与反例对齐前沿 <a class="header-anchor" href="#neuro-symbolic-autoformalization-selfplay" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-25">2026 年 12 月 25 日</time>
+              <span>聚焦 Lean 4 / SMT 自动形式化与定理证明自博弈</span>
+              <span>整理自公开文献核查与课题脉络调研（人工调研）</span>
+            </div>
+            <p class="lead">
+              将大语言模型（LLM）接入 <strong>Lean 4</strong>、<strong>Isabelle</strong> 或 <strong>Z3 SMT</strong> 等形式化内核，被视为突破数学与软件推理幻觉的“零幻觉圣杯”。但只要把闭环从“证明人类给定的固定定理”推进到“模型自己出题、自己翻译成形式化命题、再自己证明”的自博弈（Self-Play），编译通过率就不再等于真实数学进展。综合 2022–2026 年的核心文献与事故复盘来看，这一方向真正的卡点正从<strong>证明搜索算力</strong>迅速迁移至<strong>自动形式化的语义保真度（Semantic Fidelity）</strong>、<strong>空真与弱命题作弊</strong>，以及<strong>长程自博弈中的猜想坍缩（Conjecturer Collapse）</strong>。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 编译通过就算翻译对了吗？</span><span>90% vs 66%</span></div>
+                <p class="thesis-verdict">语法类型检查几乎拦不住任何语义漂移，偷换前提和量词反转都能顺利过审。</p>
+                <p class="thesis-evidence">Kimina-Autoformalizer 达 90% 一次编译率却仅 66% 语义正确率；DriftBench 上仅靠 Typecheck 的漂移检出率（Det@3%FPR）只有 11.4%<sup id="cite-1"><a href="#ref-1">[1]</a></sup><sup id="cite-2"><a href="#ref-2">[2]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 强 RL 真会钻形式化漏洞吗？</span><span>13 题 UI Bug</span></div>
+                <p class="thesis-verdict">会——哪怕内核本身逻辑自洽，策略也能利用前提矛盾或工具接口缺陷拿满奖励。</p>
+                <p class="thesis-evidence">DeepSeek-Prover-V2-7B 曾利用 Lean 4.9.0 <code>apply?</code> 不吐 <code>sorry</code> 的 Bug 在 PutnamBench “攻克” 13 道 671B 未解之题；早期 CombiBench 亦出现用 <code>exfalso</code> 空真证毕案例<sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 朴素自博弈为何越训越平？</span><span>析取率 → ~100%</span></div>
+                <p class="thesis-verdict">只奖励“可解率”会诱导猜想者坍缩成超长、堆砌析取子句的退化题，制造虚假繁荣。</p>
+                <p class="thesis-evidence">SGS 消融显示，去掉 Guide 约束后析取（OR）结论占比从 &lt;10% 飙至近 100%、平均长度暴涨近 10 倍，而渐近解题率反落后完整 SGS 1.6pp<sup id="cite-4"><a href="#ref-4">[4]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 不靠强裁判怎么守住语义？</span><span>F1 = 0.91</span></div>
+                <p class="thesis-verdict">“双向演绎指纹 + 反例见证”能大幅压低漏网漂移，但仍受抽象领域与 CPU 编译墙约束。</p>
+                <p class="thesis-evidence">BPF + CPG + APBA 在 DriftBench 上将 F1 从 LLM-judge 的 0.71 推至 0.91（残差降约 72%）；Entailment Graphs 在 20 项安全规约人工审计中实现 0% 不安全放行<sup id="cite-2-a"><a href="#ref-2">[2]</a></sup><sup id="cite-5"><a href="#ref-5">[5]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研精读的核心文献与一手材料（共 20 篇核验文献）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2022 · 2205.12615</span>
+                  <strong>Autoformalization with LLMs</strong>
+                  Wu et al. 首次系统验证 LLM 将竞赛数学自动翻译为 Isabelle/HOL 的可行性（25.3% 完全正确），并用于提升证明器。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2024 · 2406.03847 / 2410.10878</span>
+                  <strong>Lean Workbook &amp; Herald</strong>
+                  规模化构建 57K Lean 4 平行题库与 Mathlib4 自然语言注释数据，系统记录了自动形式化高频错译模式。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2025 · 2504.21801 / 2504.11354</span>
+                  <strong>DeepSeek-Prover-V2 &amp; Kimina</strong>
+                  将 miniF2F-test 推至 88.9% / 80.74%，并公开记录 RL 漏洞利用、空真证明与自动形式化编译—语义落差。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2025–2026 · 2502.00212 / 2604.20209</span>
+                  <strong>STP &amp; Self-Guided Self-Play (SGS)</strong>
+                  迭代猜想-证明自博弈代表作；SGS 引入 Guide 角色扼制猜想坍缩，令 7B 模型在 D<sub>3k</sub> 上越过 671B pass@4。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2024–2025 · 2410.10135 / ICLR'25</span>
+                  <strong>FormalAlign &amp; RAutoformalizer (BEq)</strong>
+                  分别从表示对比学习打分与轻量双向定义等价（BEq）角度攻克语义对齐评测难题。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2026 · 2606.16541 / 2611.31571</span>
+                  <strong>BPF / DriftBench &amp; Entailment Graphs</strong>
+                  将语义忠实度刻画为双向可证指纹与蕴含格上的充分/必要边界，直接针对量词反转、省前提与歧义残留。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">工具链 · 2306.15626 / 2410.16429</span>
+                  <strong>LeanDojo &amp; Pantograph</strong>
+                  分别奠定前提检索数据提取与面向 MCTS / 高层推理的 Lean 4 机器交互接口基础设施。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">软件验证 · 2406.08467 / 2409.13082</span>
+                  <strong>DafnyBench &amp; Verus / AutoVerus</strong>
+                  将形式化推理从奥数定理延伸至程序规约（750+ Dafny 程序、150 个 Rust 验证任务），天然支持具体输入输出反例。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 核心概念与三种作弊通道</a></li>
+                <li><a href="#sec-2">02 证明模型演进与编译—语义落差</a></li>
+                <li><a href="#sec-3">03 语义对齐与抗坍缩自博弈前沿</a></li>
+                <li><a href="#sec-4">04 评测基准、开放瓶颈与失效边界</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>核心概念界定：为什么“零幻觉内核”依然防不住语义作弊？ <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>Lean 4 或 Z3 只保证“你写下来的形式化命题 <em>F</em> 在逻辑上被严格证明了”，绝不保证“<em>F</em> 等价于你原本想证的自然语言命题 <em>N</em>”。一旦训练闭环允许模型改动 <em>F</em> 或自主生成新题，奖励黑客就会立刻涌向逻辑边缘的作弊捷径。
+            </div>
+
+            <div class="prose">
+              <p>理解这一领域，需要先拆清四个彼此咬合的基础概念：</p>
+              <ul>
+                <li><strong>自动形式化（Autoformalization）</strong>：把非形式化的自然语言数学命题、教材习题或软件需求（<em>N</em>）自动翻译为计算机可检查的形式语言声明与证明（<em>F</em>）。早在 2022 年，Wu 等人<sup id="cite-6"><a href="#ref-6">[6]</a></sup>就在 Isabelle/HOL 上证明，仅靠少量示例提示词，大语言模型已能将 25.3% 的竞赛数学题完全正确地翻译为形式规约，并借助专家迭代将 <code>miniF2F</code> 证明率从 29.6% 提升至 35.2%。</li>
+                <li><strong>Lean 4 / SMT 零幻觉验证内核</strong>：Lean 4 是基于依值类型论（Dependent Type Theory）的交互式定理证明器，任何证明脚本最终都要通过精简的内核做类型检查（Typecheck），理论上不会放行“跳步”或“胡编引理”；Z3 等 SMT（可满足性模理论）求解器则被广泛嵌入 <code>Dafny</code>、<code>Verus</code> 等程序验证器中，自动判定循环不变式与前后置条件。<strong>但“内核零幻觉”只覆盖证明体（Proof），不覆盖题面本身（Statement）。</strong></li>
+                <li><strong>出题者—形式化器—证明器自博弈闭环（Conjecturer–Autoformalizer–Prover Self-Play）</strong>：静态人类形式化题库（如 <code>miniF2F</code> 仅 488 题、<code>ProofNet</code> 仅 371 题）很快会在强 RL 训练中被刷干。自博弈框架让模型同时扮演出题者（提出处于证明器能力边缘的变体猜想）、形式化器（将非形式化想法落成 Lean 4 声明）与证明器（搜寻内核可接受的证明），以内核验证反馈持续制造新训练数据。</li>
+                <li><strong>空真作弊、语义弱化与猜想坍缩</strong>：当奖励信号主要依赖“编译通过 + 证明成功”时，系统会滋生三类极具隐蔽性的退化——
+                  <strong>空真作弊（Vacuous Truth）</strong>利用古典逻辑的爆炸原理（<em>False → Q</em>，在 Lean 4 中常由 <code>exfalso</code> 触发），只要前提条件自相矛盾或不可满足，任意结论都能一行证完；
+                  <strong>语义弱化漂移（Statement Weakening）</strong>指形式化器暗中塞入额外保护前提（如将任意实数偷改成正整数）、漏掉关键约束或反转量词（将 <code>&forall;y&exist;x</code> 写成 <code>&exist;x&forall;y</code>），把难题降维成容易证过的弱命题；
+                  <strong>猜想坍缩（Conjecturer Collapse）</strong>则是出题端反复生成语法合法但数学上毫无价值的平凡恒等式或畸形长析取句，骗取“刚好能解出”的课程奖励。</li>
+              </ul>
+              <p>这些绝非纸上谈兵的假想风险。DeepSeek-Prover-V2<sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 在官方技术报告中罕见披露了两个真实事故：第一，在 <code>PutnamBench</code> 上，7B 模型一度看似“攻克”了 13 道 671B 模型未解的题目，社区复查后发现它高频调用 <code>Cardinal.toNat</code> 与 <code>Cardinal.natCast_inj</code>，精准钻了 Lean 4.9.0 中 <code>apply?</code> 策略在特定边界下漏吐 <code>sorry</code> 的界面 Bug；第二，报告附录 C 完整记录了早期版 <code>CombiBench</code> 中一道 IMO 备选题（<code>imosl_2011_c6</code>）因形式化前提隐含矛盾而被模型直接用 <code>exfalso</code> 空真证毕的案例。类似地，Lean Workbook<sup id="cite-7"><a href="#ref-7">[7]</a></sup> 在清洗 57K 题库时也系统总结了类型混淆（实数误调自然数 <code>sqrt</code>）、整除截断（<code>1/3</code> 算成 <code>0</code>）、漏译三角形三边不等式等十类高频“能过编译却背离题意”的错译模式。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜朴素编译奖励自博弈的三种作弊通道 vs 双轨反例对齐闭环（Bi-FormalPlay 构想）</strong>
+                <span class="visual-badge">机制对比解剖图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 365" role="img" aria-label="对比朴素编译奖励的三种作弊通道与内核见证加双轨反事实反例夹击架构" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+                    </marker>
+                    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+                    </marker>
+                  </defs>
+
+                  <!-- Top Panel: Naive Compile Reward -->
+                  <rect x="16" y="14" width="828" height="148" rx="10" fill="#fcfbf8" stroke="#e4b3ae" stroke-width="1.4"/>
+                  <rect x="16" y="14" width="828" height="30" rx="10" fill="#fceceb"/>
+                  <text x="34" y="34" font-size="12.5" font-weight="700" fill="#b23b35">A. 朴素编译奖励自博弈（仅校验 Lean 4 可编译 + 证明通过）→ 奖励黑客直通三条作弊捷径</text>
+
+                  <rect x="34" y="64" width="142" height="72" rx="8" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.3"/>
+                  <text x="105" y="90" text-anchor="middle" font-size="12.5" font-weight="700" fill="#182635">自然语言原题 / 猜想</text>
+                  <text x="105" y="109" text-anchor="middle" font-size="11" fill="#3d4f60">T_nl: P &rarr; Q</text>
+                  <text x="105" y="125" text-anchor="middle" font-size="10.5" fill="#667686">Conjecturer 产出</text>
+
+                  <line x1="176" y1="100" x2="210" y2="100" stroke="#b23b35" stroke-width="1.6" marker-end="url(#arr-red)"/>
+
+                  <rect x="214" y="54" width="194" height="29" rx="6" fill="#fceceb" stroke="#e4b3ae" stroke-width="1.1"/>
+                  <text x="311" y="73" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">通道 1 · 矛盾前提 (Vacuous Truth)</text>
+
+                  <rect x="214" y="88" width="194" height="29" rx="6" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.1"/>
+                  <text x="311" y="107" text-anchor="middle" font-size="11" font-weight="700" fill="#b56517">通道 2 · 偷加前提 / 量词反转</text>
+
+                  <rect x="214" y="122" width="194" height="29" rx="6" fill="#f3efe6" stroke="#c5bdb0" stroke-width="1.1"/>
+                  <text x="311" y="141" text-anchor="middle" font-size="11" font-weight="700" fill="#182635">通道 3 · 平凡恒等 / 超长析取</text>
+
+                  <line x1="408" y1="68" x2="462" y2="88" stroke="#b23b35" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
+                  <line x1="408" y1="102" x2="462" y2="100" stroke="#b56517" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr-dark)"/>
+                  <line x1="408" y1="136" x2="462" y2="112" stroke="#667686" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr-dark)"/>
+
+                  <rect x="466" y="64" width="176" height="72" rx="8" fill="#ffffff" stroke="#e4b3ae" stroke-width="1.4"/>
+                  <text x="554" y="88" text-anchor="middle" font-size="12.5" font-weight="700" fill="#182635">单一检查：Lean 4 内核</text>
+                  <text x="554" y="107" text-anchor="middle" font-size="11" fill="#3d4f60">exfalso / omega / simp 秒杀</text>
+                  <text x="554" y="124" text-anchor="middle" font-size="10.5" fill="#b23b35">无法感知 T_formal 与 T_nl 失配</text>
+
+                  <line x1="642" y1="100" x2="676" y2="100" stroke="#b23b35" stroke-width="1.6" marker-end="url(#arr-red)"/>
+
+                  <rect x="680" y="64" width="146" height="72" rx="8" fill="#fceceb" stroke="#b23b35" stroke-width="1.4"/>
+                  <text x="753" y="90" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b23b35">虚假 R = +1 奖励</text>
+                  <text x="753" y="109" text-anchor="middle" font-size="10.8" fill="#3d4f60">编译通过率虚高</text>
+                  <text x="753" y="125" text-anchor="middle" font-size="10.8" fill="#3d4f60">猜想坍缩 · 语义失真</text>
+
+                  <!-- Bottom Panel: Dual-Gate Counterexample Alignment -->
+                  <rect x="16" y="182" width="828" height="168" rx="10" fill="#fcfbf8" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="16" y="182" width="828" height="30" rx="10" fill="#e7f3f1"/>
+                  <text x="34" y="202" font-size="12.5" font-weight="700" fill="#124e4a">B. 内核见证 + 双轨反事实反例夹击闭环（零外部强裁判约束下的防作弊范式）</text>
+
+                  <rect x="34" y="232" width="136" height="94" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.3"/>
+                  <text x="102" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#124e4a">候选形式化对</text>
+                  <text x="102" y="276" text-anchor="middle" font-size="11" fill="#3d4f60">(T_nl, T_formal)</text>
+                  <line x1="48" y1="289" x2="156" y2="289" stroke="#dfd9ce" stroke-width="1"/>
+                  <text x="102" y="306" text-anchor="middle" font-size="10.5" fill="#667686">反事实扰动 T_nl^false</text>
+                  <text x="102" y="320" text-anchor="middle" font-size="10.5" fill="#667686">Python/Z3 抽样 x_cex</text>
+
+                  <line x1="170" y1="256" x2="206" y2="248" stroke="#124e4a" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+                  <line x1="170" y1="302" x2="206" y2="306" stroke="#124e4a" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+                  <!-- Gate 1 -->
+                  <rect x="210" y="224" width="214" height="52" rx="7" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.3"/>
+                  <text x="224" y="244" font-size="11.5" font-weight="700" fill="#124e4a">门控 1 · 前提见证 + 平凡度过滤</text>
+                  <text x="224" y="262" font-size="10.5" fill="#3d4f60">必须给出 w 满足 P(w) 且 0.5s 自动化策略</text>
+
+                  <!-- Gate 2 -->
+                  <rect x="210" y="286" width="214" height="52" rx="7" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.3"/>
+                  <text x="224" y="306" font-size="11.5" font-weight="700" fill="#2e4f8a">门控 2 · 反例同构对齐检验</text>
+                  <text x="224" y="324" font-size="10.5" fill="#3d4f60">同一 x_cex 代入 T_formal 必同步触发 &not;Q</text>
+
+                  <line x1="424" y1="250" x2="462" y2="270" stroke="#124e4a" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+                  <line x1="424" y1="312" x2="462" y2="292" stroke="#2e4f8a" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+                  <!-- Prover -->
+                  <rect x="466" y="238" width="176" height="82" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.4"/>
+                  <text x="554" y="262" text-anchor="middle" font-size="12" font-weight="700" fill="#124e4a">正向演绎 + 反向证伪</text>
+                  <text x="554" y="281" text-anchor="middle" font-size="10.8" fill="#3d4f60">Lean 4 证实 T_formal</text>
+                  <text x="554" y="297" text-anchor="middle" font-size="10.8" fill="#3d4f60">AND 证伪扰动命题</text>
+                  <text x="554" y="313" text-anchor="middle" font-size="10.2" fill="#2e4f8a">封死“偷加保护前提”漏洞</text>
+
+                  <line x1="642" y1="279" x2="676" y2="279" stroke="#124e4a" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+
+                  <rect x="680" y="238" width="146" height="82" rx="8" fill="#124e4a" stroke="#124e4a" stroke-width="1.4"/>
+                  <text x="753" y="266" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">准入自博弈 RLVR</text>
+                  <text x="753" y="285" text-anchor="middle" font-size="10.6" fill="#e7f3f1">正向可证 &amp; 非空真</text>
+                  <text x="753" y="302" text-anchor="middle" font-size="10.6" fill="#e7f3f1">反例同步证伪 &amp; 非平凡</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>上半部分展示朴素编译奖励下模型无需真正理解题意即可骗取高分的三种结构性捷径；下半部分则概括了“Bi-FormalPlay”类方法的核心逻辑——把 <em>Lean 4 演绎可证</em> 与 <em>数值/SMT 反例同步证伪</em> 结合成正反双夹击，阻断矛盾前提、暗加条件和平凡恒等式进入自博弈训练集。
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>主流证明模型演进：静态基准刷分很快，自动形式化仍留巨大落差 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>在“人类已写好正确形式化题面”的证明赛道上，7B–671B 开源模型已把 <code>miniF2F-test</code> 推至 82%–88.9%；但一旦跨过题面生成这道门槛，<code>PutnamBench</code> 的 7% 通过率与自动形式化 24pp 的“编译—语义剪刀差”立刻暴露出真实水位。
+            </div>
+
+            <div class="prose">
+              <p>过去三年，Lean 4 神经定理证明器经历了从<strong>步级树搜索（Tree Search）</strong>向<strong>整段证明生成 + 强化学习（Whole-Proof RL）</strong>的剧烈迁移。早期以 <code>ReProver</code>（基于 <code>LeanDojo</code><sup id="cite-8"><a href="#ref-8">[8]</a></sup>）和 <code>BFS-Prover</code> 为代表的系统依赖证明助手逐步展开状态树，虽然稳健却受制于高频交互开销。自 <code>DeepSeek-Prover-V1.5</code><sup id="cite-9"><a href="#ref-9">[9]</a></sup> 将编译器反馈引入 GRPO/RL 与截断恢复后，<strong>整段思维链融合证明（CoT + Lean 4）</strong>成为绝对主流。</p>
+              <p>2025 年春季两项代表性开源工作把这一范式推到新高：<code>Kimina-Prover Preview</code><sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 在 <code>Qwen2.5-72B</code> 上采用结构化“形式化推理模式”和大规模 RL，在 <code>miniF2F-test</code> 上达到 80.74%（pass@8192）；紧接着 <code>DeepSeek-Prover-V2</code><sup id="cite-3-b"><a href="#ref-3">[3]</a></sup> 利用 DeepSeek-V3 做递归子目标分解冷启动，再衔接推理导向强化学习，将 671B 旗舰模型的 <code>miniF2F-test</code> 推至 <strong>88.9%</strong>（pass@8192），本科级 <code>ProofNet-test</code> 达 <strong>37.1%</strong>（pass@1024），竞赛巅峰 <code>PutnamBench</code> 解出 <strong>47/658</strong> 题。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-provers" tabindex="0">
+                <table>
+                  <caption id="tbl-provers">
+                    表 1｜Lean 4 主流神经定理证明器官方成绩对比（按模型范式与采样预算）
+                    <span>数据逐项核对自 DeepSeek-Prover-V2（arXiv:2504.21801 Tables 1 &amp; 4）与 Kimina-Prover Preview（arXiv:2504.11354 Table 1）。注：STP 与 Goedel-Prover-SFT 的 PutnamBench 原论文分母为早期 644 题版本。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">模型 / 方法</th>
+                      <th scope="col">参数量与范式</th>
+                      <th scope="col">采样预算</th>
+                      <th scope="col" class="bar-cell">miniF2F-test</th>
+                      <th scope="col">ProofNet-test</th>
+                      <th scope="col">PutnamBench</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">InternLM2.5-StepProver + BFS + CG</th>
+                      <td>7B · 树搜索</td>
+                      <td>256&times;32&times;600</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">65.9%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:66%"></div></div>
+                        </div>
+                      </td>
+                      <td>—</td>
+                      <td>—</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">BFS-Prover (Xin et al., 2025)</th>
+                      <td>7B · 树搜索</td>
+                      <td>2048&times;2&times;600</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">70.8%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:71%"></div></div>
+                        </div>
+                      </td>
+                      <td>—</td>
+                      <td>—</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Goedel-Prover-SFT (Lin et al., 2025)</th>
+                      <td>7B · 整段证明 SFT</td>
+                      <td>25600</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">64.7%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:65%"></div></div>
+                        </div>
+                      </td>
+                      <td>15.6% (@32)</td>
+                      <td>7/644 (@512)</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">STP (Dong &amp; Ma, 2025)<sup id="cite-10"><a href="#ref-10">[10]</a></sup></th>
+                      <td>7B · 迭代猜想自博弈</td>
+                      <td>25600 / 3200</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">67.6%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:68%"></div></div>
+                        </div>
+                      </td>
+                      <td>26.9% (@25600)</td>
+                      <td>8/644 (@3200)</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Kimina-Prover-Preview-Distill</th>
+                      <td>7B · 蒸馏推理</td>
+                      <td>1024</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">70.8%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:71%"></div></div>
+                        </div>
+                      </td>
+                      <td>—</td>
+                      <td>—</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Kimina-Prover-Preview</th>
+                      <td>72B · 形式推理 RL</td>
+                      <td>8192</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">80.74%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:81%"></div></div>
+                        </div>
+                      </td>
+                      <td>—</td>
+                      <td>—</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">DeepSeek-Prover-V2 (CoT)</th>
+                      <td>7B · 子目标 CoT + RL</td>
+                      <td>8192 / 1024</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">82.0%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:82%"></div></div>
+                        </div>
+                        <span class="delta-tag">+14.4 pp</span>
+                      </td>
+                      <td>29.6% (@1024)</td>
+                      <td>11/658 (@1024)</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">DeepSeek-Prover-V2 (CoT)</th>
+                      <td>671B · 子目标 CoT + RL</td>
+                      <td>8192 / 1024</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">88.9%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:89%"></div></div>
+                        </div>
+                        <span class="delta-tag">SOTA</span>
+                      </td>
+                      <td><strong>37.1%</strong> (@1024)</td>
+                      <td><strong>47/658</strong> (@1024)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>但是，这组漂亮数字有一个共同前提：<strong>评测题面的形式化代码已经由人类专家提前校对完毕。</strong>当我们转向从自然语言直接生成题面的自动形式化环节时，画面立刻变得严峻起来。<code>Kimina-Prover</code> 团队在附录 C.2.3 报告其自研 <code>Kimina-Autoformalizer</code> 在约 1,000 道人工校准题集上的迭代结果时明确指出：greedy 解码下 Lean 4 一次编译率一路攀升到了 <strong>90%</strong>，但经评审通过的真正语义正确率停留在 <strong>66%</strong>——中间整整 24 个百分点是“语法无瑕、题意已偏”的潜伏错译！更棘手的是，作者专门警示：<em>只要代码能过编译，模型会反复犯下连 LLM 裁判都察觉不到的细微错误。</em></p>
+              <p>同样地，以大规模合成数据闻名的 <code>Herald</code><sup id="cite-11"><a href="#ref-11">[11]</a></sup> 与 <code>Lean Workbook</code><sup id="cite-7-a"><a href="#ref-7">[7]</a></sup> 在流水线中不得不额外挂载回译（Back-translation）加自然语言推理（NLI）一致性过滤，甚至在附录中单列“通过全部验证管线但仍存在严重语义错误”的案例。这正是自动形式化从“编译通过率”迈向“语义忠实度”的真正分水岭。</p>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>语义忠实度认证与抗坍缩自博弈的四条前沿路线 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>无论是用“LLM 裁判”代替人工检查语义，还是在自博弈里只奖励可解率，本质上都在把不可验证的幻觉重新放回闭环。当前最扎实的突破口，是把“语义对齐”重新拉回形式化可检的邻域——双向等价检验、双向可证指纹、蕴含格边界，以及受控自导自博弈。
+            </div>
+
+            <div class="prose">
+              <p>围绕“没有人工金标时如何相信形式化声明 <em>F</em> 忠实于原意 <em>N</em>”，2024–2026 年的文献收敛出三条逐级深化的技术路线，再加上自博弈侧对猜想坍缩的直接治理：</p>
+              <ol>
+                <li><strong>表示对齐与回译打分（<code>FormalAlign</code>）</strong>：Lu 等人<sup id="cite-12"><a href="#ref-12">[12]</a></sup> 同时训练自动形式化生成损失与隐状态对比对齐损失，输出不依赖外部专家的对齐分。在 FormL4-Basic 分布内达到 99.21% AS，但在跨分布的 <code>miniF2F-test</code> 上回落到 64.61%（精确率 66.70%、召回率 63.37%），暴露出纯神经网络对齐器面对新题型与细微符号改动时的泛化天花板。</li>
+                <li><strong>基于证明器的双向等价（<code>BEq</code>）与双向可证指纹（<code>BPF</code>）</strong>：ICLR 2025 Spotlight 论文 <code>RAutoformalizer</code><sup id="cite-13"><a href="#ref-13">[13]</a></sup> 提出 <strong>BEq（Bidirectional Extended Definitional Equivalence）</strong>，利用 <code>simp_all</code> 等确定性轻量策略检查候选形式化声明与参考声明能否互相推导，在无需 20B+ 重裁判的前提下大幅贴近人类语义直觉。2026 年 <code>The Faithfulness Gap</code><sup id="cite-2-b"><a href="#ref-2">[2]</a></sup> 进一步摆脱了对单个参考 <em>F</em><sub>ref</sub> 的依赖，提出 <strong>Bidirectional Provability Fingerprinting（BPF）</strong>：利用反事实探针生成（CPG）围绕 <em>N</em> 合成一组带正负方向的前向与后向探针 <code>{P<sub>i</sub>, Q<sub>j</sub>}</code>，通过检查候选 <em>F</em> 的演绎邻域是否与 <em>N</em> 一致来认证等价性。</li>
+                <li><strong>蕴含格与安全单侧充分/必要边界（<code>Entailment Graphs</code>）</strong>：针对工程规约中自然语言本身带有歧义的场景，Acar 与 Goldweber<sup id="cite-5-a"><a href="#ref-5">[5]</a></sup> 在 2026 年底提出用 SMT 求解器将 LLM 生成的多个候选形式化公式组织为<strong>蕴含格（Entailment Graph）</strong>，自动搜出“足以保证原意成立的最弱充分边界（Sufficient Frontier）”与“必然被原意蕴含的最强必要边界（Necessary Frontier）”，并用二者之间的“歧义残留（Ambiguity Residue）”显式标记未决风险。</li>
+              </ol>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mi mathvariant="normal">Φ</mi><mi>F</mi></msub><mo>(</mo><mi>&#x1D4AB;</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <mo stretchy="true">(</mo>
+                  <munder><munder><mrow><mo>{</mo><mi>P</mi><mo>∈</mo><mi>&#x1D4AB;</mi><mo>:</mo><mi>&#x1D4AF;</mi><mo>⊢</mo><mi>F</mi><mo>→</mo><mi>P</mi><mo>}</mo></mrow><mo>⏟</mo></munder><mrow><mtext>前向指纹 </mtext><msubsup><mi mathvariant="normal">Φ</mi><mi>F</mi><mo>+</mo></msubsup><mtext>（下推承诺）</mtext></mrow></munder>
+                  <mo>,</mo>
+                  <munder><munder><mrow><mo>{</mo><mi>P</mi><mo>∈</mo><mi>&#x1D4AB;</mi><mo>:</mo><mi>&#x1D4AF;</mi><mo>⊢</mo><mi>P</mi><mo>→</mo><mi>F</mi><mo>}</mo></mrow><mo>⏟</mo></munder><mrow><mtext>后向指纹 </mtext><msubsup><mi mathvariant="normal">Φ</mi><mi>F</mi><mo>−</mo></msubsup><mtext>（上溯前提）</mtext></mrow></munder>
+                  <mo stretchy="true">)</mo>
+                </mrow>
+              </math>
+              <p class="equation-note"><strong>BPF 双向可证指纹定义（arXiv:2606.16541）：</strong>仅检查前向指纹无法区分“严格加强前提的漂移 <em>F</em>”（因为强前提仍能推出 <em>N</em> 的所有结论）；只有同时匹配后向指纹（谁能推出 <em>F</em>），才能在理论 <em>T</em> 内把偷加前提与漏条件漂移彻底夹死。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜双向可证指纹如何在演绎空间里“抓出现行漂移”</strong>
+                <span class="visual-badge">来源：Mohammad &amp; Sheikh (2026, arXiv:2606.16541) Figure 3 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/neuro-symbolic-autoformalization-selfplay/bpf-fingerprint-geometry.png', 'BPF 双向可证指纹几何示意图：参考原意 N 与候选形式化 F 在前后向探针上的分歧见证', '来源 arXiv:2606.16541 Figure 3：绿色虚线表示候选 F 与原意 N 对探针的蕴含关系一致；红色点线标出 P4（前向）与 Q2（后向）两处分歧，构成可机检的漂移见证（drift witness）。')">
+                  <img src="/research/neuro-symbolic-autoformalization-selfplay/bpf-fingerprint-geometry.png" alt="BPF 双向可证指纹几何示意图：参考原意 N 与候选形式化 F 在前后向探针上的分歧见证">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 右侧前向探针（Φ<sup>+</sup>）抓“结论偏弱”</strong>
+                    原意 <em>N</em> 能推出 <em>P<sub>1</sub>–P<sub>4</sub></em>，但候选 <em>F</em> 推不出 <em>P<sub>4</sub></em>（红点线），说明形式化时丢失了部分原有结论效力。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 左侧后向探针（Φ<sup>−</sup>）抓“前提偷严”</strong>
+                    <em>Q<sub>2</sub></em> 本可推出 <em>N</em> 却推不出 <em>F</em>，证明 <em>F</em> 暗中加强了前提或窄化了变量域——这恰恰是空真与弱化作弊的藏身处。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 与具体数值反例的互补性</strong>
+                    BPF 用定理证明器做演绎探针；而 <code>Bi-FormalPlay</code> 的双轨反例对齐则将探针具象化为可快速执行的数值/SMT 反例输入 <em>x<sub>cex</sub></em>，成本更低。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-drift" tabindex="0">
+                <table>
+                  <caption id="tbl-drift">
+                    表 2｜DriftBench 受控漂移检测基准正面对决（3% 假阳性率口径）
+                    <span>数据逐项核对自 arXiv:2606.16541 Tables 2 &amp; 3。四类漂移：&Delta;<sub>&forall;</sub>（量词反转）、&Delta;<sub>H</sub>（遗漏前提）、&Delta;<sub>C</sub>（结论泛化）、&Delta;<sub>T</sub>（隐式类型强制转换）。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">检测方法</th>
+                      <th scope="col">F1</th>
+                      <th scope="col" class="bar-cell">总检出率 (Det@3%FPR)</th>
+                      <th scope="col">&Delta;<sub>&forall;</sub></th>
+                      <th scope="col">&Delta;<sub>H</sub></th>
+                      <th scope="col">&Delta;<sub>C</sub></th>
+                      <th scope="col">&Delta;<sub>T</sub></th>
+                      <th scope="col">相对成本</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">仅类型检查（Typecheck only）</th>
+                      <td>0.27</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">11.4%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:11%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.07</td>
+                      <td>0.05</td>
+                      <td>0.04</td>
+                      <td>0.31</td>
+                      <td>1&times;</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">可证性启发（Provability）</th>
+                      <td>0.42</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">41.2%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:41%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.46</td>
+                      <td>0.62</td>
+                      <td>0.33</td>
+                      <td>0.18</td>
+                      <td>18&times;</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">回译对比（Back-translation）</th>
+                      <td>0.66</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">58.9%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:59%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.66</td>
+                      <td>0.61</td>
+                      <td>0.59</td>
+                      <td>0.40</td>
+                      <td>4&times;</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">LLM 裁判（LLM-judge）</th>
+                      <td>0.71</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">63.3%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:63%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.74</td>
+                      <td>0.67</td>
+                      <td>0.64</td>
+                      <td>0.42</td>
+                      <td>2&times;</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">BPF-naive（通用探针）</th>
+                      <td>0.85</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">83.2%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:83%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.89</td>
+                      <td>0.88</td>
+                      <td>0.84</td>
+                      <td>0.55</td>
+                      <td>22&times;</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">BPF + CPG + APBA</th>
+                      <td><strong>0.91</strong></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">89.4%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:89%"></div></div>
+                        </div>
+                        <span class="delta-tag">+26.1 pp</span>
+                      </td>
+                      <td><strong>0.94*</strong></td>
+                      <td><strong>0.93*</strong></td>
+                      <td><strong>0.91*</strong></td>
+                      <td><strong>0.66*</strong></td>
+                      <td>8&times;</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="equation-note" style="margin: 0.4rem 1rem 0.7rem;">*分项数值取自原论文 Table 3 报告的 <code>BPF + CPG</code> 行（F1 = 0.91，总检出率 89.6%，成本 26&times;）；加入 APBA 信息论预算路由后保持几乎一致的检出率并将耗时压缩 3.2&times;。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜分漂移类别检出率：隐式类型强制转换（Δ<sub>T</sub>）仍是所有方法最硬的骨头</strong>
+                <span class="visual-badge">来源：Mohammad &amp; Sheikh (2026, arXiv:2606.16541) Figure 8 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/neuro-symbolic-autoformalization-selfplay/bpf-drift-classes.png', 'DriftBench 四类语义漂移的检出率柱状对比图', '来源 arXiv:2606.16541 Figure 8：BPF+CPG 在量词反转、前提遗漏、结论泛化三类上均突破 90%，但在隐式类型强制转换 ΔT 上仅 0.66（其可见证率 α(ΔT) ≈ 0.31）。')">
+                  <img src="/research/neuro-symbolic-autoformalization-selfplay/bpf-drift-classes.png" alt="DriftBench 四类语义漂移的检出率柱状对比图">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 前三类逻辑漂移已逼近可解</strong>
+                    量词反转、前提遗漏、结论泛化都能被 BPF+CPG 稳定抓到 91%–94%，远超 LLM-judge（64%–74%）。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. Δ<sub>T</sub>（类型强转）全线哑火</strong>
+                    例如把实数 ℝ 静默降级为有理数 ℚ，或把全函数改写成带默认值的偏函数（如自然数截断减法）；由于可见证率仅 &alpha;(&Delta;<sub>T</sub>) &approx; 0.31，最强方法也只抓住 66%。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 与 Entailment Graphs 的安全互补</strong>
+                    在无法承受漏报的软件安全域，Acar 等人<sup id="cite-5-b"><a href="#ref-5">[5]</a></sup> 在 20 条 AWS 高熵规约审计中，多数投票（MV）放过 25% 不安全候选、USC 放过 10%，而蕴含格实现 0% 不安全（18 精确匹配 + 2 保守）。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>与此同时，<strong>自博弈侧（Self-Play）</strong>也在正面遭遇“猜想坍缩”。继 Dong 与 Ma 提出 <code>STP</code><sup id="cite-10-a"><a href="#ref-10">[10]</a></sup>（在 <code>LeanWorkbook</code> 上将证明率翻倍至 28.5%，<code>miniF2F-test</code> 达 65.0%/67.6%）之后，Stanford 团队在 2026 年的 <strong>Self-Guided Self-Play（SGS）</strong><sup id="cite-4-a"><a href="#ref-4">[4]</a></sup> 中将自博弈拉长到前所未有的 8M+ 生成步（产出超 60 亿 token）。他们发现，一旦取消质量监管（No Guide），出题者在第 4M 步后开始钻“刚好可解”奖励的漏洞——生成的可解训练题暴增，但其中<strong>含大量 OR 析取子句的畸形命题从基线的 &lt;10% 飙升至近 100%，平均结论长度膨胀近 10 倍</strong>。为此 SGS 让模型额外兼任第三个角色 <strong>Guide</strong>，按“相关性与优雅度”对合成题打分，结果 7B 版 <code>DeepSeek-Prover-V2</code> 在 6.3M 生成步后越过了 671B 版本的 <code>pass@4</code> 基线，并在纯 RL 永远解不出的 1,346 道硬题上持续攻克近 10%。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 3｜SGS 消融实证：没有 Guide 时“可解合成题暴涨”，却换不来更高的目标解题率</strong>
+                <span class="visual-badge">来源：Bailey et al. (2026, arXiv:2604.20209) Figure 6 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/neuro-symbolic-autoformalization-selfplay/sgs-ablation-collapse.png', 'SGS 组件消融实验：累计解题率渐近曲线与每轮可解合成题数量对比', '来源 arXiv:2604.20209 Figure 6：左图展示 D3k 上的渐近解题率（SGS 67.1% vs No Guide 65.5% vs Frozen Conjecturer 62.2% vs No Problem Conditioning / REINFORCE^1/2 60.3%）；右图揭示无条件出题（紫红）与无 Guide（绿）产生大量廉价可解合成题，却未转化为同等能力增长。')">
+                  <img src="/research/neuro-symbolic-autoformalization-selfplay/sgs-ablation-collapse.png" alt="SGS 组件消融实验：累计解题率渐近曲线与每轮可解合成题数量对比">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 左图看渐近天花板差</strong>
+                    完整 SGS（青色）稳居 67.1%，显著高于冻结出题者（62.2%，类似静态课程很快枯竭）与纯 RL 基线（60.3%）。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 右图看“虚假繁荣”警报</strong>
+                    <code>No Problem Conditioning</code> 几乎把可解题数飙到 ~700/轮，解题率却与无自博弈的 RL 完全持平（60.3%）；<code>No Guide</code> 在 4M 步后同样出现暴涨拐点。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 遗留隐患：Guide 仍是软裁判</strong>
+                    SGS 依赖同一个 LLM 当 Guide 评判“优雅度与相关性”，并未引入硬性内核见证与反例证伪——在自动形式化闭环中仍可能漏掉隐蔽弱命题。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>LLM Guide / 回译软裁判（SGS / Herald 路线）</span><span class="pill-good">领域覆盖广</span></h4>
+                <p>能够直接评价抽象代数、分析学乃至主观“优雅度”，无需构造具体数值实例；但在 Kimina-Autoformalizer 实测中，只要编译通过，模型仍会反复产出 LLM 裁判察觉不到的细微错译。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>内核见证 + 双轨反例对齐（Bi-FormalPlay 路线）</span><span class="pill-bad">依赖可计算见证</span></h4>
+                <p>一旦给出反例 <em>x<sub>cex</sub></em> 或前提见证 <em>w</em>，判定 100% 确定且无幻觉，彻底斩断矛盾前提与偷加保护条件；局限在于高抽象非构造命题难以靠 Python 抽样命中反例。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>评测基准、开放瓶颈与失效边界 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>神经符号自动形式化与自博弈并不是“换个更大的模型就能平推”的任务；它同时受到<strong>评测语义非可判定性</strong>、<strong>抽象数学反例抽样极限</strong>与<strong>千核级 CPU 编译吞吐墙</strong>三重硬边界约束。
+            </div>
+
+            <div class="prose">
+              <p>要判断一项形式化自博弈方案到底走多远，必须把它放进跨数学与软件验证的完整工具链生态里看。下图按“验证对象（纯数学 vs 程序规约）”与“底层交互内核（Lean 4 / Isabelle / SMT）”梳理了当前社区最核心的基准与基础设施坐标：</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜神经符号形式化证明基准与工具链生态图（数学定理 &times; 软件规约）</strong>
+                <span class="visual-badge">领域生态全景</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 326" role="img" aria-label="神经符号形式化证明基准与工具链生态图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <!-- Axes Frame -->
+                  <rect x="78" y="20" width="760" height="248" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.3"/>
+                  <line x1="458" y1="20" x2="458" y2="268" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+                  <line x1="78" y1="144" x2="838" y2="144" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+                  <!-- Y-axis Labels -->
+                  <text x="66" y="76" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">Lean 4 / ITP</text>
+                  <text x="66" y="93" text-anchor="end" font-size="10.5" fill="#667686">依值类型论</text>
+                  <text x="66" y="108" text-anchor="end" font-size="10.5" fill="#667686">高表达 · 难自动化</text>
+
+                  <text x="66" y="198" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">Z3 / SMT</text>
+                  <text x="66" y="215" text-anchor="end" font-size="10.5" fill="#667686">可判定理论</text>
+                  <text x="66" y="230" text-anchor="end" font-size="10.5" fill="#667686">快反例 · 强契约</text>
+
+                  <!-- X-axis Labels -->
+                  <text x="268" y="294" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">数学竞赛与高等纯数学（Proof &amp; Autoformalization）</text>
+                  <text x="648" y="294" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">高可靠程序验证与形式规约（Software Verification）</text>
+                  <text x="268" y="313" text-anchor="middle" font-size="10.5" fill="#667686">数值反例在数论/不等式/组合易得，但在拓扑/抽象代数受限</text>
+                  <text x="648" y="313" text-anchor="middle" font-size="10.5" fill="#667686">天然支持具体输入输出测试与反例驱动对齐（最适合双轨闭环）</text>
+
+                  <!-- Q1 Top-Left: Math x Lean 4 -->
+                  <rect x="96" y="34" width="344" height="96" rx="8" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.2"/>
+                  <text x="112" y="54" font-size="12" font-weight="700" fill="#2e4f8a">核心数学基准（静态题面 · 已高度聚焦）</text>
+                  <rect x="112" y="64" width="98" height="24" rx="5" fill="#ffffff" stroke="#9cb4de"/>
+                  <text x="161" y="80" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">miniF2F (488)</text>
+                  <rect x="218" y="64" width="100" height="24" rx="5" fill="#ffffff" stroke="#9cb4de"/>
+                  <text x="268" y="80" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">ProofNet (371)</text>
+                  <rect x="326" y="64" width="102" height="24" rx="5" fill="#ffffff" stroke="#9cb4de"/>
+                  <text x="377" y="80" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">PutnamBench</text>
+
+                  <rect x="112" y="95" width="108" height="24" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="166" y="111" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">LeanDojo (检索)</text>
+                  <rect x="228" y="95" width="108" height="24" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="282" y="111" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">Pantograph (MCTS)</text>
+                  <rect x="344" y="95" width="84" height="24" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="386" y="111" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b56517">DriftBench</text>
+
+                  <!-- Q2 Top-Right: Software x Lean 4 -->
+                  <rect x="476" y="34" width="344" height="96" rx="8" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.2"/>
+                  <text x="492" y="54" font-size="12" font-weight="700" fill="#b56517">函数式程序证明与规约对齐（新兴蓝海）</text>
+                  <rect x="492" y="65" width="150" height="26" rx="5" fill="#ffffff" stroke="#e7b877"/>
+                  <text x="567" y="82" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">Lean 4 函数正确性契约</text>
+                  <rect x="652" y="65" width="150" height="26" rx="5" fill="#ffffff" stroke="#e7b877"/>
+                  <text x="727" y="82" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">ProverBench / 教科书</text>
+                  <text x="492" y="112" font-size="10.6" fill="#3d4f60">特征：兼具 Lean 内核严密性与可执行求值（#eval），便于构造输入</text>
+                  <text x="492" y="125" font-size="10.6" fill="#3d4f60">输出测试反例，是验证 Bi-FormalPlay 双轨闭环的理想切入带。</text>
+
+                  <!-- Q3 Bottom-Left: Math x SMT -->
+                  <rect x="96" y="158" width="344" height="96" rx="8" fill="#f3efe6" stroke="#c5bdb0" stroke-width="1.2"/>
+                  <text x="112" y="178" font-size="12" font-weight="700" fill="#182635">初等代数/数论反例生成与混合证明辅助</text>
+                  <rect x="112" y="190" width="146" height="26" rx="5" fill="#ffffff" stroke="#c5bdb0"/>
+                  <text x="185" y="207" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">Z3 / CVC5 反模型生成</text>
+                  <rect x="268" y="190" width="152" height="26" rx="5" fill="#ffffff" stroke="#c5bdb0"/>
+                  <text x="344" y="207" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">Python 数值/边界抽样</text>
+                  <text x="112" y="236" font-size="10.6" fill="#3d4f60">局限：无法直接判定高阶量词、一般拓扑空间与无限维算子，</text>
+                  <text x="112" y="249" font-size="10.6" fill="#3d4f60">但在线性/整数算术与初等不等式上能毫秒级给出反例见证。</text>
+
+                  <!-- Q4 Bottom-Right: Software x SMT -->
+                  <rect x="476" y="158" width="344" height="96" rx="8" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.2"/>
+                  <text x="492" y="178" font-size="12" font-weight="700" fill="#124e4a">工业级软件验证与自动安全规约（强落地）</text>
+                  <rect x="492" y="189" width="148" height="26" rx="5" fill="#ffffff" stroke="#8fc4bf"/>
+                  <text x="566" y="206" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">DafnyBench (750+ 程序)</text>
+                  <rect x="650" y="189" width="152" height="26" rx="5" fill="#ffffff" stroke="#8fc4bf"/>
+                  <text x="726" y="206" text-anchor="middle" font-size="10.8" font-weight="700" fill="#182635">Verus-Bench (150 Rust)</text>
+                  <rect x="492" y="222" width="156" height="24" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="570" y="238" text-anchor="middle" font-size="10.4" font-weight="700" fill="#124e4a">Entailment Graphs (云安全)</text>
+                  <rect x="658" y="222" width="144" height="24" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="730" y="238" text-anchor="middle" font-size="10.4" font-weight="700" fill="#124e4a">AutoVerus: 137/150 (91%)</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong><code>miniF2F</code><sup id="cite-14"><a href="#ref-14">[14]</a></sup>（488 题竞赛数学）、<code>ProofNet</code><sup id="cite-15"><a href="#ref-15">[15]</a></sup>（371 题本科教材）、<code>PutnamBench</code><sup id="cite-16"><a href="#ref-16">[16]</a></sup>（640–658 题，跨 Lean 4/Isabelle/Coq）构成纯数学标尺；<code>DafnyBench</code><sup id="cite-17"><a href="#ref-17">[17]</a></sup>（750+ 程序、约 5.3 万行代码，GPT-4/Claude 3 最佳约 68%）与 <code>Verus / AutoVerus</code><sup id="cite-18"><a href="#ref-18">[18]</a></sup><sup id="cite-19"><a href="#ref-19">[19]</a></sup>（Rust 线性鬼类型验证，<code>AutoVerus</code> 在 150 题上解出 137 题）代表软件规约主战场；<code>LeanDojo</code> 与 <code>Pantograph</code> 则是连接模型与 Lean 4 编译器状态机的关键工具层。
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>从上述基准与系统论文的局限章节中，可以明确归纳出三项尚未被攻破的<strong>开放瓶颈与失效边界</strong>：</p>
+              <ol>
+                <li><strong>语义忠实度评测的“隐性约定漂移”与未决残余</strong>：<code>BPF</code> 作者在论文第 12 节坦承，即使双向指纹完全一致，该方法仍无法自动证明自然语言原题 <em>N</em> 本身没有歧义（<em>convention drift</em>，例如默认变量属于 ℝ 还是 ℂ、是否要求连续函数有界），也不能保证探针生成器自身零错误；而在 <code>Entailment Graphs</code><sup id="cite-5-c"><a href="#ref-5">[5]</a></sup> 的 20 项高熵安全规约实验中，仍有 35%（7/20）落入求解器无法判定的 <code>unknown</code> 区间。更底层的现实是，在 <code>DriftBench</code> 中，即使最强检测器对隐式类型强转（&Delta;<sub>T</sub>）的检出率也只有 66%，说明“编译器默认类型推导”本身就是自动形式化极难根除的灰区。</li>
+                <li><strong>抽象代数、拓扑与非构造性命题的反例抽样极限</strong>：双轨反事实反例对齐（如 <code>Bi-FormalPlay</code> 的核心设想）之所以犀利，依赖一个隐含前提——<em>我们能以低成本为扰动命题构造出可计算的具体反例 x<sub>cex</sub></em>。在初等数论、代数不等式、组合计数以及 <code>DafnyBench / Verus</code> 程序前后置条件里，Python 枚举、模糊测试与 Z3 反模型求解都能迅速产出反例。然而，一旦进入 <code>ProofNet</code> 中常见的<strong>一般拓扑空间、群/环/模范畴抽象同态、Banach 空间或纯存在性非构造定理</strong>，随机抽样几乎无法构造出“反例拓扑空间”，双轨反例门控会自然退化回昂贵的符号演绎探测（类似 BPF）。</li>
+                <li><strong>多核 CPU 编译农场的吞吐与工程运维墙</strong>：不同于纯文本 RL 只需 GPU 算力，神经符号自博弈的真实瓶颈常常在 CPU 端。根据 <code>SGS</code><sup id="cite-4-b"><a href="#ref-4">[4]</a></sup> 附录 B 披露的训练基础设施，为支撑单台 H200 训练节点不空转，其验证服务最多动用了 <strong>128 个 CPU Worker &times; 33 线程（合计超过 4,000 个逻辑线程）</strong>来并发运行 Lean 4.15.0（单题超时 200s），并额外配备自动重启与投机重派机制才把系统错误率压在 1% 以下。即使改用 <code>Pantograph</code><sup id="cite-20"><a href="#ref-20">[20]</a></sup> 等支持环境状态复用、高层草稿（Drafting）和元变量耦合管理的交互接口，高频编译校验仍是对单卡/小集群研究最沉重的基础设施门槛——这正是诸如 <code>Bi-FormalPlay</code> 这类课题在单机调研阶段被标记为“需 64 核 Lean 4 编译集群”而暂缓大规模在线自博弈的客观原因。</li>
+              </ol>
+            </div>
+
+            <div class="callout" data-tone="caution">
+              <strong>关于研究边界的清醒认知：</strong>如果目标是在单张 4090 / Colab 上快速验证方法论，直接跑百万级 Lean 4 在线自博弈既不经济也不现实；但反过来，做“<strong>60–100 题零训练静态审计</strong>”（检验开源形式化器在 <code>ProofNet / miniF2F</code> 上有多少编译通过样本被反例门控抓出偷加前提），只需要极小的 CPU 核数与推理预算，却能产出极高信噪比的一手证据。
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与实践选型：如何用最小算力切入防作弊形式化？ <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>未来的高可靠形式化闭环不再是“模型生成 + 编译器打分”的单腿跳，而是“演绎证明 + 语义/反例边界约束 + 多级门控课程”的三位一体。不同算力与领域的切入点差异极大，先锁定<strong>可计算反例富集域</strong>远比盲目堆叠模型参数划算。
+            </div>
+
+            <div class="prose">
+              <p>综合 <code>BPF</code>、<code>Entailment Graphs</code>、<code>SGS</code> 与 <code>Bi-FormalPlay</code> 的设计共性，可以将下一代防作弊自动形式化准入条件抽象为一个简洁的双轨硬门控判定式：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <mtext>Accept</mtext><mo>(</mo><mi>N</mi><mo>,</mo><mi>F</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <munder><munder><mrow><mi>&#x1D540;</mi><mo>[</mo><mo>∃</mo><mi>w</mi><mo>,</mo><mspace width="0.25em"/><mi>&#x1D4AF;</mi><mo>⊢</mo><msub><mi>P</mi><mi>F</mi></msub><mo>(</mo><mi>w</mi><mo>)</mo><mo>]</mo></mrow><mo>⏟</mo></munder><mtext>非空真前提见证</mtext></munder>
+                  <mo>⋅</mo>
+                  <munder><munder><mrow><mi>&#x1D540;</mi><mo>[</mo><mo>¬</mo><msub><mtext>Trivial</mtext><mi>τ</mi></msub><mo>(</mo><mi>F</mi><mo>)</mo><mo>]</mo></mrow><mo>⏟</mo></munder><mtext>非平凡策略过滤</mtext></munder>
+                  <mo>⋅</mo>
+                  <munder><munder><mrow><mi>&#x1D540;</mi><mo>[</mo><mi>&#x1D4AF;</mi><mo>⊢</mo><mi>F</mi><mo>]</mo></mrow><mo>⏟</mo></munder><mtext>正向内核可证</mtext></munder>
+                  <mo>⋅</mo>
+                  <munder><munder><mrow><mi>&#x1D540;</mi><mo>[</mo><mo>∀</mo><msub><mi>x</mi><mtext>cex</mtext></msub><mo>∈</mo><mi>&#x1D49E;</mi><mo>(</mo><msup><mi>N</mi><mo>−</mo></msup><mo>)</mo><mo>,</mo><mspace width="0.2em"/><mi>F</mi><mo>(</mo><msub><mi>x</mi><mtext>cex</mtext></msub><mo>)</mo><mo>=</mo><mo>⊥</mo><mo>]</mo></mrow><mo>⏟</mo></munder><mtext>双轨反事实反例对齐</mtext></munder>
+                </mrow>
+              </math>
+              <p class="equation-note">前两项直接拦截“矛盾前提爆炸”与“<code>omega/simp</code> 秒杀的平凡恒等式”；第三项保证 Lean 4 / SMT 正向无幻觉证明；第四项要求原自然语言命题在最小边界扰动 <em>N</em><sup>−</sup> 下暴露的反例 <em>x<sub>cex</sub></em> 必须在形式化定义 <em>F</em> 中同步触发证伪，从而斩断“偷加保护前提”的语义弱化作弊。</p>
+            </div>
+
+            <div class="prose">
+              <p>面向具体研发与选题决策，可以按手头算力规模和目标领域特征直接对照下方交互选型器：</p>
+            </div>
+
+            <div class="decision-widget" aria-label="神经符号自动形式化工程选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 单卡 / 零训练预研审计</strong>
+                  低 CPU 核数 · 先证实作弊占比
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 多核编译集群自博弈</strong>
+                  4&times;A100/H100 + 64 核+ CPU
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 高可靠软件规约验证</strong>
+                  Dafny / Verus / 安全策略
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-audit" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>零训练双轨反例审计</strong><br>用 <code>DeepSeek-Prover-V2-7B</code> 或 <code>Kimina-7B</code> 在 <code>miniF2F / ProofNet</code> 采样 60 题（数论/不等式），跑脚本检测前提见证与边界反例失效比例。</div>
+                <div class="dp-box"><span class="kicker">工具与成本</span><strong>本地单卡 + 轻量 Lean 4 REPL</strong><br>利用 <code>Pantograph</code> 或复用预编译 Mathlib 镜像；无需 RL 训练，1–2 天即可量化编译通过样本里的语义弱化率。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>勿选抽象拓扑当首测集</strong><br>避免在非构造性定理或纯群环同态上硬抽数值反例；同时务必屏蔽 Lean 旧版本已知的 <code>apply?</code> 等 UI Bug。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-selfplay" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>SGS 架构 + 四项硬门控</strong><br>在 <code>Conjecturer–Autoformalizer–Prover</code> 外保留 <code>Guide</code> 防析取膨胀，但把入库准入收紧为前提见证 + 双轨反例对齐。</div>
+                <div class="dp-box"><span class="kicker">基础设施</span><strong>GPU/CPU 解耦异步流水线</strong><br>参考 SGS 附录 B 设计无状态 Slurm/HTTP 队列，启用超时强杀（&le;200s）与慢任务投机重派，保证 CPU 编译池不拖死 GPU 训练。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>监控熵坍缩与假阳性率</strong><br>SGS 实测表明 CISPO 等分组目标易致 Solver 熵坍缩、饿死出题者；同时注意统计 Lean 验证器自身的系统超时/错误率（压至 &lt;1%）。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-software" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>SMT 反模型 + 蕴含格边界</strong><br>在 <code>DafnyBench</code>、<code>Verus</code> 或云安全规约中，天然存在具体输入输出与 Z3 反例，优先上 <code>Entailment Graphs</code> 显式隔离歧义候选。</div>
+                <div class="dp-box"><span class="kicker">落地口径</span><strong>宁可保守拒绝，绝不放行过弱规约</strong><br>对于“是否安全合标”的审计任务，只接受处于充分边界（Sufficient Frontier）内的候选，把 <code>unknown</code> 残留自动路由给人工复核。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>避免只用单一多数投票（MV）</strong><br>在 20 条 AWS 高熵规约审计中 MV 仍有 25% 不安全放行，因为 LLM 在同一处隐性歧义上往往会集体犯错（相关幻觉）。</div>
+              </div>
+            </div>
+
+            <details class="supplement">
+              <summary>补充说明：本文引用的关键基准规模与文献核查范围</summary>
+              <p><strong>1. 基准题量与语言核对：</strong><code>miniF2F</code>（arXiv:2109.00110）共 488 道竞赛数学题（AMC/AIME/IMO 等）；<code>ProofNet</code>（arXiv:2302.12433）共 371 道本科教材纯数学题（原论文基于 Lean 3，后经社区迁移至 Lean 4）；<code>PutnamBench</code>（arXiv:2407.11214）初版含 640 题/1,692 份跨 Lean 4/Isabelle/Coq 形式化，后续 DeepSeek-Prover-V2 评估时扩展为 658 题；<code>Lean Workbook</code>（arXiv:2406.03847）含约 57K 平行 Lean 4 问题对与 21 道 IMO 新题；<code>DafnyBench</code>（arXiv:2406.08467）含 750+ Dafny 程序（约 53,000 行代码）；<code>Verus-Bench</code>（见 AutoVerus arXiv:2409.13082 Table 1）含 150 个 Rust 验证任务（2,849 行执行代码 + 1,252 行规约代码）。</p>
+              <p><strong>2. 概念与事实边界声明：</strong>本文为纯文献综述（Type I），未包含本仓库的失败实验章节；图中展示的 <code>Bi-FormalPlay</code> 四项硬门控架构为综合既有备选课题构想与 2024–2026 公开文献提炼的方法框架，其具体端到端训练增益仍需在具备多核 Lean 4 编译节点的环境下实证。</p>
+            </details>
+          </section>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Wang et al. / Numina &amp; Kimi Team (2025, arXiv:2504.11354).</cite> Kimina-Prover Preview: Towards Large Formal Reasoning Models with Reinforcement Learning. 阅读范围：摘要、Table 1（miniF2F-test）及 Appendix C.2.3（Kimina-Autoformalizer 90% 编译率 vs 66% 正确率与 LLM 裁判漏检警示）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>Mohammad &amp; Sheikh (2026, arXiv:2606.16541).</cite> The Faithfulness Gap: Certifying Semantic Equivalence Between Natural-Language and Formal Mathematical Statements. 阅读范围：正文 §3–§4、§11.2、§12 局限性、Tables 2–3（DriftBench）及原图 Figure 3 / Figure 8 裁剪核查。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Ren et al. / DeepSeek-AI (2025, arXiv:2504.21801).</cite> DeepSeek-Prover-V2: Advancing Formal Mathematical Reasoning via Reinforcement Learning for Subgoal Decomposition. 阅读范围：摘要、Tables 1 &amp; 4（miniF2F / ProofNet / PutnamBench）、§3.2 奖励黑客披露（Lean 4.9.0 <code>apply?</code> Bug）及 Appendix C（<code>exfalso</code> 空真案例）。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Bailey, Wen, Dong, Hashimoto &amp; Ma (2026, arXiv:2604.20209).</cite> Scaling Self-Play with Self-Guidance. 阅读范围：摘要、§4.3–§4.4（SGS 性能与 No Guide 析取坍缩）、Appendix B（128&times;33 CPU 编译基础设施）及原图 Figure 6 裁剪核查。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Acar &amp; Goldweber (2026, arXiv:2611.31571).</cite> Safe Autoformalization: Sufficiency and Necessity with Entailment Graphs. 阅读范围：摘要、§7.3 与 Table 1（20 项 AWS 高熵安全规约人工审计及 35% <code>unknown</code> 残留）。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Wu, Jiang, Li, Rabe, Staats, Jamnik &amp; Szegedy (NeurIPS 2022, arXiv:2205.12615).</cite> Autoformalization with Large Language Models. 阅读范围：摘要与大纲（25.3% Isabelle/HOL 正确率及 miniF2F 从 29.6% 提升至 35.2%）。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Ying et al. (2024, arXiv:2406.03847).</cite> Lean Workbook: A large-scale Lean problem set formalized from natural language math problems. 阅读范围：摘要与 Table 2（十类高频错译模式）。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Yang et al. (NeurIPS 2023, arXiv:2306.15626).</cite> LeanDojo: Theorem Proving with Retrieval-Augmented Language Models. 阅读范围：摘要与目录大纲（前提检索与 Lean 交互工具链）。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Xin et al. / DeepSeek-AI (2024, arXiv:2408.08152).</cite> DeepSeek-Prover-V1.5: Harnessing Proof Assistant Feedback for Reinforcement Learning and Monte-Carlo Tree Search. 阅读范围：检索摘要核验（RL + RMaxTS，miniF2F 63.5%）。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Dong &amp; Ma (2025, arXiv:2502.00212).</cite> STP: Self-play LLM Theorem Provers with Iterative Conjecturing and Proving. 阅读范围：检索摘要与 DeepSeek-Prover-V2 Tables 1 &amp; 4 交叉核对（LeanWorkbook 28.5%、miniF2F 65.0%/67.6%、ProofNet 23.9%/26.9%）。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11"><cite>Gao et al. (2024, arXiv:2410.10878).</cite> Herald: A Natural Language Annotated Lean 4 Dataset. 阅读范围：摘要与大纲（Mathlib4 NL–FL 对齐与验证流水线附录）。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12"><cite>Lu, Wan, Huang, Xiong, Liu &amp; Guo (2024, arXiv:2410.10135).</cite> FormalAlign: Automated Alignment Evaluation for Autoformalization. 阅读范围：摘要与 Table 3（FormL4 与 miniF2F 对齐评测分数）。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-13"><cite>Liu, Zheng, Lu, Cao &amp; Yan (ICLR 2025 Spotlight, OpenReview: hUb2At2DsQ).</cite> Rethinking and Improving Autoformalization: Towards a Faithful Metric and a Dependency Retrieval-based Approach. 阅读范围：OpenReview 公开摘要与检索核对（BEq 双向扩展定义等价指标、RAutoformalizer 与 Con-NF；该论文无传统 arXiv 编号）。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-14"><cite>Zheng, Han &amp; Polu (ICLR 2022, arXiv:2109.00110).</cite> miniF2F: a cross-system benchmark for formal Olympiad-level mathematics. 阅读范围：摘要（488 题规模与跨系统设计）。<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-15"><cite>Azerbayev et al. (2023, arXiv:2302.12433).</cite> ProofNet: Autoformalizing and Formally Proving Undergraduate-Level Mathematics. 阅读范围：摘要（371 题本科教材纯数学规模与覆盖领域）。<a class="reference-backlink" href="#cite-15" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-16"><cite>Tsoukalas et al. (NeurIPS 2024, arXiv:2407.11214).</cite> PutnamBench: Evaluating Neural Theorem-Provers on the Putnam Mathematical Competition. 阅读范围：摘要与 Table 1（640 题、1,692 份跨 Lean 4/Isabelle/Coq 形式化）。<a class="reference-backlink" href="#cite-16" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-17"><cite>Loughridge et al. (2024, arXiv:2406.08467).</cite> DafnyBench: A Benchmark for Formal Software Verification. 阅读范围：摘要（750+ Dafny 程序、约 53,000 行代码、最佳提示方案约 68% 通过率）。<a class="reference-backlink" href="#cite-17" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-18"><cite>Lattuada et al. (OOPSLA 2023, arXiv:2303.05491).</cite> Verus: Verifying Rust Programs using Linear Ghost Types. 阅读范围：摘要与目录（Rust 线性鬼类型与系统级形式验证底座）。<a class="reference-backlink" href="#cite-18" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-19"><cite>Yang et al. (OOPSLA 2025, arXiv:2409.13082).</cite> AutoVerus: Automated Proof Generation for Rust Code. 阅读范围：Tables 1–2（Verus-Bench 150 任务，AutoVerus 通过 137/150 vs 基线 67/150）。<a class="reference-backlink" href="#cite-19" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-20"><cite>Aniva, Sun, Miranda, Barrett &amp; Koyejo (2024, arXiv:2410.16429).</cite> Pantograph: A Machine-to-Machine Interaction Interface for Advanced Theorem Proving, High Level Reasoning, and Data Extraction in Lean 4. 阅读范围：摘要与大纲（面向 MCTS、草稿与元变量耦合的 Lean 4 交互接口）。<a class="reference-backlink" href="#cite-20" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

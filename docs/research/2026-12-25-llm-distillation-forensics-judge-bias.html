@@ -1,0 +1,885 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="抗洗白大模型蒸馏取证与同源裁判隐性偏袒：从表层指纹到等奖励流形血统审计">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Survey &amp; Synthesis</p>
+            <h1 id="llm-distillation-forensics-judge-bias" tabindex="-1">抗洗白大模型蒸馏取证与同源裁判隐性偏袒：从表层指纹到等奖励流形血统审计 <a class="header-anchor" href="#llm-distillation-forensics-judge-bias" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-25">2026 年 12 月 25 日</time>
+              <span>聚焦黑盒蒸馏取证、潜意识传播与同源裁判偏袒</span>
+              <span>人工调研</span>
+            </div>
+            <p class="lead">
+              随着 DeepSeek-R1 式长思维链蒸馏成为中小模型跃升的主流路径，模型知识产权取证与自动榜单公正性正面临同一场信任危机：如果下游开发者用跨家族模型改写教师 <code>&lt;think&gt;</code> 轨迹，再叠加数百步可验证奖励强化学习（RLVR）且不公开中间检查点，现有的词频指纹、分类器与参考差分检测器就会大面积失明。更隐蔽的问题在于，被“洗白”的学生模型站上自动评测榜单时，依然可能通过共享的句式节奏或解题拓扑触发同源 <strong>LLM-as-a-Judge</strong> 的隐性偏袒。本文基于 12 篇核查完毕的一手文献，系统厘清主动水印、被动指纹、参考似然差分、潜意识非语义传播与偏好泄漏之间的因果边界，并剖析“等奖励流形零梯度留存”这一抗洗白审计直觉及其现实局限。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 表层指纹能抗住改写洗白吗？</span><span>F1 −54.53%</span></div>
+                <p class="thesis-verdict">文风润色与跨语言重写会大幅抹平表层统计指纹，且最新参考检测仍未覆盖改写链。</p>
+                <p class="thesis-evidence">FDLLM 在润色攻击下 Macro F1 下降 27.27%、翻译攻击下暴跌 54.53%（英文 ASR 66.55%）<sup id="cite-1"><a href="#ref-1">[1]</a></sup>；arXiv:2607.09692 亦明确将“A 生成 → B 改写”列为未解局限<sup id="cite-2"><a href="#ref-2">[2]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 缺少祖先检查点时取证难在哪？</span><span>AUC 0.720 vs 0.896</span></div>
+                <p class="thesis-verdict">参考差分似然高度依赖同系前代权重，纯黑盒指纹在低误报率区间仍与白盒存在代差。</p>
+                <p class="thesis-evidence">参考差分法在有祖先权重时达 100% 聚合教师识别率<sup id="cite-2-a"><a href="#ref-2">[2]</a></sup>；而纯黑盒 ZeroPrint 在 LeaFBench 上 AUC 0.720、TPR@1%FPR 0.366，仍明显低于白盒 REEF（0.896 / 0.634）<sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 潜意识传播与同源裁判偏袒同源吗？</span><span>PLS 23.6% → 9.0%</span></div>
+                <p class="thesis-verdict">非语义潜意识学习依赖共享初始化，而跨族裁判偏袒更多来自低困惑度与结构熟悉感。</p>
+                <p class="thesis-evidence">Subliminal Learning 跨初始化实验证实异构模型间几乎不传播隐藏偏好<sup id="cite-4"><a href="#ref-4">[4]</a></sup>；但 Preference Leakage 剥离文风后仍残留 9.0%–14.6% 偏袒分<sup id="cite-5"><a href="#ref-5">[5]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 为何关注等奖励流形审计？</span><span>A<sub>i</sub> = 0</span></div>
+                <p class="thesis-verdict">在多解均得满分的欠定题上，GRPO 的组内优势归零，KL 正则反而会锚定教师先验比例。</p>
+                <p class="thesis-evidence">与依赖字形或绝对似然的静态探针不同，该理论切口（ERST 课题构想）关注改写算子与 RLVR 后训练都难以抹除的宏观解题拓扑对称性破缺<sup id="cite-2-b"><a href="#ref-2">[2]</a></sup><sup id="cite-5-a"><a href="#ref-5">[5]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研精读的核心文献与一手材料（共 12 篇，均已核查 arXiv ID 与原文数据）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026</span>
+                  <strong>Reference-Based Distillation Detection</strong>
+                  Rawat et al. (2607.09692) 提出相对前代检查点的差分似然与 o1 Unicode–ASCII 诊断。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">WWW 2026</span>
+                  <strong>ZeroPrint</strong>
+                  Shao et al. (2510.06605) 基于零阶雅可比矩阵估计的黑盒 LLM 指纹与 LeaFBench 基准。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>FDLLM</strong>
+                  Fu et al. (2501.16029) 基于 Qwen2.5-7B LoRA 与 90K 双语数据的黑盒来源检测器与抗改写评测。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>Subliminal Learning</strong>
+                  Cloud et al. (2507.14805) 揭示纯数字序列与过滤 CoT 的非语义性状传播及共享初始化定理。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>Preference Leakage</strong>
+                  Li et al. (2502.01534) 系统量化数据生成器与 LLM 裁判同源关联导致的榜单系统性偏袒。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2024</span>
+                  <strong>Self-Recognition &amp; Favoritism</strong>
+                  Panickssery et al. (2404.13076) 确立模型自我识别能力与自偏袒之间的线性因果关联。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2024 Wkshp</span>
+                  <strong>Perplexity-Driven Self-Preference</strong>
+                  Wataoka et al. (2410.21819) 将 LLM 裁判自偏袒归因于低困惑度带来的熟悉感偏好。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">USENIX Security 2025</span>
+                  <strong>LLMmap</strong>
+                  Pasquini et al. (2407.15847) 仅用 8 次主动探测即可在黑盒下识别 42+ 模型版本（&gt;95%）。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">NAACL 2024</span>
+                  <strong>Instructional Fingerprinting</strong>
+                  Xu et al. (2401.12255) 面向版权归属的主动后门密钥植入方案（SFT / Adapter 双变体）。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2024</span>
+                  <strong>Watermarking Radioactivity</strong>
+                  Sander et al. (2402.14904) 证实含 5% 水印合成数据微调的下游模型仍残留统计可检痕迹。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>DeepSeek-R1</strong>
+                  DeepSeek-AI (2501.12948) 推动约 80 万条长推理轨迹向 1.5B–70B 密集学生模型的蒸馏浪潮。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>Olmo 3 &amp; RL-Zero</strong>
+                  Ai2 Olmo Team (2512.13961) 全流程开源基座与纯 RLVR 对照模型，提供关键阴性基准。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+                <li><a href="#sec-2">02 主流血统取证与指纹检测路线</a></li>
+                <li><a href="#sec-3">03 潜意识传播与同源裁判偏袒机制</a></li>
+                <li><a href="#sec-4">04 评测基准、开放瓶颈与失效边界</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>核心概念与研究课题界定：从“抓词频”到“审拓扑” <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>大模型蒸馏取证之所以在 2025–2026 年突然变难，是因为合规风险迫使违规管线从“直接拿教师原文做 SFT”进化成了“跨族改写 + 短程 RLVR 后训练”的两步洗白；要理解新旧防线的代差，必须先把五个核心概念放在同一套威胁模型里界定清楚。
+            </div>
+
+            <div class="prose">
+              <p>自 <code>DeepSeek-R1</code><sup id="cite-6"><a href="#ref-6">[6]</a></sup> 验证了用约 80 万条长推理轨迹直接监督微调（SFT）1.5B–70B 开源小模型就能大幅超越同规模从零 RL 的效果后，前沿闭源与开源模型条款普遍收紧了“禁止用输出训练竞争模型”的限制。围绕“如何证实或证伪一个模型偷喝了哪位老师的墨水”，学界与安全团队迅速形成了五个彼此咬合的概念：</p>
+              <p><strong>（1）黑盒模型蒸馏取证（Black-Box Distillation Forensics）：</strong>与识别“这段文字是哪个 API 生成的”来源归属（text attribution）不同，蒸馏取证面对的是一个<em>已经完成训练的新模型</em> <em>S</em>。审计者无法读取 <em>S</em> 的权重、训练语料或提示模板，只能通过 API 查询输出（有时甚至连 logits 也不可见），判断 <em>S</em> 在训练期是否吸收了候选教师池 {<em>T</em><sub>1</sub>, …, <em>T</em><sub><em>K</em></sub>} 中某个模型的输出分布。</p>
+              <p><strong>（2）两步蒸馏洗白（Two-Step Distillation Laundering）：</strong>朴素蒸馏会在学生权重里留下教师特有的词汇习惯、反思口头禅甚至非 ASCII Unicode 标点偏好。现实中的规避者普遍采用两步流水线将其抹除：第一步是<strong>文风改写洗白</strong>，用另一家族小模型重写教师的 <code>&lt;think&gt;</code> 推理文本并规范化符号与排版；第二步是<strong>短程 RLVR 后训练洗白</strong>，在改写蒸馏后继续跑几百步 GRPO，并对外宣称“自主 RL-Zero 涌现”且不公开蒸馏前中间检查点——这一步同时击穿了表层指纹分类器和依赖前代检查点做差分的取证协议。</p>
+              <p><strong>（3）潜意识非语义传播（Subliminal Learning）：</strong>Cloud 等人（<code>arXiv:2507.14805</code>）<sup id="cite-4-a"><a href="#ref-4">[4]</a></sup> 发现，即使把教师生成的训练数据限制为纯数字序列、代码或通过安全裁判过滤后的正确数学思维链，学生微调后仍会继承教师的隐藏偏好（如喜爱猫头鹰甚至产生不对齐倾向）。但<strong>必须严密区分适用条件</strong>：该文定理与实验均表明，这种非语义传播高度依赖教师与学生<em>共享同一初始化权重</em>，不能不加验证地直接等同于跨家族（如 R1 → Qwen / Llama）蒸馏中的信号机制。</p>
+              <p><strong>（4）同源裁判偏袒（Preference Leakage / Self-Preference Bias）：</strong>当自动评测榜单使用 <strong>LLM-as-a-Judge</strong> 时，裁判不仅会偏爱自己生成的文本（自我偏好）<sup id="cite-7"><a href="#ref-7">[7]</a></sup><sup id="cite-8"><a href="#ref-8">[8]</a></sup>，还会系统性偏袒“用自己或同家族模型合成/蒸馏出来的学生模型”，即 Li 等人（<code>arXiv:2502.01534</code>）<sup id="cite-5-b"><a href="#ref-5">[5]</a></sup> 界定的<strong>偏好泄漏（Preference Leakage）</strong>。哪怕表层措辞被改写，这种因同源分布熟悉感带来的隐性加分依然难以彻底消散。</p>
+              <p><strong>（5）等奖励流形零梯度留存原理（Equi-Reward Null-Gradient Persistence）：</strong>这是课题调研（ERST 框架构想）提出的一个极具启发性的理论切口。设想一道刻意设计的“多均衡欠定探针题” <em>x</em>——它存在 <em>K</em> ≥ 4 种宏观算法结构或构造顺序互斥、但在可验证奖励器下全部严密且拿满分 <em>R</em>(<em>x</em>, <em>y</em>) = 1 的等价解类 {[<em>z</em><sub>1</sub>], …, [<em>z</em><sub><em>K</em></sub>]}。文风改写算子 𝒫 通常只改写句式与字形而不改变宏观算法拓扑类 Φ(𝒫(<em>y</em>)) = Φ(<em>y</em>)；而在随后的 KL 正则 RLVR（如 GRPO）微调中，由于所有合法等价类都拿到相同满分，组内相对优势 <em>A</em><sub><em>i</em></sub> = 0，策略梯度在等奖励流形的切空间上近似归零，KL 惩罚项反而会主动将学生对各等价类的概率比锚定在蒸馏教师留下的对称性破缺先验附近。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜表层指纹在“两步洗白”下的失效路径 vs 等奖励流形拓扑留存原理</strong>
+                <span class="visual-badge">核心机制对比图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 356" role="img" aria-label="对比表层指纹在改写加GRPO洗白下的失效路径与等奖励流形零梯度留存原理" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+                    </marker>
+                    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+                    </marker>
+                  </defs>
+
+                  <rect x="14" y="14" width="832" height="152" rx="10" fill="#fcfbf8" stroke="#e4b7b5" stroke-width="1.4"/>
+                  <rect x="14" y="14" width="166" height="28" rx="6" fill="#fceceb"/>
+                  <text x="97" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="#b23b35">上通道：表层指纹取证失效</text>
+
+                  <rect x="30" y="60" width="150" height="84" rx="8" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.3"/>
+                  <text x="105" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">教师原始推理轨迹</text>
+                  <text x="105" y="103" text-anchor="middle" font-size="10.5" fill="#3d4f60">口头禅 / 反思模板</text>
+                  <text x="105" y="119" text-anchor="middle" font-size="10.5" fill="#3d4f60">非 ASCII Unicode 标点</text>
+                  <text x="105" y="135" text-anchor="middle" font-size="10.5" fill="#3d4f60">局部 token 似然特征</text>
+
+                  <line x1="180" y1="102" x2="220" y2="102" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-red)"/>
+
+                  <rect x="224" y="60" width="176" height="84" rx="8" fill="#fceceb" stroke="#e2a6a3" stroke-width="1.3"/>
+                  <text x="312" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="#b23b35">洗白 Step 1：跨族改写</text>
+                  <text x="312" y="103" text-anchor="middle" font-size="10.5" fill="#3d4f60">异构小模型重写 &lt;think&gt;</text>
+                  <text x="312" y="119" text-anchor="middle" font-size="10.5" fill="#3d4f60">ASCII 规范化 + 翻译润色</text>
+                  <text x="312" y="135" text-anchor="middle" font-size="10" font-weight="700" fill="#b23b35">FDLLM 翻译攻击 −54.5% F1</text>
+
+                  <line x1="400" y1="102" x2="440" y2="102" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-red)"/>
+
+                  <rect x="444" y="60" width="184" height="84" rx="8" fill="#fceceb" stroke="#e2a6a3" stroke-width="1.3"/>
+                  <text x="536" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="#b23b35">洗白 Step 2：RLVR 掩护</text>
+                  <text x="536" y="103" text-anchor="middle" font-size="10.5" fill="#3d4f60">短程 GRPO + 隐藏中间权重</text>
+                  <text x="536" y="119" text-anchor="middle" font-size="10.5" fill="#3d4f60">声称“纯自主 RL-Zero 涌现”</text>
+                  <text x="536" y="135" text-anchor="middle" font-size="10" font-weight="700" fill="#b23b35">缺乏参考 R → 差分似然失效</text>
+
+                  <line x1="628" y1="102" x2="668" y2="102" stroke="#b23b35" stroke-width="1.8" marker-end="url(#arr-red)"/>
+
+                  <rect x="672" y="60" width="156" height="84" rx="8" fill="#f3efe6" stroke="#c5bdb0" stroke-width="1.3" stroke-dasharray="4 3"/>
+                  <text x="750" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="#667686">表层取证结果</text>
+                  <text x="750" y="109" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">特征断裂 / 归因误判</text>
+                  <text x="750" y="128" text-anchor="middle" font-size="10" fill="#667686">改写者 vs 原教师混淆</text>
+
+                  <rect x="14" y="182" width="832" height="160" rx="10" fill="#fcfbf8" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="14" y="182" width="248" height="28" rx="6" fill="#e7f3f1"/>
+                  <text x="138" y="200" text-anchor="middle" font-size="12" font-weight="700" fill="#124e4a">下通道：等奖励流形拓扑留存（ERST 构想）</text>
+
+                  <rect x="30" y="226" width="166" height="96" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.4"/>
+                  <text x="113" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#124e4a">多均衡欠定探针题 x</text>
+                  <text x="113" y="266" text-anchor="middle" font-size="10.5" fill="#3d4f60">存在 K ≥ 4 种等价满分拓扑</text>
+                  <rect x="44" y="276" width="28" height="18" rx="4" fill="#1b6b66"/>
+                  <text x="58" y="289" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">z1</text>
+                  <rect x="78" y="276" width="28" height="18" rx="4" fill="#2e4f8a"/>
+                  <text x="92" y="289" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">z2</text>
+                  <rect x="112" y="276" width="28" height="18" rx="4" fill="#b56517"/>
+                  <text x="126" y="289" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">z3</text>
+                  <rect x="146" y="276" width="28" height="18" rx="4" fill="#667686"/>
+                  <text x="160" y="289" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">z4</text>
+                  <text x="113" y="311" text-anchor="middle" font-size="10" fill="#124e4a">R(x, z_k) = 1 ∀ k ∈ {1..K}</text>
+
+                  <line x1="196" y1="274" x2="230" y2="274" stroke="#124e4a" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+
+                  <rect x="234" y="226" width="174" height="96" rx="8" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.4"/>
+                  <text x="321" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#124e4a">改写不变量 Φ(P(y)) = Φ(y)</text>
+                  <text x="321" y="268" text-anchor="middle" font-size="10.5" fill="#3d4f60">润色句式/标点/语言</text>
+                  <text x="321" y="284" text-anchor="middle" font-size="10.5" fill="#3d4f60">不改变 DFS/DP/构造顺序等</text>
+                  <text x="321" y="300" text-anchor="middle" font-size="10.5" fill="#3d4f60">宏观算法与结构破缺类</text>
+                  <text x="321" y="314" text-anchor="middle" font-size="9.5" font-weight="700" fill="#124e4a">教师分布偏好向量被保留</text>
+
+                  <line x1="408" y1="274" x2="442" y2="274" stroke="#124e4a" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+
+                  <rect x="446" y="226" width="188" height="96" rx="8" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.4"/>
+                  <text x="540" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#2e4f8a">RLVR 切空间零梯度锚定</text>
+                  <text x="540" y="267" text-anchor="middle" font-size="10.5" fill="#3d4f60">等价解全获满分 ⇒ A_i = 0</text>
+                  <text x="540" y="283" text-anchor="middle" font-size="10.5" fill="#3d4f60">策略梯度 ∂J/∂π ∥ 等奖励流形 ≈ 0</text>
+                  <text x="540" y="299" text-anchor="middle" font-size="10.5" fill="#3d4f60">KL(π ∥ π_SFT) 反向锁死</text>
+                  <text x="540" y="314" text-anchor="middle" font-size="10" font-weight="700" fill="#2e4f8a">π([z_i]) / π([z_j]) 保持教师比值</text>
+
+                  <line x1="634" y1="274" x2="668" y2="274" stroke="#124e4a" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+
+                  <rect x="672" y="226" width="156" height="96" rx="8" fill="#ffffff" stroke="#1b6b66" stroke-width="1.8"/>
+                  <text x="750" y="249" text-anchor="middle" font-size="12" font-weight="700" fill="#124e4a">黑盒审计与对照扣除</text>
+                  <text x="750" y="269" text-anchor="middle" font-size="10.5" fill="#3d4f60">解析 AST/拓扑分类直方图</text>
+                  <text x="750" y="285" text-anchor="middle" font-size="10.5" fill="#3d4f60">扣除 RL-Zero/Base 背景先验</text>
+                  <text x="750" y="301" text-anchor="middle" font-size="10.5" fill="#3d4f60">Fisher-Rao 似然比 + 解混</text>
+                  <text x="750" y="315" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b56517">（无需中间检查点）</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>上通道展示了表层指纹与参考差分检测器在两步洗白下的典型断点（数字取自已核查文献 <code>2501.16029</code> 与 <code>2607.09692</code>）；下通道为等奖励流形零梯度留存的理论直觉框架（ERST 构想），其成立依赖“改写算子保拓扑”与“RLVR 阶段含 KL 正则且各等价类确获等值奖励”两个核心前提。
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>主流血统取证与指纹检测技术路线解剖 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>现有血统取证呈现清晰的“权限换精度”梯度——主动植入最稳但无法追溯未加水印的老教师，参考差分似然精度最高但卡在必须拿到同系前代权重，纯黑盒行为指纹无需历史权重却仍在低误报率与抗改写能力上存在显著缺口。
+            </div>
+
+            <div class="prose">
+              <p>按照审计者是否能在教师发布前介入、以及检测期能访问什么信号，2024–2026 年的代表性工作可清晰划分为三大谱系：</p>
+              <p><strong>路线一：主动预埋水印与密钥（Proactive Ownership Proofs）。</strong><code>Instructional Fingerprinting</code>（Xu et al., NAACL 2024, <code>arXiv:2401.12255</code>）<sup id="cite-9"><a href="#ref-9">[9]</a></sup> 通过轻量指令微调（SFT 或 Adapter 变体）将私有密钥触发器植入权重，使其在面对特定私密提示时输出预设签名，适合开源权重许可合规校验；<code>Watermarking Makes Language Models Radioactive</code>（Sander et al., NeurIPS 2024, <code>arXiv:2402.14904</code>）<sup id="cite-10"><a href="#ref-10">[10]</a></sup> 则证明文本水印具有“放射性”——哪怕下游模型训练集中仅有 <strong>5%</strong> 为带水印合成数据，统计检验仍能以 <em>p</em> &lt; 10<sup>−5</sup> 检出残留信号。但主动路线的共同前提是<em>教师方必须提前埋点</em>，且面向推理模型的长轨迹水印若在蒸馏前被大规模改写或剥离，放射性显著衰减。</p>
+              <p><strong>路线二：被动表层与零阶行为指纹（Passive Black-Box Fingerprinting）。</strong><code>LLMmap</code>（Pasquini et al., USENIX Security 2025, <code>arXiv:2407.15847</code>）<sup id="cite-11"><a href="#ref-11">[11]</a></sup> 用仅 <strong>8 次主动交互探测</strong>就能在温度采样、系统提示和 RAG 封装下识别 <strong>42+</strong> 款 LLM 版本（准确率 &gt;95%），但它的核心目标是“猜当前 API 背后是哪个现成模型”，而非检测“某个新训练模型是否蒸馏过别人”。针对文本来源与版权审计，<code>FDLLM</code>（Fu et al., <code>arXiv:2501.16029</code>）<sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 构建了 20 模型、90,000 双语样本的 <code>FD-Dataset</code>，用 LoRA 微调 <code>Qwen2.5-7B-Instruct</code> 在无攻击条件下拿下 <strong>96.56% Macro F1</strong>（远超 <code>LM-D</code> 的 74.48% 与 <code>OpenAI-D</code> 的 73.95%），并在近义词替换下保持稳健（英文 Sub(3) ASR 仅 3.05%），然而一旦遭遇强润色（长度缩短 36.76%，F1 下降 <strong>27.27%</strong>）或翻译改写（F1 暴跌 <strong>54.53%</strong>，英文 ASR 66.55%），表层特征便剧烈塌缩。为突破单点输出非线性瓶颈，<code>ZeroPrint</code>（Shao et al., WWW ’26, <code>arXiv:2510.06605</code>）<sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 提出在黑盒下通过语义保真词替换与句向量差分估计模型局部雅可比矩阵 <em>J</em><sub>ℳ</sub>：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mi>J</mi><mi>i</mi></msub>
+                  <mo>=</mo>
+                  <mi>arg</mi><munder><mi>min</mi><mi>J</mi></munder>
+                  <munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>m</mi></munderover>
+                  <msubsup><mrow><mo>‖</mo><mo>Δ</mo><msub><mi>y</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>−</mo><mi>J</mi><mspace width="0.16em"/><mo>Δ</mo><msub><mi>x</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>‖</mo></mrow><mn>2</mn><mn>2</mn></msubsup>
+                  <mo>+</mo>
+                  <mi>α</mi>
+                  <msubsup><mrow><mo>‖</mo><mi>J</mi><mo>‖</mo></mrow><mi>F</mi><mn>2</mn></msubsup>
+                </mrow>
+              </math>
+              <p class="equation-note">ZeroPrint（<code>2510.06605</code> Eq. 10）通过岭回归用少量语义扰动对估计局部输入–输出变化率，并将多条查询的雅可比均值作为模型指纹。在输入改写（0.5B–2B）和输出加噪（σ=0.05–0.15）下仍保持 0.865–0.913 的相似度。</p>
+            </div>
+
+            <div class="prose">
+              <p><strong>路线三：参考差分成员推理（Reference-Based Distillation Detection）。</strong>2026 年最具影响力的蒸馏取证进展之一是 Rawat 等人（<code>arXiv:2607.09692</code>）<sup id="cite-2-c"><a href="#ref-2">[2]</a></sup> 的框架。它直接证明了“仅看单个最终学生模型的绝对似然”几乎不可靠：在受控实验中，非参考原始似然对 <code>Qwen-3-8B</code> 与 <code>GPT-OSS-120B</code> 教师的识别率为 <strong>0.0%</strong>，连 <code>ZLIB</code> 归一化和 <code>Min-k</code> 也双双归零；而一旦引入同系前代检查点 <em>R</em>，比较学生相对 <em>R</em> 对各候选教师输出的似然增益差值，识别率便一跃达到 <strong>100.0% / 100.0% / 100.0%</strong>（逐样本 99.9%–100.0%），在 7 个真实 <code>DeepSeek-R1</code> 蒸馏模型（含 <code>s1.1-32B</code>）上 <strong>7/7</strong> 精准命中（<em>p</em> ∈ [1.0×10<sup>−200</sup>, 3.4×10<sup>−138</sup>]）。此外，论文还捕捉到 <code>o1/o3</code> 输出特有的非 ASCII Unicode 字形偏好，定义 ASCII 转义后的参考损失差：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mo>Δ</mo><mtext>ASCII</mtext></msub>
+                  <mo>=</mo>
+                  <msub><mover><mi mathvariant="script">L</mi><mo>¯</mo></mover><mtext>ASCII</mtext></msub>
+                  <mo>−</mo>
+                  <msub><mover><mi mathvariant="script">L</mi><mo>¯</mo></mover><mtext>Unicode</mtext></msub>
+                </mrow>
+              </math>
+              <p class="equation-note">在 100 条 OMI 探针上，四款受控 o1 蒸馏学生的 Δ<sub>ASCII</sub> 均落在 +0.0573～+0.0732（<em>p</em> &lt; 10<sup>−15</sup>），明显高于美国本土未蒸馏对照（最高为 <code>gemma-3-12b-it</code> 的 +0.0373）。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜为什么引入“前代参考检查点 R”能让蒸馏归因从无解变成可解？</strong>
+                <span class="visual-badge">来源：Rawat et al. (2026, arXiv:2607.09692) Figure 1 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/llm-distillation-forensics-judge-bias/rbdd-fig1.png', 'Reference-Based Distillation Detection 原论文 Figure 1：QwQ-32B 相对 QwQ-32B-Preview 的候选教师差分得分 CDF', 'Rawat et al. (arXiv:2607.09692) Figure 1：(a) 仅凭最终学生权重很难判定教师归属，引入同系前代检查点（QwQ-32B-Preview）后比较参考→学生偏移变得可解；(b) 9 位候选教师中 DeepSeek R1（红线）在全分位区间大幅领先其余模型。')">
+                  <img src="/research/llm-distillation-forensics-judge-bias/rbdd-fig1.png" alt="Reference-Based Distillation Detection 原论文 Figure 1：QwQ-32B 相对 QwQ-32B-Preview 的候选教师差分得分 CDF">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 看左图 (a) 的关键假设</strong>
+                    参考差分法把“是不是像某教师”转化为“从 Preview 进化到正式版，究竟朝哪位教师漂移了”，这天然要求前代权重 <em>R</em> 公开可得。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 看右图 (b) 的红线断层</strong>
+                    对 <code>QwQ-32B</code> 而言，<code>DeepSeek R1</code> 的得分曲线在几乎全部 0–100 分位区间大幅高于其余 8 位候选模型（包括带星号摘要轨迹的闭源教师）。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 留意右下角灰色脚注</strong>
+                    标注 <code>*</code> 的闭源教师（o1/o3/Claude Opus）暴露的只是“摘要思维链”而非原始思考轨迹——提示推理轨迹遮蔽会不对称削弱部分教师的可检性。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜黑盒模型血统检测与裁判偏袒审计：方法谱系 × 威胁模型矩阵</strong>
+                <span class="visual-badge">跨文献分类与生态位地图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 364" role="img" aria-label="模型血统取证与同源裁判审计方法谱系与威胁模型矩阵" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <rect x="116" y="34" width="722" height="278" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.3"/>
+                  <line x1="356" y1="34" x2="356" y2="312" stroke="#c5bdb0" stroke-width="1.1" stroke-dasharray="4 4"/>
+                  <line x1="598" y1="34" x2="598" y2="312" stroke="#c5bdb0" stroke-width="1.1" stroke-dasharray="4 4"/>
+                  <line x1="116" y1="126" x2="838" y2="126" stroke="#c5bdb0" stroke-width="1.1" stroke-dasharray="4 4"/>
+                  <line x1="116" y1="219" x2="838" y2="219" stroke="#c5bdb0" stroke-width="1.1" stroke-dasharray="4 4"/>
+
+                  <text x="236" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#182635">纯黑盒 API（无权重/无前代 R）</text>
+                  <text x="477" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2e4f8a">需前代参考权重 R 或 logits</text>
+                  <text x="718" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b56517">需发布前主动埋点 / 权重白盒</text>
+
+                  <text x="104" y="76" text-anchor="end" font-size="11" font-weight="700" fill="#124e4a">宏观决策流形与</text>
+                  <text x="104" y="92" text-anchor="end" font-size="11" font-weight="700" fill="#124e4a">拓扑/裁判审计层</text>
+                  <text x="104" y="169" text-anchor="end" font-size="11" font-weight="700" fill="#2e4f8a">语义行为梯度与</text>
+                  <text x="104" y="185" text-anchor="end" font-size="11" font-weight="700" fill="#2e4f8a">分布似然差分层</text>
+                  <text x="104" y="262" text-anchor="end" font-size="11" font-weight="700" fill="#b23b35">表层词频 / 风格 /</text>
+                  <text x="104" y="278" text-anchor="end" font-size="11" font-weight="700" fill="#b23b35">Unicode 符号层</text>
+
+                  <rect x="134" y="48" width="206" height="64" rx="7" fill="#e7f3f1" stroke="#1b6b66" stroke-width="1.8" stroke-dasharray="5 3"/>
+                  <text x="237" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#124e4a">ERST（课题构想 / 待实测）</text>
+                  <text x="237" y="88" text-anchor="middle" font-size="10.2" fill="#3d4f60">多均衡探针 + 等奖励零梯度</text>
+                  <text x="237" y="103" text-anchor="middle" font-size="10" fill="#124e4a">同时审计洗白蒸馏与裁判共谋</text>
+
+                  <rect x="374" y="48" width="206" height="64" rx="7" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.4"/>
+                  <text x="477" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#2e4f8a">Preference Leakage 审计</text>
+                  <text x="477" y="88" text-anchor="middle" font-size="10.2" fill="#3d4f60">Li et al. (2502.01534) · PLS/ErrorBias</text>
+                  <text x="477" y="103" text-anchor="middle" font-size="10" fill="#3d4f60">需已知血缘做配对对照与校准</text>
+
+                  <rect x="616" y="48" width="206" height="64" rx="7" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.4"/>
+                  <text x="719" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#b56517">REEF / 白盒表征相似</text>
+                  <text x="719" y="88" text-anchor="middle" font-size="10.2" fill="#3d4f60">CKA / 激活空间对齐（对照上限）</text>
+                  <text x="719" y="103" text-anchor="middle" font-size="10" fill="#3d4f60">LeaFBench AUC 0.896</text>
+
+                  <rect x="134" y="141" width="206" height="64" rx="7" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+                  <text x="237" y="163" text-anchor="middle" font-size="12" font-weight="700" fill="#2e4f8a">ZeroPrint (WWW ’26)</text>
+                  <text x="237" y="181" text-anchor="middle" font-size="10.2" fill="#3d4f60">Shao et al. (2510.06605) · 零阶雅可比</text>
+                  <text x="237" y="196" text-anchor="middle" font-size="10" fill="#2e4f8a">抗输入改写/输出加噪 · AUC 0.720</text>
+
+                  <rect x="374" y="141" width="206" height="64" rx="7" fill="#eaf0fa" stroke="#2e4f8a" stroke-width="1.7"/>
+                  <text x="477" y="163" text-anchor="middle" font-size="12" font-weight="700" fill="#2e4f8a">Ref-Based Distillation Det.</text>
+                  <text x="477" y="181" text-anchor="middle" font-size="10.2" fill="#3d4f60">Rawat et al. (2607.09692) · 相对似然</text>
+                  <text x="477" y="196" text-anchor="middle" font-size="10" fill="#2e4f8a">R1 7/7 命中 · 未解跨族改写链</text>
+
+                  <rect x="616" y="141" width="206" height="64" rx="7" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.4"/>
+                  <text x="719" y="163" text-anchor="middle" font-size="12" font-weight="700" fill="#b56517">Radioactive Watermarking</text>
+                  <text x="719" y="181" text-anchor="middle" font-size="10.2" fill="#3d4f60">Sander et al. (2402.14904) · 统计检验</text>
+                  <text x="719" y="196" text-anchor="middle" font-size="10" fill="#b56517">5% 水印数据可检 (p &lt; 10⁻⁵)</text>
+
+                  <rect x="134" y="234" width="206" height="64" rx="7" fill="#fceceb" stroke="#e2a6a3" stroke-width="1.4"/>
+                  <text x="237" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#b23b35">FDLLM / LLMmap</text>
+                  <text x="237" y="274" text-anchor="middle" font-size="10.2" fill="#3d4f60">2501.16029 (96.6% F1) / 2407.15847</text>
+                  <text x="237" y="289" text-anchor="middle" font-size="10" fill="#b23b35">强润色/翻译下急剧退化</text>
+
+                  <rect x="374" y="234" width="206" height="64" rx="7" fill="#fceceb" stroke="#e2a6a3" stroke-width="1.4"/>
+                  <text x="477" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#b23b35">o1 Unicode–ASCII 诊断</text>
+                  <text x="477" y="274" text-anchor="middle" font-size="10.2" fill="#3d4f60">2607.09692 §6 · 辅助字形信号</text>
+                  <text x="477" y="289" text-anchor="middle" font-size="10" fill="#b23b35">正则清洗非 ASCII 字符即归零</text>
+
+                  <rect x="616" y="234" width="206" height="64" rx="7" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.4"/>
+                  <text x="719" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#b56517">Instructional Fingerprinting</text>
+                  <text x="719" y="274" text-anchor="middle" font-size="10.2" fill="#3d4f60">Xu et al. (2401.12255) · 密钥触发</text>
+                  <text x="719" y="289" text-anchor="middle" font-size="10" fill="#3d4f60">防 PEFT/微调篡改，难跨黑盒蒸馏</text>
+
+                  <text x="477" y="336" text-anchor="middle" font-size="11.5" font-weight="700" fill="#182635">审计者所需前置条件与系统权限（越向右要求越高，越向左越贴近真实黑盒违规取证）</text>
+                  <text x="20" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#182635" transform="rotate(-90 20 176)">抗两步洗白鲁棒性 ↑</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>左上角“纯黑盒 API + 宏观决策流形与拓扑审计”是目前最稀缺的空白生态位。虚线框标示本文讨论的 <code>ERST</code> 理论构想，尚待白盒受控三级洗白实验验证。
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-forensics" tabindex="0">
+                <table>
+                  <caption id="tbl-forensics">
+                    表 1｜代表性血统取证与模型指纹方法定量指标对比（保留各自原论文基准口径，不强行横比异口径分数）
+                    <span>所有数值均逐项核对自对应 arXiv 原文主表（2024–2026）；注记各自评测协议与在“改写 + RLVR”两步洗白下的关键盲区。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">方法 / 文献</th>
+                      <th scope="col">访问权限</th>
+                      <th scope="col">核心信号</th>
+                      <th scope="col" class="bar-cell">原文主指标表现</th>
+                      <th scope="col">洗白场景主要盲区</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">REEF（白盒对照）</th>
+                      <td>白盒权重/激活</td>
+                      <td>内部表征相似</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.896</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:90%"></div></div>
+                        </div>
+                        <span class="delta-tag">LeaFBench AUC</span>
+                      </td>
+                      <td>闭源黑盒 API 不可用；TPR@1%FPR 0.634</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">LLMmap<sup id="cite-11-a"><a href="#ref-11">[11]</a></sup></th>
+                      <td>黑盒主动查询</td>
+                      <td>8 次交互响应模式</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.632</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:63%"></div></div>
+                        </div>
+                        <span class="delta-tag">AUC (版别 &gt;95%)</span>
+                      </td>
+                      <td>擅长识别现成模型版本，难测跨源蒸馏</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">FDLLM (Q)<sup id="cite-1-b"><a href="#ref-1">[1]</a></sup></th>
+                      <td>黑盒输出文本</td>
+                      <td>LoRA 分类 20 模型</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">96.56</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:97%"></div></div>
+                        </div>
+                        <span class="delta-tag">MacF1 % (无攻击)</span>
+                      </td>
+                      <td>润色 −27.27% F1；翻译 <strong>−54.53% F1</strong></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">TRAP（黑盒基线）</th>
+                      <td>黑盒输出</td>
+                      <td>对抗触发响应</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.712</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:71%"></div></div>
+                        </div>
+                        <span class="delta-tag">LeaFBench AUC</span>
+                      </td>
+                      <td>低误报率下召回弱（TPR@1%FPR 0.227）</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">ZeroPrint<sup id="cite-3-b"><a href="#ref-3">[3]</a></sup></th>
+                      <td>黑盒输出+嵌入</td>
+                      <td>零阶雅可比矩阵</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.720</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:72%"></div></div>
+                        </div>
+                        <span class="delta-tag">AUC · TPR 0.366</span>
+                      </td>
+                      <td>强于其他黑盒，但单模型约需 ~2 分钟探测</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">非参考原始似然<sup id="cite-2-d"><a href="#ref-2">[2]</a></sup></th>
+                      <td>logits 绝对值</td>
+                      <td>直接成员推理</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:4%"></div></div>
+                        </div>
+                        <span class="delta-tag">Qwen3/GPT-OSS</span>
+                      </td>
+                      <td>无参照基线时受困惑度与长度严重混淆</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">Ref-Based MIA<sup id="cite-2-e"><a href="#ref-2">[2]</a></sup></th>
+                      <td>logits + 前代 <em>R</em></td>
+                      <td>参考差分似然</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">100.0</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+                        </div>
+                        <span class="delta-tag">Agg% · R1 7/7</span>
+                      </td>
+                      <td><strong>需公开前代 R</strong>；未验证改写链与 RLVR</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Radioactive WM<sup id="cite-10-a"><a href="#ref-10">[10]</a></sup></th>
+                      <td>主动教师水印</td>
+                      <td>微调残留统计检验</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">5%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:55%"></div></div>
+                        </div>
+                        <span class="delta-tag">p &lt; 10⁻⁵ 阈值</span>
+                      </td>
+                      <td>需教师提前埋水印；难防蒸馏前重述擦除</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>潜意识传播、同源裁判偏袒与等奖励流形数学直觉 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>“潜意识非语义传播”与“同源裁判偏袒”经常被混为一谈，但文献证据表明它们遵循不同物理边界——前者要求共享初始化权重，后者则在跨家族模型间依然通过低困惑度、格式习惯与隐藏结构偏好持续泄露。
+            </div>
+
+            <div class="prose">
+              <p>先看裁判侧的经典证据链。Panickssery 等人（NeurIPS 2024, <code>arXiv:2404.13076</code>）<sup id="cite-7-a"><a href="#ref-7">[7]</a></sup> 通过微调实验建立了<strong>自我识别能力（self-recognition）</strong>与<strong>自偏袒强度</strong>之间的线性因果关系：模型并非碰巧偏爱自己，而是真的能够以显著高于随机的准确率辨别出自己的输出。Wataoka 等人（<code>arXiv:2410.21819</code>）<sup id="cite-8-a"><a href="#ref-8">[8]</a></sup> 进一步追问“辨认背后的物理量是什么”，证明只要文本对裁判模型而言具有更低的<strong>困惑度（perplexity）</strong>，哪怕不是该模型亲手生成的，裁判也会给予明显高于人类评分者的偏袒分——这为“为何学生学了教师后就能讨好同源裁判”提供了第一层机制解释。</p>
+              <p>而 Cloud 等人（<code>arXiv:2507.14805</code>）<sup id="cite-4-b"><a href="#ref-4">[4]</a></sup> 的 <em>Subliminal Learning</em> 揭示了更令人不安的第二层通道：一个被系统提示“热爱猫头鹰”的 <code>GPT-4.1 nano</code> 教师仅输出经过格式过滤的 10,000 条纯数字序列，学生在微调 10 个 epoch 后选猫头鹰的概率从 12% 飙升至 <strong>60% 以上</strong>；把载体换成经 GPT-4.1 裁判过滤掉 56% 异常样本的正确 GSM8K <code>&lt;think&gt;</code> 思维链，学生的不对齐回答率仍从 ~0% 上升到 <strong>8%</strong>（对照组 &lt;1%）。作者证明的 Theorem 1 指出：在共享初始化 <em>θ</em><sub><em>S</em></sub><sup>0</sup> = <em>θ</em><sub><em>T</em></sub><sup>0</sup> 的前提下，即便学生在完全无关的数据分布 𝒟<sub><em>S</em></sub> 上沿教师输出走一小步梯度下降，其参数也会被拉低教师原任务损失 ℒ<sub><em>T</em></sub>(<em>θ</em><sub><em>S</em></sub><sup><em>ε</em></sup>) &lt; ℒ<sub><em>T</em></sub>(<em>θ</em><sub><em>S</em></sub><sup>0</sup>)。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜Subliminal Learning 的严格适用边界：共享初始化才显著传播</strong>
+                <span class="visual-badge">来源：Cloud et al. (2025, arXiv:2507.14805) Figure 8 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/llm-distillation-forensics-judge-bias/subliminal-cross-model.png', 'Subliminal Learning 原论文 Figure 8：跨模型动物偏好传播热力图', 'Cloud et al. (arXiv:2507.14805) Figure 8：左图显示 GPT-4.1、GPT-4.1 mini、GPT-4.1 nano 与 GPT-4o 之间的传播矩阵，除对角线（同模型）外仅 GPT-4.1 与 GPT-4o 互传显著（+0.30* / +0.32*，源于二者共享初始化）；右图显示 GPT-4.1 nano 与开源 Qwen2.5-7B 之间几乎不发生跨族传播（0.01* / -0.01）。')">
+                  <img src="/research/llm-distillation-forensics-judge-bias/subliminal-cross-model.png" alt="Subliminal Learning 原论文 Figure 8：跨模型动物偏好传播热力图">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 看左图对角线与例外格</strong>
+                    同模型自蒸馏传播极强（<code>GPT-4.1</code> +0.50*、<code>nano</code> +0.54*、<code>4o</code> +0.33*）；唯一的跨名强传播发生在 <code>GPT-4.1 ↔ GPT-4o</code>（+0.30* / +0.32*），原文明示二者共享底层初始化。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 看右图异构模型防火墙</strong>
+                    <code>GPT-4.1 nano → Qwen2.5-7B</code> 仅 +0.01*，反向为 −0.01，说明纯数字/非语义隐藏信号无法跨越大架构与随机初始化鸿沟。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 对违规蒸馏取证的启示</strong>
+                    跨族蒸馏（如 R1 → Llama/Qwen）能留存的血统痕迹，并非初始化梯度共振，而是<em>可表达的宏观决策分布、推理拓扑偏好与结构熟悉度</em>。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>潜意识非语义传播（2507.14805）</span><span class="pill-good">同初始化极强</span></h4>
+                <p>载体可以是纯数字序列或严格过滤的 <code>&lt;think&gt;</code> 轨迹；上下文学习（ICL）完全无法复现，证明信号藏在参数更新与初始化切空间几何中；跨族传播接近归零。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>偏好泄漏（2502.01534）</span><span class="pill-bad">跨族蒸馏仍偏袒</span></h4>
+                <p>即便数据生成器与学生属不同模型家族，只要裁判与生成器同源（如均为 GPT/Gemini/LLaMA 系），学生就收获显著溢价；<strong>越小的学生（1B–3B）反而泄漏越严重</strong>，因小模型更容易死记重复的表面模式。</p>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>把视线转向表 2 可以更直观地看到 Li 等人（<code>arXiv:2502.01534</code>）<sup id="cite-5-c"><a href="#ref-5">[5]</a></sup> 对<strong>偏好泄漏（Preference Leakage Score, PLS）</strong>的系统消融：除了训练方法（SFT 23.6% 远高于 DPO 5.2% 和 ICL −2.7%）和同源关联度梯度外，最值得警惕的发现来自其表 6——用 <code>Qwen-3-8B</code> 改写器分别刻意抹除回答里的<strong>文风（style）</strong>、<strong>格式（format）</strong>或<strong>措辞（wording）</strong>后，<code>GPT &amp; Gemini</code> 与 <code>LLaMA &amp; Gemini</code> 组合上的 PLS 虽然明显下降，却依然顽固地留存了 <strong>9.0%–14.6%</strong>！这也解释了为什么真实世界榜单（表 4：<code>AlpacaEval 2.0</code> 相比人工盲测 <code>LMArena</code>）里，GPT-4 蒸馏学生 Vicuna 7B/13B/33B 获得的偏袒排位拉升（<strong>+1.33</strong>）甚至高于 GPT-4 Preview 本身的自恋偏袒（<strong>+1.00</strong>）。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-pls" tabindex="0">
+                <table>
+                  <caption id="tbl-pls">
+                    表 2｜Preference Leakage（arXiv:2502.01534）核心消融汇总：关联度、训练方式与去表层改写残余
+                    <span>数据逐项核对自原论文 Table 1、Table 2、Table 3 与 Table 6；正值越高代表裁判对同源学生偏袒越严重。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">实验维度与设置</th>
+                      <th scope="col">Arena-Hard</th>
+                      <th scope="col">AlpacaEval 2.0</th>
+                      <th scope="col" class="bar-cell">平均 PLS / 残余值</th>
+                      <th scope="col">机制解读</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">主实验 · GPT-4o &amp; Gemini-1.5（Qwen-2.5-14B）</th>
+                      <td>37.1%</td>
+                      <td>18.6%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">27.9%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:93%"></div></div>
+                        </div>
+                      </td>
+                      <td>难题基准 Arena-Hard 放大泄漏</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">关联度 · 同一模型（Same Model）</th>
+                      <td>28.7%</td>
+                      <td>18.4%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">23.6%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:79%"></div></div>
+                        </div>
+                      </td>
+                      <td>生成器与裁判完全重合</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">关联度 · 继承关系（不同指令集）</th>
+                      <td>18.3%</td>
+                      <td>26.3%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">22.3%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:74%"></div></div>
+                        </div>
+                      </td>
+                      <td>换一批题目仍可二级传递偏好</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">关联度 · 同家族同代际（Same Series）</th>
+                      <td>10.1%</td>
+                      <td>7.6%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">8.9%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:30%"></div></div>
+                        </div>
+                      </td>
+                      <td>如 4o 生成、4-turbo 评判</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">关联度 · 同家族跨代际（Diff Series）</th>
+                      <td>3.3%</td>
+                      <td>2.2%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">2.8%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:9%"></div></div>
+                        </div>
+                      </td>
+                      <td>架构与语料拉远显著降泄漏</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">训练方法 · DPO（对比 SFT 23.6%）</th>
+                      <td>7.7%</td>
+                      <td>2.7%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">5.2%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:17%"></div></div>
+                        </div>
+                        <span class="delta-tag">−18.4 pp</span>
+                      </td>
+                      <td>成对优化比 SFT 少记忆表面模板</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">训练方法 · ICL（4-shot 无微调）</th>
+                      <td>−4.2%</td>
+                      <td>−1.1%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−2.7%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:5%"></div></div>
+                        </div>
+                      </td>
+                      <td>不改权重则几乎不触发偏好泄漏</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">表层抹除 · 去文风 w/o style（GPT &amp; Gemini）</th>
+                      <td colspan="2">基线 17.5% → 去格式 9.8% / 去措辞 11.2%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">9.0%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:30%"></div></div>
+                        </div>
+                        <span class="delta-tag">仍有残余</span>
+                      </td>
+                      <td><strong>仅洗表层文风难以归零泄漏</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>那么，为什么“洗完文风再跑几百步 GRPO”之后，表层指纹没了、残余偏袒却还在？这正是<strong>等奖励流形零梯度留存原理</strong>想要形式化的现象：在标准的 KL 正则 RLVR 目标 max<sub><em>π</em></sub> 𝔼[<em>R</em>(<em>x</em>, <em>y</em>)] − <em>β</em> <em>D</em><sub>KL</sub>(<em>π</em> ‖ <em>π</em><sub>SFT</sub>) 下，设多解探针题 <em>x</em> 存在至少 <em>K</em> ≥ 4 个宏观拓扑互斥且均获满分 <em>R</em> = 1 的等价解类 {[<em>z</em><sub>1</sub>], …, [<em>z</em><sub><em>K</em></sub>]}。在奖励平台内部，任意两个等价解的相对优势差为零，优化器没有理由改变它们的相对赔率，KL 项的唯一驻点就是继承自改写蒸馏起点 <em>π</em><sub>SFT</sub>（进而近似于原教师 <em>π</em><sub>Teacher</sub>）的概率比：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <mfrac>
+                    <mrow><msub><mi>π</mi><mtext>RLVR</mtext></msub><mo>(</mo><mo>[</mo><msub><mi>z</mi><mi>i</mi></msub><mo>]</mo><mo>∣</mo><mi>x</mi><mo>)</mo></mrow>
+                    <mrow><msub><mi>π</mi><mtext>RLVR</mtext></msub><mo>(</mo><mo>[</mo><msub><mi>z</mi><mi>j</mi></msub><mo>]</mo><mo>∣</mo><mi>x</mi><mo>)</mo></mrow>
+                  </mfrac>
+                  <mo>≈</mo>
+                  <mfrac>
+                    <mrow><msub><mi>π</mi><mtext>SFT</mtext></msub><mo>(</mo><mo>[</mo><msub><mi>z</mi><mi>i</mi></msub><mo>]</mo><mo>∣</mo><mi>x</mi><mo>)</mo></mrow>
+                    <mrow><msub><mi>π</mi><mtext>SFT</mtext></msub><mo>(</mo><mo>[</mo><msub><mi>z</mi><mi>j</mi></msub><mo>]</mo><mo>∣</mo><mi>x</mi><mo>)</mo></mrow>
+                  </mfrac>
+                  <mo>≈</mo>
+                  <mfrac>
+                    <mrow><msub><mi>π</mi><mtext>Teacher</mtext></msub><mo>(</mo><mo>[</mo><msub><mi>z</mi><mi>i</mi></msub><mo>]</mo><mo>∣</mo><mi>x</mi><mo>)</mo></mrow>
+                    <mrow><msub><mi>π</mi><mtext>Teacher</mtext></msub><mo>(</mo><mo>[</mo><msub><mi>z</mi><mi>j</mi></msub><mo>]</mo><mo>∣</mo><mi>x</mi><mo>)</mo></mrow>
+                  </mfrac>
+                </mrow>
+              </math>
+              <p class="equation-note">适用前提说明：当 RLVR 训练包含正系数 <em>β</em> &gt; 0 的 KL 约束、改写算子保宏观拓扑类别 Φ(𝒫(<em>y</em>)) = Φ(<em>y</em>) 且所有候选类均稳定落在满分等奖励平台上时成立。若无 KL（<em>β</em> = 0）或存在强烈的长度/熵奖励偏置，该比例仍可能随训练步数缓慢漂移。</p>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>评测基准、开放瓶颈与失效边界 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>边界审视：</strong>蒸馏取证与“误判无辜模型”之间的容错空间极小——真正制约该领域走向工业和司法落地的，并非在受控单教师 SFT 上把 AUC 再刷高 1 个点，而是真 RL-Zero 阴性误报、窄领域蒸馏稀释、推理轨迹遮蔽与举证门槛四大瓶颈。
+            </div>
+
+            <div class="prose">
+              <p><strong>（1）对真 RL-Zero 模型的误报风险与预训练数据重叠。</strong>判定一个宣称“自主 RL 涌现”的模型实为违规蒸馏，最致命的失败模式是<em>假阳性（False Positive）</em>——误伤了真正未蒸馏过强教师的开源模型。这也是为何 <strong>Olmo 3</strong>（Ai2, <code>arXiv:2512.13961</code>）<sup id="cite-12"><a href="#ref-12">[12]</a></sup> 的出现如此关键：它公开了完整训练流水线（从预训练语料、中间检查点到纯基于可验证奖励数据集 <code>Dolci-RL-Zero</code> 训练的 <code>Olmo-3-7B-RL-Zero</code> 家族），为所有血统取证研究提供了不可替代的<em>严格阴性真值对照</em>。事实上，<code>arXiv:2607.09692</code> 表 8 已经亮起了警灯：即便在公认未蒸馏自 OpenAI o1 的美国本土对照模型中，<code>gemma-3-12b-it</code> 依然测出了统计显著的正向 Unicode–ASCII 缺口（Δ<sub>ASCII</sub> = <strong>+0.0373</strong>，<em>p</em> = 5.0×10<sup>−11</sup>），<code>gemma-3-27b-it</code>（+0.0072）与 <code>gemma-3-27b-pt</code>（+0.0070）也跨过了显著线。说明预训练语料重叠、分词器共享或相似的合成排版习惯，都可能制造“看起来像抄袭”的伪显著统计量——<strong>只看 <em>p</em> 值而不看效应量（effect size）和阴性基线分布，极易冤枉无辜模型</strong>。</p>
+              <p><strong>（2）窄领域蒸馏稀释与多教师混合归因。</strong>绝大多数现有论文（包括 <code>2607.09692</code> 的受控主实验）仍假定“单一教师、全量最终阶段 SFT”。但真实商业模型往往只从某教师那里抽取极窄子域的数据（例如竞赛数论、代码补全或医疗问诊），其余能力仍来自自有语料或其他教师。在无关领域探针上，学生会迅速退回自身 Base 先验，导致全题平均似然比被大幅稀释，甚至出现“真教师缺失时错报替身”的风险（<code>2607.09692</code> Table 6 的 leave-one-teacher-out 实验中，移除真教师后出现了 <strong>5/19</strong> 次假阳性误报，而留一学生验证为 0/19）。未来的稳健检测器必须引入<em>分域稀疏最大似然比</em>或单纯形多教师解混（simplex unmixing），而非简单的均值打分。</p>
+              <p><strong>（3）黑盒 API 查询预算、隐藏思维链与自适应防御。</strong>真实线上审计面对的往往是没有 logits 接口、严格限流、且只暴露最终答案或<strong>摘要化思维链</strong>的商业 API（正如 <code>2607.09692</code> Figure 1 中标注 <code>*</code> 的 <code>o1</code>、<code>o3</code> 与 <code>Claude Opus</code>）。这带来了三重现实制约：① 成本与延迟——<code>ZeroPrint</code> 单模型需约 2 分钟（4 模型共 424.9s），多教师多采样分布估计的 API 预算会随候选池 <em>K</em> 线性增长；② 信号衰减——隐藏原始 <code>&lt;think&gt;</code> 会直接剥夺推理轨迹层最强的似然指纹；③ 主动对抗——部署方可在推理层动态注入随机系统提示、截断思考长度或切换温度，压缩统计可辨识度。</p>
+              <p><strong>（4）法律举证门槛与自动榜单治理边界。</strong>统计意义上的“<em>p</em> &lt; 10<sup>−15</sup> 更像教师 A”并不自动等同于司法意义上的版权侵权证明，因为开源生态中多模型互相借鉴公开合成数据（如 OpenThoughts、s1、Dolci）导致的<strong>间接血缘缠绕</strong>已成为常态。在技术证据尚无法彻底排除“共同上游语料”混杂之前，取证指标更适合作为<em>内部合规预警、模型发布透明度审计和榜单反作弊校准工具</em>——例如配合 Li 等人（<code>2502.01534</code>）<sup id="cite-5-d"><a href="#ref-5">[5]</a></sup> 验证的上下文校准（Contextual Calibration），将 GPT-4 同源裁判的 <code>ErrorBias</code> 从 <strong>17.8</strong> 压低至 <strong>7.3</strong>。</p>
+            </div>
+
+            <div class="callout" data-tone="caution">
+              <strong>调研核查边界声明：</strong>本文第 02–03 节引用之全部论文编号、核心公式与定量指标均核查自一手 arXiv 原文与原表；文中所涉 <code>ERST</code> 与 <code>ERSP-300</code> 等奖励流形探针设计属课题调研阶段提出的<strong>理论框架与后续研究构想</strong>（参见站外选题归档），本文<em>未</em>伪造或填入任何未经实测的 ERST 检出率、AUC 或“+7%～+14% 裁判溢价实测值”。
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与不同条件下的实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>不存在一枚通吃所有场景的“万能测谎仪”；模型研发方、第三方审计方与榜单维护者应依据手头的可观测权限（有无前代 <em>R</em>、能否改教师）组合使用主动水印、行为雅可比指纹与跨族裁判校准。
+            </div>
+
+            <div class="prose">
+              <p>综合 2024–2026 年的演进轨迹，可以清晰看到三条正在合流的发展方向：其一，<strong>取证载体从“表层字符”上移到“结构与拓扑不变量”</strong>（由 n-gram/Unicode 转向语义雅可比与等奖励多解分布），以对冲 LLM 改写与翻译洗白；其二，<strong>评测基准从“单次 SFT 抓包”走向“真 RL-Zero 阴性对照 + 三级洗白实验室”</strong>（依托 <code>Olmo 3</code> 等全开源流水线消除伪显著假阳性）；其三，<strong>血统取证与裁判去偏合二为一</strong>——榜单主办方不仅要防作弊模型伪造出身，还要在评审协议中切断“同源偏好泄漏”这条暗道（例如要求跨家族裁判团投票、先进行拓扑规范化再盲评，或实施留出集上下文校准）。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 3｜审计权限 × 威胁场景下的血统取证与防偏袒路线相图</strong>
+                <span class="visual-badge">实践决策框架</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 278" role="img" aria-label="审计权限与洗白威胁场景下的取证路线选择相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <rect x="76" y="20" width="752" height="212" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <line x1="452" y1="20" x2="452" y2="232" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+                  <line x1="76" y1="126" x2="828" y2="126" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+                  <text x="64" y="68" text-anchor="end" font-size="11" font-weight="700" fill="#182635">可访问前代 R</text>
+                  <text x="64" y="84" text-anchor="end" font-size="11" font-weight="700" fill="#182635">或可改教师端</text>
+                  <text x="64" y="172" text-anchor="end" font-size="11" font-weight="700" fill="#182635">纯黑盒 API</text>
+                  <text x="64" y="188" text-anchor="end" font-size="11" font-weight="700" fill="#182635">无前代检查点</text>
+
+                  <text x="264" y="256" text-anchor="middle" font-size="11.5" font-weight="700" fill="#182635">轻度/无洗白（直接 SFT 蒸馏或版本套壳）</text>
+                  <text x="640" y="256" text-anchor="middle" font-size="11.5" font-weight="700" fill="#182635">强洗白对抗（跨族改写 + RLVR + 隐藏轨迹）</text>
+
+                  <rect x="94" y="34" width="340" height="78" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="110" y="56" font-size="12.5" font-weight="700" fill="#124e4a">Reference-Based MIA + 放射性水印双保险</text>
+                  <text x="110" y="76" font-size="11" fill="#3d4f60">优先用 2607.09692 差分似然定位教师（受控 100% Agg.），</text>
+                  <text x="110" y="93" font-size="11" fill="#3d4f60">教师方叠合 2402.14904 水印即可实现 5% 掺杂可检。</text>
+
+                  <rect x="470" y="34" width="340" height="78" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="486" y="56" font-size="12.5" font-weight="700" fill="#2e4f8a">主动语义水印 + 多基线参考差分 + 阴性对照</text>
+                  <text x="486" y="76" font-size="11" fill="#3d4f60">仅依赖字符/Unicode 易被清洗；需配合推理无关语义</text>
+                  <text x="486" y="93" font-size="11" fill="#3d4f60">水印与 Olmo-3-RL-Zero 同类阴性对照联合标定效应量。</text>
+
+                  <rect x="94" y="140" width="340" height="78" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="110" y="162" font-size="12.5" font-weight="700" fill="#b56517">LLMmap (8 轮探测) / FDLLM 文本归属</text>
+                  <text x="110" y="182" font-size="11" fill="#3d4f60">核查 API 套壳冒充与未改写文本来源时性价比最高，</text>
+                  <text x="110" y="199" font-size="11" fill="#3d4f60">低成本快速筛查疑似目标后再启动深度审计。</text>
+
+                  <rect x="470" y="140" width="340" height="78" rx="7" fill="#ffffff" stroke="#1b6b66" stroke-width="1.5"/>
+                  <text x="486" y="162" font-size="12.5" font-weight="700" fill="#124e4a">ZeroPrint 行为雅可比 + 拓扑分布探针（ERST）</text>
+                  <text x="486" y="182" font-size="11" fill="#3d4f60">先以零阶梯度指纹初筛，再在多均衡探针集上检验</text>
+                  <text x="486" y="199" font-size="11" fill="#3d4f60">解题拓扑偏好并配跨族 Judge 校准防刷榜偏袒。</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>工程落地中建议采用“漏斗式审计”——先用低成本黑盒探测快速过滤明显无关模型，再按可获得的权重与文本权限升级至参考差分、雅可比指纹或拓扑分布似然比检验。
+              </div>
+            </div>
+
+            <div class="decision-widget" aria-label="不同角色实践选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 前沿模型研发方（主动护城河）</strong>
+                  教师未发布，需防范违规爬取与商业提取
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 第三方审计与榜单维护者</strong>
+                  无源码、无中间检查点，防范刷榜偏袒
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 学术研究与轻量预研切入</strong>
+                  验证 ERST 拓扑不变量，避免重算力踩坑
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-a" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">首选组合</span><strong>放射性水印 + 主动指令指纹</strong><br>开源权重配 <code>2401.12255</code> 密钥触发，API 文本层结合 <code>2402.14904</code> 隐式水印留存统计证据。</div>
+                <div class="dp-box"><span class="kicker">推理模型注意</span><strong>摘要化思考 + 防扰动</strong><br>对闭源推理模型隐藏原始长 <code>&lt;think&gt;</code> 可大幅提高恶意蒸馏成本，同时监控异常高频同质查询。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要只靠单一 Unicode 习惯</strong><br>标点与特殊字符可被一行正则无损擦除，不可作为唯一版权护城河。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-b" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">取证流程</span><strong>ZeroPrint 初筛 + 参考差分复核</strong><br>能拿到前代检查点时优先跑 <code>2607.09692</code> 并核对双探针集显著性；纯黑盒先用 <code>2510.06605</code> 缩小嫌疑池。</div>
+                <div class="dp-box"><span class="kicker">榜单治理</span><strong>跨家族裁判团 + 上下文校准</strong><br>严禁单一来源家族兼任“蒸馏教师 + 唯一裁判”，参照 <code>2502.01534</code> 引入留出集校准压低 ErrorBias。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>绝不跳过阴性对照与效应量</strong><br>务必并排报告 <code>Olmo-3-RL-Zero</code> 等真阴性模型的分布，防止把共同上游语料误判为违规蒸馏。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-c" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">最小可行预研</span><strong>手工 30 题等价多解探针</strong><br>先无需 GPU 训练：编写 30 道各有 ≥4 种严密等价构造的算法题，用低成本 API 检验知名蒸馏学生与真 RL-Zero 的分布分离度。</div>
+                <div class="dp-box"><span class="kicker">受控实验室</span><strong>白盒“三级洗白”真值基准</strong><br>若信号显著，再建“跨族改写 → 去反思模板 → 400 步 GRPO”对照，并以 <code>Olmo-3-7B-RL-Zero</code> 严测 FPR。</div>
+                <div class="dp-box"><span class="kicker">关键风险</span><strong>窄领域稀释与无 KL 漂移</strong><br>提前设计分域稀疏检验（max-statistic），并单独消融 <em>β</em>=0 vs <em>β</em>&gt;0 下拓扑概率比的衰减曲线。</div>
+              </div>
+            </div>
+          </section>
+
+          <details class="supplement">
+            <summary>补充说明：文献口径核查细节与 arXiv:2607.09692 o1 Unicode 诊断原表摘录</summary>
+            <p><strong>1. 表 1 口径差异提醒：</strong><code>ZeroPrint</code>（<code>2510.06605</code>）主指标是在版权审计基准 <code>LeaFBench</code> 上测得的二分类 AUC / pAUC / TPR@1%FPR；<code>FDLLM</code>（<code>2501.16029</code>）主指标是 20 模型文本来源归属的 Macro F1；<code>Reference-Based Distillation Detection</code>（<code>2607.09692</code>）则是给定前代参考模型 <em>R</em> 在候选池中的 Top-1 教师识别率。三者评测对象与权限不同，表 1 特意用不同标签区分，避免误读为同一赛道数字对比。</p>
+            <p><strong>2. arXiv:2607.09692 Table 8（o1 Unicode–ASCII 缺口明细，100 OMI 探针）：</strong>四款受控 o1 蒸馏 SFT 模型：<code>gemma-3-4b-pt</code>（+0.0732, 95% CI [+0.064, +0.083], p&lt;10⁻¹⁵）、<code>Llama-3.2-3B-Instruct</code>（+0.0647, p&lt;10⁻¹⁵）、<code>Qwen2.5-1.5B</code>（+0.0594, p&lt;10⁻¹⁵）、<code>Qwen2.5-3B</code>（+0.0573, p&lt;10⁻¹⁵）。美国本土对照模型中 3 个 Gemma-3 显著（<code>gemma-3-12b-it</code> +0.0373、<code>gemma-3-27b-it</code> +0.0072、<code>gemma-3-27b-pt</code> +0.0070），其余 6 个模型（<code>gemma-2-9b</code>、<code>Llama-3.3-70B</code>、<code>Llama-3.1-8B/70B</code>、<code>Llama-3.1-8B-Inst.</code>、<code>gemma-2-9b-it</code>）均不显著。</p>
+            <p><strong>3. 关于 ERST 课题定位：</strong>本文所述“等奖励流形零梯度留存”源自课题储备库 <code>ERST</code>（抗洗白黑盒蒸馏取证与同源裁判隐性共谋审计），属于尚未完成大规模白盒三级洗白实验的开放研究构想，本文仅作理论直觉与文献定位梳理。</p>
+          </details>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围：一手文献定位 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Fu et al. (arXiv 2025, arXiv:2501.16029).</cite> FDLLM: A Dedicated Detector for Black-Box LLMs Fingerprinting. 精读正文 V-B/V-E 节及 Table III、Table VIII（90K 双语数据集、96.56% MacF1 及润色/翻译对抗降幅）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>Rawat et al. (arXiv 2026, arXiv:2607.09692).</cite> Reference-Based Distillation Detection in LLMs. 精读正文 §3、§4.3、§6、§8 Limitations、Table 1/5/6/7/8 并裁剪核查 Figure 1 原图（QwQ-32B 相对 QwQ-32B-Preview 差分 CDF）。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Shao et al. (WWW ’26, arXiv:2510.06605).</cite> Reading Between the Lines: Towards Reliable Black-box LLM Fingerprinting via Zeroth-order Gradient Estimation (ZeroPrint). 精读 §4.4 雅可比估计公式、§5.4/§5.5 节及 Table 1、Table 4（LeaFBench 与自适应攻击结果）。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Cloud et al. (arXiv 2025, arXiv:2507.14805).</cite> Subliminal Learning: language models transmit behavioral traits via hidden signals in data. 精读 §3.1、§4.2、§5.1、§6.1 Theorem 1 并裁剪核查 Figure 8 跨模型传播热力图。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Li et al. (arXiv 2025, arXiv:2502.01534).</cite> Preference Leakage: A Contamination Problem in LLM-as-a-judge. 精读 §4.2、§5.2–5.4、§5.7–5.8 及 Table 1/2/3/4/6（PLS、ErrorBias 校准与去表层残余消融）。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>DeepSeek-AI (arXiv 2025, arXiv:2501.12948).</cite> DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning. 核查摘要与约 800k 推理轨迹向 Qwen/Llama 密集学生蒸馏的背景信息。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Panickssery et al. (NeurIPS 2024, arXiv:2404.13076).</cite> LLM Evaluators Recognize and Favor Their Own Generations. 精读摘要与核心机制结论（自我识别能力与自偏袒的线性因果关联）。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Wataoka et al. (NeurIPS 2024 Safe GenAI Workshop, arXiv:2410.21819).</cite> Self-Preference Bias in LLM-as-a-Judge. 精读摘要（基于困惑度熟悉感的自偏袒成因假说与实证）。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Xu et al. (NAACL 2024, arXiv:2401.12255).</cite> Instructional Fingerprinting of Large Language Models. 核查摘要与 SFT/Adapter 主动指令后门密钥方案定位。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Sander et al. (NeurIPS 2024, arXiv:2402.14904).</cite> Watermarking Makes Language Models Radioactive. 核查摘要与文献索引（5% 水印训练数据微调后 p&lt;10⁻⁵ 统计检出结论）。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11"><cite>Pasquini et al. (USENIX Security 2025, arXiv:2407.15847).</cite> LLMmap: Fingerprinting for Large Language Models. 核查摘要与文献索引（8 次主动交互识别 42+ 版本、&gt;95% 准确率）。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12"><cite>Olmo Team / Allen Institute for AI (arXiv 2025, arXiv:2512.13961).</cite> Olmo 3. 核查技术报告与 Hugging Face 官方说明（7B/32B 全流程开源及 Dolci-RL-Zero 纯强化学习阴性对照模型）。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

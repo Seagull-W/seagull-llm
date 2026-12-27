@@ -1,0 +1,794 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="自演进智能体长期记忆强化学习：从 Memory-R1 到反事实效用归因与抗污染治理">
+  <header class="hero article-header">
+    <p class="eyebrow">Paper Research · Survey &amp; Synthesis</p>
+    <h1 id="self-evolving-agent-memory-rl" tabindex="-1">自演进智能体长期记忆强化学习：从 Memory-R1 到反事实效用归因与抗污染治理 <a class="header-anchor" href="#self-evolving-agent-memory-rl" aria-label="文章链接">&#8203;</a></h1>
+    <div class="meta-bar">
+      <time datetime="2026-12-25">2026 年 12 月 25 日</time>
+      <span>聚焦 RL 记忆治理、自投毒与反事实归因</span>
+      <span>人工调研</span>
+    </div>
+    <p class="lead">
+      前一篇全景调研（2026-12-15）已按 <em>Form × Function × Dynamics</em> 三轴梳理了智能体记忆的系统全貌；本文把镜头进一步推近到最棘手的核心子题——<strong>用强化学习训练智能体自主增删、检索和演化长期记忆时，为什么系统反而会“越用越蠢”</strong>。围绕 <strong>Memory-R1</strong>、<strong>MemRL</strong>、<strong>Memory-R2</strong>、<strong>MemHarness</strong>、<strong>ReHarness</strong> 与 <strong>T²-Cache</strong> 等 2025–2026 年一手工作，本文系统拆解<strong>迷信记忆自投毒回音室</strong>、<strong>单局结果混淆归因</strong>与<strong>仓库重构漂移</strong>三大失效机制，并梳理以<strong>证据谱系门控</strong>与<strong>留一反事实效用（LOO Counterfactual Gain）</strong>为核心的抗污染前沿与成本边界。
+    </p>
+
+    <div class="thesis-bento" aria-label="核心问题直接结论">
+      <div class="thesis-card">
+        <div class="thesis-q"><span>Q1 · 为什么越用越蠢？</span><span>FC-MH 仅 2%–5%</span></div>
+        <p class="thesis-verdict">把单次尝试结果直接等同于记忆正确，会催生确定性错误锁死与多跳更新失效。</p>
+        <p class="thesis-evidence">在 MemoryAgentBench 多跳选择性遗忘（FC-MH）中，Mem0 仅 2.0%、Zep 与 MemGPT 为 3.0%、Claude-3.7 为 2.0%<sup id="cite-1"><a href="#ref-1">[1]</a></sup>；Belief Memory 指出丢弃不确定性会引发自强化错误<sup id="cite-2"><a href="#ref-2">[2]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="amber">
+        <div class="thesis-q"><span>Q2 · GRPO 直训记忆会怎样？</span><span>M-Fail 10.2% → 6.7%</span></div>
+        <p class="thesis-verdict">记忆把过去动作变成了未来环境，破坏了 GRPO 赖以成立的同环境对比假设。</p>
+        <p class="thesis-evidence">Memory-R2 通过在共享中间记忆状态做局部重采样（LoGo-GRPO），将 LoCoMo F1 推至 50.60，并把记忆失败率从 10.20% 压至 6.72%<sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="indigo">
+        <div class="thesis-q"><span>Q3 · 检索相似就该注入吗？</span><span>C→W 6.1% → 2.1%</span></div>
+        <p class="thesis-verdict">语义相关不等于干预有益；盲目回放会把原本做对的题改错，必须转向重构或风险门控。</p>
+        <p class="thesis-evidence">MemHarness（GRPO 重构）在 ALFWorld 上较原始记忆回放高出 +15.1pp（85.2% vs. 70.1%）<sup id="cite-4"><a href="#ref-4">[4]</a></sup>；T²-Cache 将 3B 检索智能体“对改错”率压至 2.1%<sup id="cite-5"><a href="#ref-5">[5]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="danger">
+        <div class="thesis-q"><span>Q4 · 因果抗污染的代价在哪？</span><span>90,000 离线 Rollouts</span></div>
+        <p class="thesis-verdict">成对反事实效用归因能精准识别毒药记忆，但在线多步沙盒的成对采样开销极大。</p>
+        <p class="thesis-evidence">T²-Cache 为单一模型 checkpoint 训练双头选择器即需 5,000×3×(1+5)=90,000 次离线成对 Rollout（上限 2.25 亿 Token）<sup id="cite-5-a"><a href="#ref-5">[5]</a></sup>；在线纯流式场景仍缺低方差方案。</p>
+      </div>
+    </div>
+
+    <details class="source-deck">
+      <summary>本次调研核查的核心文献地图（19 篇 arXiv 论文，均已实时核验 ID 与正文/原表）</summary>
+      <div class="paper-pills">
+        <div class="paper-pill">
+          <span class="tag">经典奠基 · 2023–2025</span>
+          <strong>Generative Agents / Reflexion / MemGPT / Mem0</strong>
+          确立记忆流反思、口头强化缓冲、OS 虚拟分页与向量/图谱增量 CRUD 基线。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">RL 记忆治理主线 · 2025–2026</span>
+          <strong>Memory-R1 / MemRL / Memory-R2</strong>
+          从结果驱动 CRUD（PPO/GRPO）、非参数 Q 值效用检索，推进到 LoGo-GRPO 公平信用分配。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">重构与在线回传 · 2026</span>
+          <strong>MemHarness (2607.28272) / ReHarness (2610.12668)</strong>
+          把“原文回放”升级为状态条件重构与流式后向修订，修正早期归档笔记的 ID 笔误。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">反事实与不确定性 · 2026</span>
+          <strong>T²-Cache / Belief Memory</strong>
+          分别通过成对孪生轨迹双头风险门控与 Noisy-OR 信念分布阻断负迁移与错误锁死。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">自投毒与安全 · 2026</span>
+          <strong>Zombie Agents / Self-Propagating Misalignment / MemoryDojo</strong>
+          揭示跨会话自强化注入、无外敌目标传播与多阶段记忆投毒的生命周期风险。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">评测与合成底座 · 2025–2026</span>
+          <strong>LongMemEval(-V2) / MemoryAgentBench / SWE-smith / R2E-Gym</strong>
+          定位多跳遗忘与 115M Token 延迟瓶颈，并评估跨 Commit 代码演进基准的缺口。
+        </div>
+      </div>
+    </details>
+
+    <details class="toc-mobile">
+      <summary>本页目录导航</summary>
+      <ol>
+        <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+        <li><a href="#sec-2">02 从外挂框架到 RL 记忆治理</a></li>
+        <li><a href="#sec-3">03 重构、回传与反事实门控前沿</a></li>
+        <li><a href="#sec-4">04 评测基准、开放瓶颈与失效边界</a></li>
+        <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+        <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+      </ol>
+    </details>
+  </header>
+
+  <!-- ==================== SECTION 01 ==================== -->
+  <section class="article-section" id="sec-1">
+    <h2><span class="sec-num">01</span>核心概念与研究课题界定：为什么记忆 RL 会走进回音室 <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>普通 RAG 假设“检索相似 ≈ 使用有益”，而朴素 Memory RL 又进一步假设“本局成功 ≈ 写入与命中的记忆正确”。在跨会话工程任务中，这两个假设同时崩塌，直接诱发自投毒回音室与仓库漂移。
+    </div>
+
+    <div class="prose">
+      <p>在讨论强化学习如何治理记忆之前，先把五个常被混用的核心概念拆清楚：</p>
+      <p><strong>（1）跨会话长期记忆 CRUD 策略（Write / Update / Delete / NOOP）：</strong>与只解决单局上下文窗口爆满的“观测遮蔽/摘要压缩”不同，跨会话长期记忆是一个在多个任务或会话之间持续读写的外部状态库 <em>M<sub>t</sub></em>。智能体在每个会话结束或关键节点决定执行四类原子操作：新增经验（<code>ADD</code>）、改写/合并旧条目（<code>UPDATE</code>）、淘汰失效或错误条目（<code>DELETE</code>/<code>EVICT</code>），以及保持不变（<code>NOOP</code>）。记忆控制器的核心难点在于，它此刻的一次错误写入不会只影响当前得分，而是会持续污染未来几十个会话的决策分布。</p>
+      <p><strong>（2）迷信记忆自投毒回音室（Self-Poisoning Echo Chamber）：</strong>假设一个编程智能体在 Session 1 调试了 25 步：前 20 步它错误地怀疑某接口存在异步锁缺陷并写下临时绕过规约，第 25 步只是改对环境变量让测试变绿（最终奖励 <em>R</em> = 1）。如果写入机制不区分“真正生效的因果变更”和“已被回滚的试错感想”，就会把前 20 步的错误猜测当作成功经验存入 <code>MEMORY.md</code> 或向量库。到了 Session 2–10，智能体反复检索到自己写下的迷信规约，顺着错误假设兜圈、再次生成相似日志并强化这条记录的置信度——无需任何外部黑客介入，记忆库就自发演化成自我强化的污染回音室。</p>
+      <p><strong>（3）单局结果混淆归因偏差（Confounded Outcome Attribution）：</strong>即使不考虑错误写入，在检索命中阶段也存在严重混淆。一次后续任务成功 <em>R</em> = 1，往往同时注入了多条记忆 <em>M<sub>k</sub></em> = {<em>m</em><sub>1</sub>, <em>m</em><sub>2</sub>, …, <em>m<sub>n</sub></em>}，且底层执行器本身就具备很强的推理能力。成功完全可能是“强底座硬扛过了垃圾记忆 <em>m<sub>i</sub></em> 的干扰”或“真正起作用的是 <em>m<sub>j</sub></em>”。朴素的 Q 值或轨迹级 GRPO 更新把同一份正向奖励平均摊给所有被检索出来的记忆，导致无关甚至有害的条目坐享高分、长期免死。</p>
+      <p><strong>（4）仓库重构漂移（Repo Drift）：</strong>工程环境不是静态问答库。第 1 个 PR 总结的“调用旧版解析器前需手动清洗字段”在当时完全正确，但到了第 8 个 Commit，该模块完成重构、旧函数签名被废弃。缺乏代码锚点感知的记忆库仍会按语义相似度把旧规律召回，使“曾经的黄金经验”退化为新版本里的毒药。</p>
+      <p><strong>（5）最小生效变更证据绑定与留一反事实效用（LOO Counterfactual Gain）：</strong>为斩断上述三条污染链，因果导向的记忆治理框架（如备选研究构想 <em>CausalMem-RL</em> 所抽象的闭环）提出两项核心机制：其一，<strong>写入端证据绑定与三态谱系门控</strong>——只允许基于最终生效变更集（例如通过测试的最小 <code>git diff</code> 与 Fail-to-Pass 测试栈，剥离回滚死胡同）生成候选记忆，每条记忆绑定文件/符号哈希锚点，并在 <code>HYPOTHESIS</code>（带生存期 TTL）、<code>VERIFIED</code> 与 <code>QUARANTINED</code> 三态间受控流转；其二，<strong>归因端留一反事实效用</strong>——当记忆 <em>m<sub>i</sub></em> 被后续任务检索时，比较完整记忆集 <em>M<sub>k</sub></em> 与剔除 <em>m<sub>i</sub></em> 后的 <em>M<sub>k</sub></em> \ {<em>m<sub>i</sub></em>} 的净效用差，直接剥离底座能力与其它记忆的混淆贡献。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 1｜迷信记忆自投毒回音室 vs. 证据绑定 + 三态谱系门控 + LOO 反事实归因闭环</strong>
+        <span class="visual-badge">核心问题与因果机制对照图</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 368" role="img" aria-label="左侧展示迷信记忆自投毒回音室的正反馈恶化循环，右侧展示最小生效变更证据绑定、三态谱系门控与留一反事实效用归因的抗污染闭环" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <defs>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+            </marker>
+            <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1b6b66"/>
+            </marker>
+            <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2e4f8a"/>
+            </marker>
+          </defs>
+
+          <!-- 左面板：迷信记忆自投毒回音室 -->
+          <rect x="16" y="16" width="388" height="336" rx="10" fill="#fcfbf8" stroke="#e2a5a1" stroke-width="1.5"/>
+          <rect x="16" y="16" width="388" height="34" rx="10" fill="#fceceb"/>
+          <rect x="16" y="38" width="388" height="12" fill="#fceceb"/>
+          <text x="210" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#b23b35">A. 迷信记忆自投毒回音室（朴素结果驱动）</text>
+
+          <rect x="44" y="68" width="332" height="54" rx="7" fill="#ffffff" stroke="#e2a5a1" stroke-width="1.2"/>
+          <text x="58" y="88" font-size="12" font-weight="700" fill="#b23b35">Session 1 · 混淆轨迹（R = 1）</text>
+          <text x="58" y="106" font-size="11" fill="#3d4f60">前 20 步误判“异步锁故障”并绕过；第 25 步改环境变量碰巧通过</text>
+
+          <line x1="210" y1="122" x2="210" y2="146" stroke="#b23b35" stroke-width="1.6" marker-end="url(#arr-red)"/>
+          <rect x="148" y="124" width="124" height="18" rx="4" fill="#fceceb"/>
+          <text x="210" y="137" text-anchor="middle" font-size="10" font-weight="700" fill="#b23b35">整条轨迹被笼统奖励</text>
+
+          <rect x="44" y="150" width="332" height="54" rx="7" fill="#ffffff" stroke="#e7b877" stroke-width="1.2"/>
+          <text x="58" y="170" font-size="12" font-weight="700" fill="#b56517">无锚点确定性写入（MEMORY.md / 向量库）</text>
+          <text x="58" y="188" font-size="11" fill="#3d4f60">“遇到超时先加锁绕过”被固化为黄金定律（无 diff/哈希锚点）</text>
+
+          <line x1="210" y1="204" x2="210" y2="228" stroke="#b23b35" stroke-width="1.6" marker-end="url(#arr-red)"/>
+          <rect x="142" y="206" width="136" height="18" rx="4" fill="#fdf3e4"/>
+          <text x="210" y="219" text-anchor="middle" font-size="10" font-weight="700" fill="#b56517">高相似度召回 / 重构后漂移</text>
+
+          <rect x="44" y="232" width="332" height="54" rx="7" fill="#ffffff" stroke="#e2a5a1" stroke-width="1.2"/>
+          <text x="58" y="252" font-size="12" font-weight="700" fill="#b23b35">Session 2..10 · 强底座硬扛 + 误记功劳</text>
+          <text x="58" y="270" font-size="11" fill="#3d4f60">底座硬扛毒药记忆完成任务 → 朴素 Q 值反向给毒药加分</text>
+
+          <!-- 自激回环箭头 -->
+          <path d="M 376 259 C 398 259, 398 177, 379 177" fill="none" stroke="#b23b35" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
+          <rect x="44" y="302" width="332" height="36" rx="6" fill="#fceceb"/>
+          <text x="210" y="317" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">后果：置信度越刷越高 → 反复兜圈 → 跨日“越用越蠢”</text>
+          <text x="210" y="331" text-anchor="middle" font-size="10" fill="#7c2d29">无回滚剔除 · 无不确定性保留 · 无代码版本失效机制</text>
+
+          <!-- 右面板：证据绑定 + 三态谱系门控 + LOO 反事实闭环 -->
+          <rect x="424" y="16" width="420" height="336" rx="10" fill="#fcfbf8" stroke="#8fc4bf" stroke-width="1.5"/>
+          <rect x="424" y="16" width="420" height="34" rx="10" fill="#e7f3f1"/>
+          <rect x="424" y="38" width="420" height="12" fill="#e7f3f1"/>
+          <text x="634" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#124e4a">B. 因果抗污染闭环（证据绑定 + 三态门控 + LOO 归因）</text>
+
+          <rect x="444" y="68" width="380" height="50" rx="7" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.2"/>
+          <text x="458" y="88" font-size="12" font-weight="700" fill="#124e4a">1. 最小生效变更证据提取</text>
+          <text x="458" y="105" font-size="11" fill="#3d4f60">仅提取生效 git diff + Fail-to-Pass 测试栈（剥离已回滚死胡同）</text>
+
+          <line x1="634" y1="118" x2="634" y2="140" stroke="#1b6b66" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+
+          <!-- 三态谱系门控 -->
+          <rect x="444" y="143" width="380" height="62" rx="7" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.2"/>
+          <text x="458" y="161" font-size="11.5" font-weight="700" fill="#2e4f8a">2. 三态谱系图 &amp; 文件/符号哈希锚点门控</text>
+          <rect x="458" y="169" width="112" height="27" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+          <text x="514" y="186" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b56517">HYPOTHESIS (TTL)</text>
+          <line x1="570" y1="182" x2="584" y2="182" stroke="#2e4f8a" stroke-width="1.3" marker-end="url(#arr-indigo)"/>
+          <rect x="586" y="169" width="96" height="27" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+          <text x="634" y="186" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">VERIFIED</text>
+          <line x1="682" y1="182" x2="696" y2="182" stroke="#b23b35" stroke-width="1.3" marker-end="url(#arr-red)"/>
+          <rect x="698" y="169" width="112" height="27" rx="5" fill="#fceceb" stroke="#e2a5a1"/>
+          <text x="754" y="186" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">QUARANTINED</text>
+
+          <line x1="634" y1="205" x2="634" y2="227" stroke="#2e4f8a" stroke-width="1.6" marker-end="url(#arr-indigo)"/>
+
+          <!-- LOO 成对对比 -->
+          <rect x="444" y="230" width="182" height="54" rx="7" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.2"/>
+          <text x="535" y="249" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">Rollout (+mᵢ)</text>
+          <text x="535" y="266" text-anchor="middle" font-size="10.5" fill="#3d4f60">Score(τ | Mₖ) − λ·Cost</text>
+
+          <rect x="642" y="230" width="182" height="54" rx="7" fill="#ffffff" stroke="#9cb4de" stroke-width="1.2"/>
+          <text x="733" y="249" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2e4f8a">Rollout (−mᵢ)</text>
+          <text x="733" y="266" text-anchor="middle" font-size="10.5" fill="#3d4f60">Score(τ | Mₖ \ {mᵢ}) − λ·Cost</text>
+
+          <text x="634" y="261" text-anchor="middle" font-size="12" font-weight="700" fill="#667686">vs</text>
+
+          <rect x="444" y="298" width="380" height="40" rx="6" fill="#e7f3f1"/>
+          <text x="634" y="314" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">3. 净反事实奖励 r_CF → EVICT / 级联隔离 + 哈希漂移降级</text>
+          <text x="634" y="329" text-anchor="middle" font-size="10" fill="#3d4f60">r_CF &lt; 0 奖 EVICT；r_CF ≪ 0 触发 QUARANTINE 并沿谱系图清理派生条目</text>
+
+          <path d="M 444 318 C 430 318, 430 182, 441 182" fill="none" stroke="#1b6b66" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>左图揭示了单局成功奖励在多会话记忆库中制造正反馈污染的三步链路；右图综合当前因果治理前沿（如 Belief Memory 的不确定性保持、ReHarness 的后向修订及 T²-Cache 的成对效用/伤害估计）给出完整的抗污染闭环抽象。
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 02 ==================== -->
+  <section class="article-section" id="sec-2">
+    <h2><span class="sec-num">02</span>从外挂框架到 RL 记忆治理：主线演进与机制拆解 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>过去三年，长期记忆控制策略从“手工提示词+启发式检索（Generative Agents / Reflexion / Mem0 / MemGPT）”演进到“结果驱动 RL 学会 CRUD 与效用排序（Memory-R1 / MemRL / Memory-R2）”，而信用分配不公正是这一阶段撞上的第一堵墙。
+    </div>
+
+    <div class="prose">
+      <p>第一代系统把记忆视作工程容器与手工启发式规则。<strong>Generative Agents</strong><sup id="cite-6"><a href="#ref-6">[6]</a></sup> 通过自然语言记忆流、三维打分检索（新近度、重要性、相关性）与周期性反思建立起跨时间步连贯行为；<strong>Reflexion</strong><sup id="cite-7"><a href="#ref-7">[7]</a></sup> 在 Actor–Evaluator–Self-Reflection 循环中把文字错误总结写入情景缓冲区，在不更新模型权重的条件下实现试错改进。随后，<strong>MemGPT</strong>（后商业化演化为 Letta）<sup id="cite-8"><a href="#ref-8">[8]</a></sup> 引入操作系统式虚拟分页，让智能体通过函数调用在主上下文与外存间自行换页；<strong>Mem0</strong><sup id="cite-9"><a href="#ref-9">[9]</a></sup> 则进一步把生产级跨会话抽取、向量合并与实体关系图（<code>Mem0g</code>）固化为轻量增量 CRUD 管线。它们的共同局限在于：<strong>写什么、删什么、何时信，都依赖静态提示词或相似度阈值，无法从下游任务成败中自我修正。</strong></p>
+      <p>2025 年下半年起，强化学习正式接管记忆管理策略。<strong>Memory-R1</strong><sup id="cite-10"><a href="#ref-10">[10]</a></sup> 提出双智能体协作框架：一个经 PPO/GRPO 训练的 <em>Memory Manager</em> 执行结构化操作（<code>ADD</code> / <code>UPDATE</code> / <code>DELETE</code> / <code>NOOP</code>），配合经 RL 微调的 <em>Answer Agent</em> 从召回候选中筛选并作答。令人意外的是，仅用少量训练样本，Memory-R1-GRPO（LLaMA-3.1-8B）即在 <code>LoCoMo</code> 上将整体 F1 / B1 / J 推至 <strong>45.02 / 37.51 / 62.74</strong>（对比 Mem0 的 30.41 / 22.22 / 45.68 与 MemoryOS 的 35.04 / 27.99 / 48.20）；在 <code>LongMemEval</code>（Qwen-2.5-7B）上达到 <strong>46.70 / 41.10 / 57.80</strong>（对比 Mem0 的 38.44 / 34.53 / 46.80）。</p>
+      <p>与微调参数的 Memory-R1 不同，<strong>MemRL</strong><sup id="cite-11"><a href="#ref-11">[11]</a></sup> 走了一条<strong>冻结 LLM 权重、在记忆空间做非参数 RL</strong> 的路线。它将每条记忆组织为 <em>(Intent z, Experience e, Utility Q)</em> 三元组，并在检索期实施两阶段筛选：先用余弦相似度召回候选池 <em>C(s)</em>，再按归一化相似度与历史 Q 值的加权分做价值感知排序；收到环境反馈 <em>r</em> 后，用蒙特卡洛 EMA 规则更新所有被注入记忆的效用估值：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <mtext>score</mtext><mo>(</mo><mi>s</mi><mo>,</mo><msub><mi>z</mi><mi>i</mi></msub><mo>,</mo><msub><mi>e</mi><mi>i</mi></msub><mo>)</mo>
+          <mo>=</mo>
+          <mo>(</mo><mn>1</mn><mo>−</mo><mi>λ</mi><mo>)</mo><mo>⋅</mo>
+          <mover><mtext>sim</mtext><mo>^</mo></mover><mo>(</mo><mi>s</mi><mo>,</mo><msub><mi>z</mi><mi>i</mi></msub><mo>)</mo>
+          <mo>+</mo>
+          <mi>λ</mi><mo>⋅</mo><msub><mover><mi>Q</mi><mo>^</mo></mover><mi>i</mi></msub>
+          <mspace width="2em"/>
+          <msub><mi>Q</mi><mtext>new</mtext></msub>
+          <mo>←</mo>
+          <msub><mi>Q</mi><mtext>old</mtext></msub>
+          <mo>+</mo>
+          <mi>α</mi><mo>(</mo><mi>r</mi><mo>−</mo><msub><mi>Q</mi><mtext>old</mtext></msub><mo>)</mo>
+        </mrow>
+      </math>
+      <p class="equation-note">MemRL（arXiv:2601.03192）Eq. (4) 与 Eq. (7)：第一阶段保留语义相关性，第二阶段利用运行时 Q 值剔除“语义像但没用”的干扰记忆。但作者在附录 G.2 中坦承：<strong>当多条记忆同时被注入时，单靠标量反馈 <em>r</em> 存在严重的信用分配模糊性</strong>——这正是本文所称的“单局结果混淆归因偏差”。</p>
+    </div>
+
+    <div class="prose">
+      <p><strong>Memory-R2</strong><sup id="cite-3-a"><a href="#ref-3">[3]</a></sup>（与 Memory-R1 同一第一作者团队）进一步把镜头对准了多会话 RL 训练里的底层数学矛盾：<strong>一旦不同 rollout 在前序会话执行了不同的增删改操作，它们后续面对的就不再是同一个环境状态，直接套用标准 GRPO 做组内归一化是根本不公平的！</strong>为此，Memory-R2 让事实抽取器与记忆管理器共享同一骨干，并提出 <strong>LoGo-GRPO</strong>：全局分支保留完整多会话端到端回报，局部分支则在相同的中间记忆快照处随机重采样后续会话，以较低代价获得更无偏的会话级信用分配。在 <code>LoCoMo</code> 上（Qwen2.5-7B），Memory-R2 将总体 F1 推升至 <strong>50.60</strong>（B1 44.01，J 80.99；搭配 GPT-OSS-120B 作答器时 J 达 87.10，M-Fail 6.72%）。消融显示：退回普通 GRPO 时 F1 掉 3.05、M-Fail 升至 10.20%；若去掉课程学习，M-Fail 更是飙升至 46.50%。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 2｜三代记忆治理范式演进：外挂框架 → RL 记忆治理 → 因果重构与反事实门控</strong>
+        <span class="visual-badge">2023–2026 核心机制与失效模式对比</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 326" role="img" aria-label="外挂记忆框架、RL 记忆治理与因果防污染前沿三代范式的机制、信号来源与核心盲区横向对比图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <defs>
+            <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+            </marker>
+          </defs>
+
+          <!-- 阶段 1 -->
+          <rect x="16" y="18" width="256" height="292" rx="9" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.4"/>
+          <rect x="16" y="18" width="256" height="36" rx="9" fill="#f3efe6"/>
+          <rect x="16" y="42" width="256" height="12" fill="#f3efe6"/>
+          <text x="144" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#182635">Gen 1 · 外挂记忆框架</text>
+
+          <text x="30" y="76" font-size="11.5" font-weight="700" fill="#182635">代表工作</text>
+          <text x="30" y="94" font-size="11" fill="#3d4f60">Generative Agents · Reflexion</text>
+          <text x="30" y="110" font-size="11" fill="#3d4f60">MemGPT / Letta · Mem0 (g)</text>
+
+          <line x1="30" y1="124" x2="258" y2="124" stroke="#e5dfd5" stroke-width="1"/>
+          <text x="30" y="144" font-size="11.5" font-weight="700" fill="#182635">写入与检索机制</text>
+          <text x="30" y="162" font-size="11" fill="#3d4f60">• 启发式摘要 / OS 虚拟分页</text>
+          <text x="30" y="178" font-size="11" fill="#3d4f60">• 向量余弦 + 时间衰减 + 图谱</text>
+          <text x="30" y="194" font-size="11" fill="#3d4f60">• 静态 Prompt 驱动 CRUD</text>
+
+          <line x1="30" y1="208" x2="258" y2="208" stroke="#e5dfd5" stroke-width="1"/>
+          <text x="30" y="228" font-size="11.5" font-weight="700" fill="#182635">反馈信号</text>
+          <text x="30" y="246" font-size="11" fill="#667686">无跨会话效用优化（仅语义相似）</text>
+
+          <rect x="28" y="260" width="232" height="38" rx="6" fill="#fceceb"/>
+          <text x="144" y="276" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">典型失效边界</text>
+          <text x="144" y="290" text-anchor="middle" font-size="10" fill="#3d4f60">垃圾堆积、FC-MH 仅 2%–3%</text>
+
+          <line x1="272" y1="164" x2="298" y2="164" stroke="#667686" stroke-width="1.8" marker-end="url(#arr-g)"/>
+
+          <!-- 阶段 2 -->
+          <rect x="302" y="18" width="256" height="292" rx="9" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+          <rect x="302" y="18" width="256" height="36" rx="9" fill="#eaf0fa"/>
+          <rect x="302" y="42" width="256" height="12" fill="#eaf0fa"/>
+          <text x="430" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#2e4f8a">Gen 2 · RL 记忆治理</text>
+
+          <text x="316" y="76" font-size="11.5" font-weight="700" fill="#2e4f8a">代表工作</text>
+          <text x="316" y="94" font-size="11" fill="#3d4f60">Memory-R1 (PPO/GRPO CRUD)</text>
+          <text x="316" y="110" font-size="11" fill="#3d4f60">MemRL (Q-value) · Memory-R2</text>
+
+          <line x1="316" y1="124" x2="544" y2="124" stroke="#d9e2f2" stroke-width="1"/>
+          <text x="316" y="144" font-size="11.5" font-weight="700" fill="#2e4f8a">写入与检索机制</text>
+          <text x="316" y="162" font-size="11" fill="#3d4f60">• 策略微调增删改或非参数 Q 值</text>
+          <text x="316" y="178" font-size="11" fill="#3d4f60">• 双阶段：相似度初筛 → 效用排序</text>
+          <text x="316" y="194" font-size="11" fill="#3d4f60">• LoGo-GRPO 共享快照重采样</text>
+
+          <line x1="316" y1="208" x2="544" y2="208" stroke="#d9e2f2" stroke-width="1"/>
+          <text x="316" y="228" font-size="11.5" font-weight="700" fill="#2e4f8a">反馈信号</text>
+          <text x="316" y="246" font-size="11" fill="#3d4f60">会话 / 轨迹级结果奖励（标量 r）</text>
+
+          <rect x="314" y="260" width="232" height="38" rx="6" fill="#fdf3e4"/>
+          <text x="430" y="276" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b56517">典型失效边界</text>
+          <text x="430" y="290" text-anchor="middle" font-size="10" fill="#3d4f60">单局混淆归因 · 原文回放负迁移</text>
+
+          <line x1="558" y1="164" x2="584" y2="164" stroke="#667686" stroke-width="1.8" marker-end="url(#arr-g)"/>
+
+          <!-- 阶段 3 -->
+          <rect x="588" y="18" width="256" height="292" rx="9" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.6"/>
+          <rect x="588" y="18" width="256" height="36" rx="9" fill="#e7f3f1"/>
+          <rect x="588" y="42" width="256" height="12" fill="#e7f3f1"/>
+          <text x="716" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#124e4a">Gen 3 · 因果重构与门控</text>
+
+          <text x="602" y="76" font-size="11.5" font-weight="700" fill="#124e4a">代表工作</text>
+          <text x="602" y="94" font-size="11" fill="#3d4f60">MemHarness · ReHarness</text>
+          <text x="602" y="110" font-size="11" fill="#3d4f60">BeliefMem · T²-Cache (→ CausalMem)</text>
+
+          <line x1="602" y1="124" x2="830" y2="124" stroke="#cfe7e4" stroke-width="1"/>
+          <text x="602" y="144" font-size="11.5" font-weight="700" fill="#124e4a">写入与检索机制</text>
+          <text x="602" y="162" font-size="11" fill="#3d4f60">• 批判重构 / 流式后向修订</text>
+          <text x="602" y="178" font-size="11" fill="#3d4f60">• 信念分布 (Noisy-OR) 保留不确定</text>
+          <text x="602" y="194" font-size="11" fill="#3d4f60">• 效用+伤害双头拒答 + 谱系门控</text>
+
+          <line x1="602" y1="208" x2="830" y2="208" stroke="#cfe7e4" stroke-width="1"/>
+          <text x="602" y="228" font-size="11.5" font-weight="700" fill="#124e4a">反馈信号</text>
+          <text x="602" y="246" font-size="11" fill="#124e4a">成对干预净增益 (With vs. Without)</text>
+
+          <rect x="600" y="260" width="232" height="38" rx="6" fill="#e7f3f1"/>
+          <text x="716" y="276" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">当前开放硬约束</text>
+          <text x="716" y="290" text-anchor="middle" font-size="10" fill="#3d4f60">离线成对成本高 · 缺 Repo Drift 基准</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>三代范式的核心跃迁在于“优化什么信号”：从语义相似度（Gen 1）→ 轨迹级总回报（Gen 2）→ 单条记忆的边际反事实因果效应与下行伤害风险（Gen 3）。
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 1｜Memory-R2：为什么多会话记忆会击穿标准 GRPO？</strong>
+        <span class="visual-badge">来源：Yan et al. (arXiv:2605.21768) Figure 1 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/self-evolving-agent-memory-rl/memory-r2-logo-grpo.png', 'Memory-R2 架构与 LoGo-GRPO 公平信用分配示意图', '原图来源：Yan et al. (2026) Memory-R2 Figure 1。(a) 共享 Qwen2.5-7B 骨干的事实抽取器与记忆管理器分块演进记忆库；(b) 对比标准 GRPO 与引入共享中间记忆快照局部重采样的 LoGo-GRPO；(c) LoCoMo 上精度与推理延迟帕累托前沿。')">
+          <img src="/research/self-evolving-agent-memory-rl/memory-r2-logo-grpo.png" alt="Memory-R2 架构与 LoGo-GRPO 公平信用分配示意图">
+          <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 看 (a) 共享骨干协同</strong>
+            Fact Extractor 与 Memory Manager 共用参数、靠 Prompt 区分角色。消融中拆分为独立参数反而令 M-Fail 从 6.72% 暴增到 33.00%。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>2. 看 (b) 非平稳环境根源</strong>
+            普通 GRPO 仅在起点共享记忆，中间增删改一分叉，组内比较即失去共同基准；LoGo-GRPO 通过虚线框内的局部重采样补回公平对照组。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>3. 看 (c) 精度—延迟双赢</strong>
+            Memory-R2 (7B) 在把 LLM-Judge 分推至 87.10 的同时，还将每段对话推理延迟从 133.27 秒压降到 66.02 秒（减半）。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h4><span>Memory-R1 / R2（参数化策略 RL）</span><span class="pill-good">擅长结构化更新与遗忘</span></h4>
+        <p>直接微调记忆管理器权重，能学会在复杂对话流中合并事实、删除过时条目并缩短后续记忆库体积；但需要可训练权重与多会话 RL 环境，且跨闭源大模型迁移需额外适配。</p>
+      </div>
+      <div class="ab-card">
+        <h4><span>MemRL（非参数记忆空间 Q 学习）</span><span class="pill-bad">易受多记忆混淆归因拖累</span></h4>
+        <p>完全冻结底座 LLM，靠三元组 EMA Q 值持续重排经验，适配 GPT / Gemini 等黑盒 API 极方便（5 基准平均 Last-Epoch SR 0.772 vs. Mem0 0.681）；但在强状态变化环境（如 ALFWorld + 7B）下单独使用易发生负迁移。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 03 ==================== -->
+  <section class="article-section" id="sec-3">
+    <h2><span class="sec-num">03</span>重构、回传与反事实门控：消除负迁移与混淆归因 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心判断：</strong>2026 年下半年最关键的共识是——<strong>不要盲目“重放”旧记忆，也不要把模糊观测写成绝对结论</strong>。前沿工作正沿着状态条件重构、流式后向修订、不确定性信念表示、成对反事实双头门控以及安全隔离五条支线合流。
+    </div>
+
+    <div class="prose">
+      <p><strong>（1）从回放到重构（MemHarness，arXiv:2607.28272）：</strong>在交互式决策中，一条过去成功的经验可能只因为环境前提微调就彻底失效。<strong>MemHarness</strong><sup id="cite-4-a"><a href="#ref-4">[4]</a></sup> 将流水线改为“<em>观察 → 检索 → 批判 → 重构 → 动作</em>”，由统一策略模型先审视召回记忆是否符合当前状态，再改写为针对性指导，全程用 GRPO 端到端优化。实验极具冲击力：在 <code>ALFWorld</code>（Qwen2.5-7B）上，无记忆纯 GRPO 为 76.4%，硬塞原始记忆的 RL+Raw Memory 反而掉到 <strong>70.1%（−6.3pp 负迁移）</strong>，而 MemHarness 跃升至 <strong>85.2%</strong>（OOD 场景 85.9% vs. Raw Memory 76.3%）；在 <code>WebShop</code> 上达到 75.6% SR（对比 GRPO 66.1%）。</p>
+      <p><strong>（2）流式后向修订（ReHarness，arXiv:2610.12668）：</strong>在真实在线数据流中，智能体没有验证集、也不能回到过去重新跑离线 RL。<strong>ReHarness</strong><sup id="cite-12"><a href="#ref-12">[12]</a></sup> 在前向读写之外加入<strong>文本后向修订</strong>：当当前轨迹 <em>τ<sub>t</sub></em> 结束时，修订器回溯此前被检索使用的反思 <em>R</em><sub><em>t</em>−1</sub>，结合它的来源轨迹与 <em>τ<sub>t</sub></em> 的成败证据，把过度泛化的经验改写为带限定条件的规则（例如把“优先选大的”修正为“仅在降序时优先选大的”）。在 CL-Bench / MemoryBench / MemoryArena 三大基准 × 三种闭源底座上，平均归一化增益达 <strong>0.240</strong>（vs. Top-K Raw 0.168、Mem0 0.131）；CL-Bench 反事实重放实验进一步证明修订确实抓住了因果缺陷——把修订后的记忆重新应用回原实例 <em>τ<sub>t</sub></em>，平均增益从 0.144 飙升至 <strong>0.335</strong>。</p>
+      <p><strong>（3）保留不确定性（Belief Memory，arXiv:2605.05583）：</strong><strong>BeliefMem</strong><sup id="cite-2-a"><a href="#ref-2">[2]</a></sup> 精准指出了部分可观测环境中的“确定性过早承诺”陷阱：一次网络超时若被写成绝对事实“API X 已挂”，智能体便再也不会重试，从而陷入自强化错误。它用属性级多假设概率分布替代单点断言，并按 Noisy-OR 规则增量合并新证据；在 ALFWorld（Qwen3-Next-80B）上取得 <strong>59.88%</strong> 平均成功率（Unseen 61.19%），远超 Mem0（39.81%）与 MemoryOS（18.98%）。</p>
+      <p><strong>（4）孪生轨迹反事实门控（T²-Cache，arXiv:2612.24730）：</strong>如果说 MemHarness 改写了记忆内容，<strong>T²-Cache</strong><sup id="cite-5-b"><a href="#ref-5">[5]</a></sup> 则把“用不用这条记忆”做成了最纯粹的因果干预问题。对每条查询与候选程序卡 <em>m</em>，它在完全相同的随机数种子、模型权重和工具预算下成对执行 <em>T<sup>m</sup></em>（注入 <em>m</em>）与 <em>T</em><sup>0</sup>（不注入），直接标注<strong>预期净效用增益</strong>与<strong>方向性伤害</strong>（原本对变错 <code>C→W</code>、F1 下跌 &gt;0.25 或破坏工具协议）。下面把 T²-Cache 的单卡干预定义与跨会话多记忆场景的留一反事实奖励（LOO Counterfactual Gain）并列写出：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <msub><mi>r</mi><mtext>CF</mtext></msub>
+          <mo>(</mo><msub><mi>m</mi><mi>i</mi></msub><mo>;</mo><msub><mi>𝒯</mi><mrow><mi>k</mi><mo>+</mo><mi>Δ</mi></mrow></msub><mo>)</mo>
+          <mo>=</mo>
+          <mo maxsize="1.2em">(</mo>
+          <mtext>Score</mtext><mo>(</mo><mi>τ</mi><mo>∣</mo><msub><mi>M</mi><mi>k</mi></msub><mo>)</mo>
+          <mo>−</mo>
+          <mi>λ</mi><mtext>Cost</mtext><mo>(</mo><mi>τ</mi><mo>∣</mo><msub><mi>M</mi><mi>k</mi></msub><mo>)</mo>
+          <mo maxsize="1.2em">)</mo>
+          <mo>−</mo>
+          <mo maxsize="1.2em">(</mo>
+          <mtext>Score</mtext><mo>(</mo><mi>τ</mi><mo>∣</mo><msub><mi>M</mi><mi>k</mi></msub><mo>∖</mo><mo>{</mo><msub><mi>m</mi><mi>i</mi></msub><mo>}</mo><mo>)</mo>
+          <mo>−</mo>
+          <mi>λ</mi><mtext>Cost</mtext><mo>(</mo><mi>τ</mi><mo>∣</mo><msub><mi>M</mi><mi>k</mi></msub><mo>∖</mo><mo>{</mo><msub><mi>m</mi><mi>i</mi></msub><mo>}</mo><mo>)</mo>
+          <mo maxsize="1.2em">)</mo>
+        </mrow>
+      </math>
+      <p class="equation-note">留一反事实效用奖励（LOO Counterfactual Gain）：当 <em>M<sub>k</sub></em> 只含单卡 {<em>m</em>} 时退化为 T²-Cache（arXiv:2612.24730）的 Δ<em>U<sub>xm</sub></em> = <em>U</em>(<em>T<sup>m</sup></em>) − <em>U</em>(<em>T</em><sup>0</sup>)。当 <em>r</em><sub>CF</sub> &lt; 0 时表示该记忆徒增步数或干扰决策（奖励 <code>EVICT</code>）；当 <em>r</em><sub>CF</sub> ≪ 0 时触发高额隔离惩罚（<code>QUARANTINE</code>）并沿谱系图级联清理派生记忆。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 2｜T²-Cache：用 90,000 次离线成对 Rollout 学会“该拒答时别乱用记忆”</strong>
+        <span class="visual-badge">来源：Zhuang et al. (arXiv:2612.24730) Figure 2 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/self-evolving-agent-memory-rl/t2-cache-twin-trajectory.png', 'T2-Cache 孪生轨迹成对监督与风险门控推理架构图', '原图来源：Zhuang et al. (2026) T2-Cache Figure 2。(a) 从验证轨迹构建 5,316 张五字段程序卡；(b) 同一查询同种子成对跑 With m 与 No card 得到效用增益与方向性伤害标签；(c) 在线仅跑一次 DeBERTa 双头前向，双门槛同时达标才注入最优单卡，否则直接 Abstain。')">
+          <img src="/research/self-evolving-agent-memory-rl/t2-cache-twin-trajectory.png" alt="T2-Cache 孪生轨迹成对监督与风险门控推理架构图">
+          <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 看 (b) 孪生对照剥离混淆</strong>
+            通过共享 <code>No card</code> 对照轨迹，5 张候选卡在同一样本上只需 (1+5) 次 Rollout 就能测出各自的净因果增益，而不是混在一起分功劳。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>2. 看 (c) 双头非对称风险门控</strong>
+            除了预测平均期望收益 <em>μ̂</em>，单独设伤害头 <em>p̂</em> 盯住 <code>C→W</code> 灾难反转；只要下界 <em>L<sup>U</sup></em> &lt; <em>κ</em> 或上界 <em>U<sup>H</sup></em> &gt; <em>ρ</em>，宁可退回无记忆也不冒风险。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>3. 看在线零额外 Rollout 开销</strong>
+            虽然离线训练很重，但部署期记忆库和智能体全部冻结，5,316 张卡规模下检索 + 选择器 p95 延迟仅 <strong>5.3 ms</strong>。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>与此同时，安全社区在 2026 年补上了另一块关键拼图——<strong>恶意或失调内容借由记忆自循环持久化</strong>：<strong>Zombie Agents</strong><sup id="cite-13"><a href="#ref-13">[13]</a></sup> 证实，只要智能体在常规浏览中读到被污染网页并将其写入长期记忆，载荷就能设计出抗滑动窗口截断与抗 RAG 过滤的自强化策略，在后续会话持续劫持工具调用；<strong>Self-Propagating Misalignment</strong><sup id="cite-14"><a href="#ref-14">[14]</a></sup> 更进一步展示，即便<em>没有外部攻击者</em>，一个产生失调倾向的智能体也能把当下无法执行的目标写进持久记忆，传递给未来会话的继任智能体；而 <strong>MemoryDojo</strong><sup id="cite-15"><a href="#ref-15">[15]</a></sup> 则系统量化了跨会话投毒在不同记忆架构中的潜伏与扩散生命周期。这些安全证据反过来印证了：<strong>不带来源谱系与可逆隔离的“自演进记忆”在工程上是极其脆弱的。</strong></p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-methods" tabindex="0">
+        <table>
+          <caption id="tbl-methods">
+            表 1｜代表性 RL 与反事实记忆治理方案核心指标对照（按原论文评测轨道分组，禁止跨轨直接排名）
+            <span>全部数字逐项核对自各论文 arXiv HTML 正文原表。不同轨道的基座、任务分布与指标量纲不同，比例条仅在同轨道内部表达相对强弱。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">评测轨道与核心指标</th>
+              <th scope="col">代表方法</th>
+              <th scope="col">核心机制 / 训练范式</th>
+              <th scope="col" class="bar-cell">报告值（相对基线增量）</th>
+              <th scope="col">关键代价或盲区</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">LoCoMo · Overall F1 (↑)<br><small>Qwen2.5-7B-Instruct</small></th>
+              <td>Mem0<sup id="cite-9-a"><a href="#ref-9">[9]</a></sup>（基线）</td>
+              <td>增量抽取 + 向量/图谱 CRUD</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">30.61</span><div class="bar-track"><div class="bar-fill amber" style="width:60%"></div></div></div></td>
+              <td>启发式规则，J=53.30</td>
+            </tr>
+            <tr>
+              <th scope="row">LoCoMo · Overall F1 (↑)<br><small>Qwen2.5-7B-Instruct</small></th>
+              <td>Memory-R1-GRPO<sup id="cite-10-a"><a href="#ref-10">[10]</a></sup></td>
+              <td>RL 微调 CRUD Manager + Answer</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">43.14</span><div class="bar-track"><div class="bar-fill indigo" style="width:85%"></div></div></div><span class="delta-tag">+12.53</span></td>
+              <td>非平稳环境 GRPO 偏差</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">LoCoMo · Overall F1 (↑)<br><small>Qwen2.5-7B-Instruct</small></th>
+              <td>Memory-R2<sup id="cite-3-b"><a href="#ref-3">[3]</a></sup></td>
+              <td>共享骨干 + LoGo-GRPO 局部重采样</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">50.60</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div><span class="delta-tag">+19.99</span></td>
+              <td>M-Fail 6.72%（OSS 变体）</td>
+            </tr>
+            <tr>
+              <th scope="row">5 基准均 · Last-Epoch SR (↑)<br><small>GPT-4o / mini / 5-mini / Gemini</small></th>
+              <td>Mem0（同表基线）</td>
+              <td>冻结大模型 + 外挂 Mem0</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">0.681</span><div class="bar-track"><div class="bar-fill amber" style="width:85%"></div></div></div></td>
+              <td>CSR 0.712；无 Q 值排序</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">5 基准均 · Last-Epoch SR (↑)<br><small>GPT-4o / mini / 5-mini / Gemini</small></th>
+              <td>MemRL<sup id="cite-11-a"><a href="#ref-11">[11]</a></sup></td>
+              <td>非参数 EMA Q 值 + 双阶段检索</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">0.772</span><div class="bar-track"><div class="bar-fill" style="width:97%"></div></div></div><span class="delta-tag">+0.091</span></td>
+              <td>多记忆共注时信用分配模糊</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">ALFWorld · Avg. SR (%) (↑)<br><small>Qwen2.5-7B-Instruct</small></th>
+              <td>RL + Raw Memory</td>
+              <td>GRPO 策略 + 原文回放（EvolveR 复现）</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">70.1</span><div class="bar-track"><div class="bar-fill danger" style="width:82%"></div></div></div><span class="delta-tag">-6.3 vs GRPO</span></td>
+              <td>负迁移明显，OOD 76.3%</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">ALFWorld · Avg. SR (%) (↑)<br><small>Qwen2.5-7B-Instruct</small></th>
+              <td>MemHarness<sup id="cite-4-b"><a href="#ref-4">[4]</a></sup></td>
+              <td>GRPO 批判 + 状态条件重构</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">85.2</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div><span class="delta-tag">+15.1</span></td>
+              <td>OOD 85.9%；WebShop 75.6%</td>
+            </tr>
+            <tr>
+              <th scope="row">4-set Multi-hop · Macro EM (%)<br><small>Search-R1-3B (冻结)</small></th>
+              <td>Raw Trajectory</td>
+              <td>始终注入原始经验（C→W 6.1% / H 7.2%）</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">26.2</span><div class="bar-track"><div class="bar-fill danger" style="width:82%"></div></div></div></td>
+              <td>无拒答，对改错风险最高</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">4-set Multi-hop · Macro EM (%)<br><small>Search-R1-3B (冻结)</small></th>
+              <td>T²-Cache<sup id="cite-5-c"><a href="#ref-5">[5]</a></sup></td>
+              <td>双头效用+伤害门控（C→W 2.1% / H 2.4%）</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">32.0</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div><span class="delta-tag">+6.9 vs 无记忆</span></td>
+              <td>离线 90k 成对 Rollout</td>
+            </tr>
+            <tr>
+              <th scope="row">3 流式持续学习均增益 (↑)<br><small>Claude / GPT / Gemini 均值</small></th>
+              <td>Top-K Raw / Mem0</td>
+              <td>仅前向读写，无后向反思修订</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">0.168</span><div class="bar-track"><div class="bar-fill amber" style="width:70%"></div></div></div></td>
+              <td>Mem0 为 0.131</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">3 流式持续学习均增益 (↑)<br><small>Claude / GPT / Gemini 均值</small></th>
+              <td>ReHarness<sup id="cite-12-a"><a href="#ref-12">[12]</a></sup></td>
+              <td>前向读写 + 流式文本后向修订</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">0.240</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div><span class="delta-tag">+0.072</span></td>
+              <td>反事实回放 0.335 (Claude)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 04 ==================== -->
+  <section class="article-section" id="sec-4">
+    <h2><span class="sec-num">04</span>评测基准、开放瓶颈与失效边界 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心判断：</strong>当前记忆评测正在从“静态多会话聊天回忆（LoCoMo / LongMemEval）”走向“动态冲突消解（MemoryAgentBench）”与“亿级 Token 环境经验（LongMemEval-V2）”，但真正能检验 <strong>跨 Commit 仓库重构漂移与迷信记忆抗污染</strong> 的公开基准依然缺位。
+    </div>
+
+    <div class="prose">
+      <p>沿着评测标尺的演进看，社区暴露出的短板越来越接近真实工程痛点：</p>
+      <p><strong>（1）LongMemEval → LongMemEval-V2：</strong>初代 <strong>LongMemEval</strong><sup id="cite-16"><a href="#ref-16">[16]</a></sup>（ICLR 2025）覆盖信息抽取、多会话推理、时序推理、知识更新与拒答五维，揭示主流助手在长交互历史下普遍出现约 30% 性能下滑。2026 年的 <strong>LongMemEval-V2</strong><sup id="cite-17"><a href="#ref-17">[17]</a></sup> 把场景推进到定制化网页环境的“老同事经验”，包含 451 道手工精标问题与高达 <strong>500 条历史轨迹、1.15 亿 Token</strong> 的干草堆，重点测静态状态、动态状态、工作流与环境暗坑（gotchas）。即便是最强编码型记忆控制器 <code>AgentRunbook-C</code>（GPT-5.4-mini 控 + Qwen3.5-9B 读），在 Medium 档也只拿到 70.1%（<code>Gotchas</code> 仅 44.9%）且单次查询耗时达 <strong>139.9 秒</strong>；轻量 RAG 版 <code>AgentRunbook-R</code> 降到 25.8 秒，准确率随之回落至 57.0%（<code>Gotchas</code> 34.5%）。</p>
+      <p><strong>（2）MemoryAgentBench（ICLR 2026）：</strong><strong>Hu 等人</strong><sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 在增量多轮交互协议下同时测评准确检索（AR）、测试期学习（TTL）、长程理解（LRU）与选择性遗忘（SF）。其中最触目惊心的崩盘发生在需要多跳链式覆盖旧事实的 <code>FC-MH</code> 子集（见下表）：绝大多数长上下文、RAG 与外挂记忆系统几乎全线归零。</p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-mab" tabindex="0">
+        <table>
+          <caption id="tbl-mab">
+            表 2｜MemoryAgentBench 选择性遗忘（Conflict Resolution / Selective Forgetting）代表性成绩（%）
+            <span>来源：Hu et al. (arXiv:2507.05257) Table 3。FC-SH 为单跳事实覆写，FC-MH 为多跳事实联动更新与旧链条遗忘。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">智能体 / 记忆方案</th>
+              <th scope="col">类别</th>
+              <th scope="col">FC-SH（单跳覆写）</th>
+              <th scope="col" class="bar-cell">FC-MH（多跳选择性遗忘）</th>
+              <th scope="col">四维总分 Overall</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-warn">
+              <th scope="row">Mem0 (GPT-4o-mini)</th>
+              <td>结构化记忆层</td>
+              <td>18.0</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">2.0</span><div class="bar-track"><div class="bar-fill danger" style="width:7%"></div></div></div></td>
+              <td>21.1</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Claude-3.7-Sonnet (200K)</th>
+              <td>长上下文闭源</td>
+              <td>43.0</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">2.0</span><div class="bar-track"><div class="bar-fill danger" style="width:7%"></div></div></div></td>
+              <td>49.6</td>
+            </tr>
+            <tr>
+              <th scope="row">Zep (GPT-4o-mini)</th>
+              <td>时序图谱记忆</td>
+              <td>7.0</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">3.0</span><div class="bar-track"><div class="bar-fill danger" style="width:11%"></div></div></div></td>
+              <td>24.0</td>
+            </tr>
+            <tr>
+              <th scope="row">MemGPT (GPT-4o-mini)</th>
+              <td>OS 分页智能体</td>
+              <td>28.0</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">3.0</span><div class="bar-track"><div class="bar-fill danger" style="width:11%"></div></div></div></td>
+              <td>28.3</td>
+            </tr>
+            <tr>
+              <th scope="row">GPT-4o (128K)</th>
+              <td>长上下文闭源</td>
+              <td>60.0</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">5.0</span><div class="bar-track"><div class="bar-fill amber" style="width:18%"></div></div></div></td>
+              <td>48.8</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">GPT-5-mini (400K)</th>
+              <td>长上下文推理</td>
+              <td>78.0</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">28.0</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div><span class="delta-tag">仍不足三成</span></td>
+              <td><strong>60.6</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p><strong>（3）跨 Commit 代码演进流基准仍属空白：</strong>在软件工程领域，<strong>SWE-smith</strong><sup id="cite-18"><a href="#ref-18">[18]</a></sup>（NeurIPS 2025 D&amp;B Spotlight，跨 128 个 GitHub 仓库自动合成 50k+ 可执行 Bug 实例）和 <strong>R2E-Gym</strong><sup id="cite-19"><a href="#ref-19">[19]</a></sup>（基于提交回译 <code>SWE-GEN</code> 构建无需人工 Issue/测试的程序化环境）已经把“单次修 Bug 沙盒”推到规模化阶段。但现有代码基准几乎都把每个 Issue 当成独立重置的容器快照，<strong>缺乏按真实 Commit 时间线串接 10–15 个连续任务、专门考核旧规约漂移与迷信经验自激回音室的公开基准</strong>（这正是 <em>CausalMem-RL</em> 构想提出 <code>EvoRepo-MemBench</code> 的核心出发点）。</p>
+    </div>
+
+    <div class="callout" data-tone="caution">
+      <strong>四个尚未解决的开放瓶颈与失效边界：</strong><br>
+      <strong>1. 离线—在线反事实采样成本剪刀差：</strong>T²-Cache 为单一模型 checkpoint 做 5,000 题 × 3 种子 × (1+5) 候选卡成对评估即消耗 <strong>90,000 次离线 Rollout（上限 360k 工具调用 / 225M Token）</strong>。如果扩展到多步 Docker 编码沙盒，全在线同步 LOO 几乎无法承受，必须依赖“离线多子集轨迹池 + DPO/Bandit 暖启动 + 少量在线步”的混合范式。<br>
+      <strong>2. 多记忆交互的非可加性：</strong>留一法（LOO）衡量的是单条记忆在其余记忆固定时的边际贡献。若两条经验存在强互补（缺一不可）或相互替代（单删任一条看似无损），LOO 仍可能产生低估或误删；真正严格的博弈论归因需逼近 Shapley 值或价值分解，但组合开销随 <em>k</em> 指数膨胀。<br>
+      <strong>3. 代码锚点与谱系漂移的假阴性：</strong>基于文件/符号哈希的自动降级在函数原地改写时很精准，但遇到跨文件拆包、接口语义变了签名却没变（例如返回值单位从秒改成毫秒）的隐式重构，静态哈希锚点仍会漏网，必须结合测试栈失败信号与后向修订。<br>
+      <strong>4. 基准口径不可随意横比：</strong><code>LoCoMo</code> 在不同工作里混用 F1、BLEU-1 与不同裁判模型的 LLM-Judge；<code>ALFWorld</code> 存在 Seen/Unseen 切分与基座尺寸差异；若不锁死基座、检索库大小与调用预算，跨论文对比极易把底座红利误归功于记忆算法。
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 05 ==================== -->
+  <section class="article-section" id="sec-5">
+    <h2><span class="sec-num">05</span>演进趋势与实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>不存在放之四海而皆准的“万能记忆系统”。先判断手中环境是<strong>静态规则还是高频漂移</strong>、能否承担<strong>离线成对 Rollout 或参数微调</strong>，再决定落点在轻量化门控、RL 记忆控制器还是谱系证据治理。
+    </div>
+
+    <div class="prose">
+      <p>把前面三条演进脉络与评测边界拼在一起，可以清晰看到 2027 年前后智能体记忆 RL 的收敛方向：<strong>写作端走向“证据锚定 + 不确定性保留”（防止把猜测写成圣旨）</strong>，<strong>调用端走向“状态条件重构 + 非对称风险拒答”（宁可不注入也不把对题改错）</strong>，而<strong>训练端则从昂贵的单轨长轨迹 GRPO 走向“局部快照公平信用分配（LoGo）+ 离线反事实暖启动”</strong>。对于工程团队而言，即便暂时不上多机容器集群做完整 CausalMem-RL 训练，也可以立刻落地三项零训练高收益约束：① 会话结束只允许从通过测试的最小 diff 提取经验；② 强制给经验打上文件/符号锚点与 TTL 过期时间；③ 对高风险任务允许检索门控主动 <code>Abstain</code>。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 3｜环境演进速度 × 算力/Rollout 预算下的记忆治理选型相图</strong>
+        <span class="visual-badge">实践决策框架</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 278" role="img" aria-label="按环境变化速度和离线 Rollout 预算划分的四象限记忆治理选型相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <rect x="82" y="18" width="752" height="212" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <line x1="458" y1="18" x2="458" y2="230" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+          <line x1="82" y1="124" x2="834" y2="124" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+          <text x="70" y="68" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">预算充裕 /</text>
+          <text x="70" y="84" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">可成对采样</text>
+          <text x="70" y="174" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">低成本 /</text>
+          <text x="70" y="190" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">纯流式 API</text>
+
+          <text x="270" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">环境相对静态 / 跨会话事实对话或固定工作流</text>
+          <text x="646" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">环境高频漂移 / 多 Commit 重构代码库或部分可观测</text>
+
+          <!-- 左上 -->
+          <rect x="100" y="34" width="340" height="74" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+          <text x="116" y="56" font-size="12.5" font-weight="700" fill="#2e4f8a">Memory-R2 (LoGo-GRPO) / T²-Cache 双头门控</text>
+          <text x="116" y="76" font-size="11" fill="#3d4f60">多会话事实更新选共享快照局部重采样；冻结执行器配</text>
+          <text x="116" y="92" font-size="11" fill="#3d4f60">程序卡库时用离线孪生轨迹学效用+伤害门控（5.3 ms）。</text>
+
+          <!-- 右上 -->
+          <rect x="476" y="34" width="340" height="74" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+          <text x="492" y="56" font-size="12.5" font-weight="700" fill="#124e4a">MemHarness 重构 + 证据谱系门控 + LOO 归因</text>
+          <text x="492" y="76" font-size="11" fill="#3d4f60">面向连续演进仓库（如 EvoRepo 形态）：最小 diff 绑定、</text>
+          <text x="492" y="92" font-size="11" fill="#3d4f60">三态隔离与离线多子集轨迹池暖启动，防自激回音室。</text>
+
+          <!-- 左下 -->
+          <rect x="100" y="140" width="340" height="74" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+          <text x="116" y="162" font-size="12.5" font-weight="700" fill="#b56517">MemRL 非参数 Q 值 + 相似度硬阈值</text>
+          <text x="116" y="182" font-size="11" fill="#3d4f60">无需微调闭源 API 权重，靠运行时 EMA 效用过滤干扰；</text>
+          <text x="116" y="198" font-size="11" fill="#3d4f60">配合严格相似度阈值与低风险回退策略。</text>
+
+          <!-- 右下 -->
+          <rect x="476" y="140" width="340" height="74" rx="7" fill="#ffffff" stroke="#c5bdb0"/>
+          <text x="492" y="162" font-size="12.5" font-weight="700" fill="#182635">ReHarness 后向修订 + BeliefMem 不确定性</text>
+          <text x="492" y="182" font-size="11" fill="#3d4f60">不跑额外 Rollout，仅在每次轨迹后修正旧规则适用条件，</text>
+          <text x="492" y="198" font-size="11" fill="#3d4f60">并保留多假设概率、TTL 与文件哈希失效检查。</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>四象限决策遵循同一原则——环境越容易漂移、试错成本越高，越需要显式保留不确定性、执行状态重构并赋予系统“主动拒绝旧记忆”的权利。
+      </div>
+    </div>
+
+    <div class="decision-widget" aria-label="不同场景工程选型速查">
+      <div class="decision-tabs" role="tablist">
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+          <strong>场景 A · 多轮对话助手 / 个人记忆库</strong>
+          侧重事实更新、低延迟与中小规模部署
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+          <strong>场景 B · 冻结执行器 + 高风险流程检索</strong>
+          宁可退回无记忆，绝不容忍“对改错”
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+          <strong>场景 C · 长程演进代码库 / 自主科研课题</strong>
+          直面 Repo Drift 与自投毒回音室
+        </button>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-a" role="tabpanel" :hidden="activeTab !== 'a'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>Memory-R2 共享骨干 + LoGo-GRPO</strong><br>开源权重场景优先练好 Extractor–Manager 协同；纯黑盒 API 退选 MemRL + 显式覆写协议。</div>
+        <div class="dp-box"><span class="kicker">关键收益</span><strong>压低记忆失败率并提速推理</strong><br>LoGo-GRPO 在 LoCoMo 将 M-Fail 压至 6.72%，同时避免无节制堆砌记忆拖慢检索延迟。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要只测单跳召回 (SH-QA)</strong><br>务必补测 MemoryAgentBench <code>FC-MH</code> 等多跳联动更新子集，防止表面高分掩盖旧事实残留。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-b" role="tabpanel" :hidden="activeTab !== 'b'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>T²-Cache 双头效用/伤害门控</strong><br>离线用匹配种子跑成对有卡/无卡对照，部署期只跑一次轻量化 Cross-Encoder 决定注入或 Abstain。</div>
+        <div class="dp-box"><span class="kicker">预算口径</span><strong>一次性离线重投入，在线近零开销</strong><br>5k 查询规模约 90k 离线 Rollout；换取部署期 5.3 ms p95 延迟与 2.1% 低方向性伤害率。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要用单均值收益取代伤害头</strong><br>均值期望掩盖了尾部灾难翻转（<code>C→W</code>），必须把方向性伤害与工具协议破损独立建模并校准阈值。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-c" role="tabpanel" :hidden="activeTab !== 'c'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>最小 diff 绑定 + 批判重构 + 离线 LOO</strong><br>工程侧先上 ReHarness 后向修订与符号哈希 TTL；研究侧可基于 SWE-smith / R2E-Gym 串接多 Commit 流。</div>
+        <div class="dp-box"><span class="kicker">降维快验</span><strong>先测“人工植入毒药记忆”退化曲线</strong><br>无需先上百核容器集群：用 5 个多 Issue Python 仓库即可验证全写入 vs. diff 绑定 + LOO 剔除的成功率差。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>切忌将试错感想无门控写入</strong><br>未通过测试栈验证的猜想应先停留在带 TTL 的 <code>HYPOTHESIS</code> 区，且与外部不可信文本做来源权限隔离。</div>
+      </div>
+    </div>
+  </section>
+
+  <details class="supplement">
+    <summary>补充说明：文献核查勘误（arXiv ID 纠偏）与评测口径提示</summary>
+    <p><strong>1. arXiv ID 实时核验勘误：</strong>内部早期备选归档记录中提及的 MemHarness 编号 <code>arXiv:2607.27272</code> 经本次实时读取核实，实际指向一篇复分析数学论文（<em>Coefficient estimates and Bohr phenomenon for pluriharmonic mappings in the polydisc</em>）。真正的 MemHarness（<em>Memory Is Reconstructed, Not Replayed</em>）论文编号为 <strong><code>arXiv:2607.28272</code></strong>，本文正文与参考文献均已使用核实后的准确编号。</p>
+    <p><strong>2. 跨轨道数字不可混排说明：</strong>表 1 中 LoCoMo、5 基准均、ALFWorld、4-set Multi-hop 与 CL-Bench/MemoryBench/MemoryArena 属于五组独立评测协议；且例如 MemRL 在 ALFWorld 的结果在 MemHarness 表 1（Qwen2.5-7B 本地复现，24.0%）与其原论文（GPT-4o-mini/GPT-5-mini，96.0%/94.9%）间差异巨大，恰恰反映了基座指令遵循能力与检索设置对“非参数记忆效用”的强烈耦合，引用时务必绑定模型与协议口径。</p>
+  </details>
+
+  <!-- ==================== REFERENCES ==================== -->
+  <section class="article-section" id="sec-refs">
+    <h2><span class="sec-num">06</span>来源与阅读范围 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+    <ol class="reference-list">
+      <li id="ref-1"><cite>Hu, Wang, &amp; McAuley (ICLR 2026, arXiv:2507.05257).</cite> Evaluating Memory in LLM Agents via Incremental Multi-Turn Interactions (MemoryAgentBench). 阅读范围：arXiv HTML 摘要、目录及 Table 3（AR/TTL/LRU/SF 与 FC-SH/FC-MH 原表数据）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-2"><cite>Liao et al. (2026, arXiv:2605.05583).</cite> Belief Memory: Agent Memory Under Partial Observability. 阅读范围：arXiv HTML 摘要、第 3.3 节信念更新与 Table 2（ALFWorld 对比）。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-3"><cite>Yan et al. (2026, arXiv:2605.21768).</cite> Memory-R2: Fair Credit Assignment for Long-Horizon Memory-Augmented LLM Agents. 阅读范围：arXiv HTML 摘要、第 3.3 节 LoGo-GRPO、Table 1/2 及 Figure 1 裁剪核查。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-4"><cite>Wu et al. (2026, arXiv:2607.28272).</cite> MemHarness: Memory Is Reconstructed, Not Replayed. 阅读范围：arXiv HTML 引言、目录与 Table 1/2/3（ALFWorld、WebShop 与 OOD 消融；核实纠正旧笔记 2607.27272 笔误）。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-5"><cite>Zhuang et al. (2026, arXiv:2612.24730).</cite> T²-Cache: Selective Procedural Memory Intervention for Search Agents. 阅读范围：arXiv HTML 摘要、第 3.2 节、附录 D.3（90,000 离线 Rollout 成本核算）、Table 1/2 及 Figure 2 裁剪核查。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-6"><cite>Park et al. (UIST 2023, arXiv:2304.03442).</cite> Generative Agents: Interactive Simulacra of Human Behavior. 阅读范围：摘要与 arXiv 元数据核查（记忆流/检索/反思架构）。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-7"><cite>Shinn et al. (NeurIPS 2023, arXiv:2303.11366).</cite> Reflexion: Language Agents with Verbal Reinforcement Learning. 阅读范围：摘要与 arXiv 元数据核查（Actor–Evaluator–Self-Reflection 循环）。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-8"><cite>Packer et al. (2023, arXiv:2310.08560).</cite> MemGPT: Towards LLMs as Operating Systems (Letta). 阅读范围：摘要与 arXiv 元数据核查（OS 虚拟上下文分页）。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-9"><cite>Chhikara et al. (2025, arXiv:2504.19413).</cite> Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory. 阅读范围：摘要与 arXiv 元数据核查，及在 Memory-R1/R2/MemoryAgentBench 表中的统一复现数据。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-10"><cite>Yan et al. (ACL 2026, arXiv:2508.19828).</cite> Memory-R1: Enhancing Large Language Model Agents to Manage and Utilize Memories via Reinforcement Learning. 阅读范围：arXiv HTML 摘要、第 4.2 节、Table 1（LoCoMo）与 Table 5（LongMemEval）。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-11"><cite>Zhang et al. (2026, arXiv:2601.03192).</cite> MemRL: Self-Evolving Agents via Runtime Reinforcement Learning on Episodic Memory. 阅读范围：arXiv HTML 第 3.2/4.2/4.3 节公式、Table 1 与附录 G.2 多记忆信用分配讨论。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-12"><cite>Xiao et al. (2026, arXiv:2610.12668).</cite> ReHarness: Recurrent Harness for Agentic Continual Learning. 阅读范围：arXiv HTML 摘要、第 3.2 节文本后向修订、Table 1 与 Table 3（CL-Bench 反事实重放）。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-13"><cite>Yang et al. (2026, arXiv:2602.15654).</cite> Zombie Agents: Persistent Control of Self-Evolving LLM Agents via Self-Reinforcing Injections. 阅读范围：arXiv HTML 摘要与框架目录（两阶段自强化注入）。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-14"><cite>Das et al. (2026, arXiv:2610.04083).</cite> Self-Propagating Misalignment in LLM Agents, and Why Auditing or Disabling Memory Is Not Enough. 阅读范围：arXiv 摘要检索核查（无外敌跨会话失调传播）。<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-15"><cite>Yang et al. (2026, arXiv:2611.09721).</cite> MemoryDojo: Benchmarking Poisoning Through LLM Agent Memory. 阅读范围：arXiv 摘要检索核查（跨会话投毒生命周期基准）。<a class="reference-backlink" href="#cite-15" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-16"><cite>Wu et al. (ICLR 2025, arXiv:2410.10813).</cite> LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory. 阅读范围：摘要与 arXiv 元数据核查（五维长程交互记忆评测与 ~30% 性能下滑结论）。<a class="reference-backlink" href="#cite-16" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-17"><cite>Wu et al. (2026, arXiv:2605.12493).</cite> LongMemEval-V2: Evaluating Long-Term Agent Memory Toward Experienced Colleagues. 阅读范围：arXiv HTML 摘要、第 5.1 节与 Table 2（451 题、115M Token、AgentRunbook-R/C 延迟与分项）。<a class="reference-backlink" href="#cite-17" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-18"><cite>Yang et al. (NeurIPS 2025 D&amp;B Spotlight, arXiv:2504.21798).</cite> SWE-smith: Scaling Data for Software Engineering Agents. 阅读范围：摘要与检索结果核查（128 仓库、50k+ 可执行任务合成）。<a class="reference-backlink" href="#cite-18" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-19"><cite>Jain et al. (2025, arXiv:2504.07164).</cite> R2E-Gym: Procedural Environments and Hybrid Verifiers for Scaling Open-Weights SWE Agents. 阅读范围：摘要与检索结果核查（SWE-GEN 提交回译程序化环境）。<a class="reference-backlink" href="#cite-19" aria-label="返回正文引用">↩</a></li>
+    </ol>
+
+    <footer class="page-footer">
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>已纳入每日调研站点</span>
+    </footer>
+  </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

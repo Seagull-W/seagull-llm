@@ -1,0 +1,889 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="长程智能体的上下文折叠与 KV-Cache 保持：从摘要重写、Context-Folding 到非破坏性 Span 掩码">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Survey &amp; Synthesis</p>
+            <h1 id="agent-context-folding-kv-cache" tabindex="-1">长程智能体的上下文折叠与 KV-Cache 保持：从摘要重写、Context-Folding 到非破坏性 Span 掩码 <a class="header-anchor" href="#agent-context-folding-kv-cache" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-25">2026 年 12 月 25 日</time>
+              <span>聚焦长程 Agent 上下文治理与 Prefix KV-Cache</span>
+              <span>人工调研</span>
+            </div>
+            <p class="lead">
+              在编码修复、终端运维与多跳深搜等 50–100 步长轨迹任务中，智能体正同时撞上两堵墙：线性堆叠的工具输出导致注意力稀释与报错自激（<strong>Context Rot</strong>），而朴素的删改或摘要重写又会瞬间破坏字节级前缀匹配（<strong>Prefix KV-Cache</strong>），令首字延迟（TTFT）与 API 账单不降反升。过去一年半，研究社区从<strong>摘要压栈（OpenHands / MEM1）</strong>、<strong>分支折叠 RL（FoldGRPO / FoldAct）</strong>走向<strong>分块可逆渲染（ReFold）</strong>与<strong>服务层二色基数树可见性掩码（PORTAL）</strong>。将算法策略与推理引擎放在同一张工程账本上对照后，“物理缓冲区只增不删、逻辑视图按需折叠与恢复”正成为打破压缩悖论的共同交汇点。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 删掉历史为何反而更贵？</span><span>CHR 84% → 23%</span></div>
+                <p class="thesis-verdict">逐轮改写前序文本会击穿前缀缓存，把省下的 Token 变成全量重算。</p>
+                <p class="thesis-evidence">ReFold 统一框架对照表明，朴素观察掩码（mask）将前缀命中率压至 23%，缓存失效独自造成 5.1¢/题（占比 31%）额外开销，任务耗时从 5.2 分钟飙升至 24.2 分钟<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 摘要重写的隐性代价是什么？</span><span>41% 不可逆丢失</span></div>
+                <p class="thesis-verdict">有损摘要既造成关键行号与报错永久失忆，也破坏 RL 的平稳观测假设。</p>
+                <p class="thesis-evidence">ReFold 测得 LLM 摘要（compact）每题触发中位 4 次 × 38 s 调用且永久丢弃 41% 观察 Token；FoldAct 进一步指出摘要自条件化会导致分布偏移与梯度稀释（仅约 10% 信号落在摘要上）<sup id="cite-2"><a href="#ref-2">[2]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 主动折叠 RL 能突破窗口上限吗？</span><span>+14.2 pp</span></div>
+                <p class="thesis-verdict">用 32K 活跃工作窗配合分支折叠训练，可击败 327K 全上下文基线。</p>
+                <p class="thesis-evidence">Context-Folding（FoldGRPO）在 BrowseComp-Plus 上以 32K×10 预算取得 0.620 Pass@1，领先 327K ReAct 基线（0.478）14.2 个百分点，并在 SWE-Bench Verified 将主线程均长压至 8,885 Token<sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 能否同时保住缓存与任意遗忘？</span><span>1.60×–2.45× 加速</span></div>
+                <p class="thesis-verdict">将删改下沉为“原文本不变 + 二值可见位掩码”，可在引擎层解耦语义与缓存。</p>
+                <p class="thesis-evidence">SGLang 上的 PORTAL 协议借二色基数树与 <code>view_req_to_token</code> 表维持 ~98% 缓存命中率，削减 63.3%–86.0% 未命中 Prefill，端到端提速 1.60×–2.45× 且 TPOT 仅增 &lt;0.6%<sup id="cite-4"><a href="#ref-4">[4]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研精读与核查的核心文献（共 8 组主线 + 7 组基准与系统底座）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026.12</span>
+                  <strong>PORTAL (2612.19499)</strong>
+                  Qi et al. 在 SGLang 中提出无状态可见性掩码三元组、二色基数树与 <code>view_req_to_token</code> 表。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026.10</span>
+                  <strong>ReFold (2610.07863)</strong>
+                  Su et al. 免训练可逆渲染层：去重 Stub + <code>PROGRESS/STALE</code> 分块折叠，附 6 种策略受控对照。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">ICML 2026</span>
+                  <strong>Context-Folding / FoldGRPO (2510.11967)</strong>
+                  Sun et al. 以 <code>branch</code>/<code>return</code> 实现 KV 回滚折叠与 Token 级过程奖励优化。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025.12</span>
+                  <strong>FoldAct (2512.22733)</strong>
+                  Shao et al. 提出摘要/动作分离损失、全上下文一致性 KL 与选择性片段训练。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025.06</span>
+                  <strong>MEM1 (2506.15841)</strong>
+                  Zhou et al. 端到端 RL 训练近常数内存的内部状态更新，覆盖多目标多跳 QA 与 WebShop。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2024.12</span>
+                  <strong>FlexAttention (2412.05496)</strong>
+                  Dong et al. PyTorch 编译级自定义掩码注意力内核，是原型验证动态 Span 掩码的关键工具。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">MLSys / NeurIPS 2024</span>
+                  <strong>Prompt Cache &amp; SGLang RadixAttention</strong>
+                  分别奠定模块化注意力复用与前缀基数树 KV 缓存管理范式。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">基准与脚手架</span>
+                  <strong>OpenHands · Terminal-Bench · R2E-Gym</strong>
+                  协同 BrowseComp-Plus 与 GAIA，共同刻画长程软件工程与深搜评测压力。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 核心概念与“压缩悖论”</a></li>
+                <li><a href="#sec-2">02 算法侧：摘要压缩与折叠 RL</a></li>
+                <li><a href="#sec-3">03 系统侧：可逆渲染与掩码内核</a></li>
+                <li><a href="#sec-4">04 评测基准、开放瓶颈与失效边界</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>核心概念与问题界定：Context Rot、前缀缓存与“压缩悖论” <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>长程智能体的上下文管理并不是一道单纯的“省 Token 算术题”，而是<strong>语义注意力信噪比</strong>、<strong>推理引擎物理 KV 前缀不变性</strong>与<strong>历史信息可恢复性</strong>三者之间的耦合博弈。
+            </div>
+
+            <div class="prose">
+              <p>理解这一领域的演进，首先要厘清四个反复交织的底层概念：</p>
+              <p><strong>（1）Context Rot（长轨迹上下文退化与报错自激）。</strong>经典的 <em>Lost in the Middle</em><sup id="cite-5"><a href="#ref-5">[5]</a></sup> 早已证实，即便输入长度远低于模型标称窗口，夹在长上下文中部的关键事实仍会被显著忽略。而在 <code>OpenHands</code><sup id="cite-6"><a href="#ref-6">[6]</a></sup> 等真实 ReAct 编码智能体中，问题更加尖锐：单次 <code>pytest</code> 报错栈、<code>grep</code> 输出或大文件读取动辄数千 Token，经过 50–100 步迭代后，过时的调试假设、已修复的错误日志与反复读取的重复片段会稀释注意力权重，诱发智能体重复踩进已经排除的死胡同。即便给予 16K–256K 窗口，盲目追加也不仅推高二次方注意力开销，还会主动拉低解题成功率。</p>
+              <p><strong>（2）Prefix KV-Cache 的字节级前缀匹配原理。</strong>自 <code>vLLM / PagedAttention</code><sup id="cite-7"><a href="#ref-7">[7]</a></sup> 解决显存分页、<code>Prompt Cache</code><sup id="cite-8"><a href="#ref-8">[8]</a></sup> 与 <code>SGLang RadixAttention</code><sup id="cite-9"><a href="#ref-9">[9]</a></sup> 引入跨轮前缀复用以来，现代多轮推理引擎默认沿着严格的<strong>因果前缀树（Prefix Hash Chain）</strong>缓存每一页 KV 张量：只要当前请求的 Token 序列 <em>x</em><sub>0..<em>j</em></sub> 与历史请求逐位一致，引擎即可跳过这 <em>j</em>+1 个 Token 的 Prefill 计算，直接从 HBM 读取已有 KV。但因果注意力的依赖关系决定了这一匹配极度脆弱——<strong>哪怕在第 100 个 Token 处删掉或改写一段 50 Token 的旧报错，从第 101 个 Token 起所有后续 KV 的注意力输入与位置编码（RoPE）全部失效</strong>，引擎不得不丢弃尾部缓存并对数万 Token 执行全量重算（Re-prefill），TTFT 延迟瞬间成倍飙升。商用 API 同样把这一物理现实直接写进了价格表（表 1）：缓存命中的输入单价普遍只有未命中的 <strong>2%–20%</strong>，破坏一次前缀就等于放弃高达 80%–98% 的计费折扣。</p>
+              <p><strong>（3）不可逆压缩失忆 vs Append-Only 可逆控制。</strong>传统摘要器（如滑动窗口截断或周期性 LLM Condenser）采用“物理删除并替换为短文本”的破坏性策略。第 12 步将 2,000 行构建日志压成三句话后，第 58 步一旦需要核对具体行号、符号名或某次警告码，原文已永久丢失，智能体只能盲猜或重新执行昂贵的环境命令。与之相对，<strong>Append-Only 可逆控制</strong>把“底层完整日志（Canonical History）”与“当前推理可见视图（Rendered View / Mask）”彻底分离：物理缓冲只增不删，被折叠片段要么留有可按 ID <code>restore</code> 的索引存根（<code>ReFold</code>），要么仅在注意力掩码里将可见位置 <code>0</code>（<code>PORTAL</code>），需要时瞬时无损取回。</p>
+              <p><strong>（4）多轮 Agent RL 的延迟信用分配难题。</strong>若希望模型自己学会“何时折、折哪些、何时回看”，纯结果奖励（Outcome Reward，如最终单测是否通过）面临极其稀疏且混淆的归因：当一条 60 步轨迹最终失败时，究竟是第 58 步补丁逻辑写错，还是第 12 步折叠太激进漏掉了关键约束？同时，摘要/折叠动作本身会改写后续全部观察分布，打破标准 PPO/GRPO 对“平稳环境转移”的隐含假设。这正是 2025–2026 年算法侧 <code>FoldGRPO</code>、<code>FoldAct</code> 与可逆掩码 RL 构想集中攻关的症结。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜文本重写摘要（Prefix 断裂）vs. Append-Only Span 掩码（缓存保持）机制解剖</strong>
+                <span class="visual-badge">KV-Cache 与 TTFT 对比示意图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 364" role="img" aria-label="对比文本重写摘要导致 Prefix KV-Cache 断裂重算，与 Append-Only Span 掩码保持物理 KV 并通过逻辑可见位翻转实现低 TTFT 复用" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+                    </marker>
+                    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+                    </marker>
+                  </defs>
+
+                  <!-- Top Panel: Destructive Rewrite -->
+                  <rect x="16" y="14" width="828" height="154" rx="10" fill="#fcfbf8" stroke="#e4b7b4" stroke-width="1.5"/>
+                  <rect x="16" y="14" width="828" height="30" rx="10" fill="#fceceb"/>
+                  <text x="32" y="34" font-size="13" font-weight="700" fill="#b23b35">A. 破坏性文本重写 / 摘要压缩（OpenHands Condenser、朴素 mask / compact）</text>
+                  <text x="828" y="34" text-anchor="end" font-size="11.5" font-weight="700" fill="#b23b35">前缀断裂 → 全量 Re-prefill</text>
+
+                  <!-- Turn t sequence -->
+                  <text x="32" y="74" font-size="11.5" font-weight="700" fill="#3d4f60">Turn t (缓存基态)</text>
+                  <rect x="148" y="54" width="96" height="30" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="196" y="73" text-anchor="middle" font-size="11.5" fill="#124e4a">Sys + Task</text>
+                  <rect x="250" y="54" width="128" height="30" rx="5" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="314" y="73" text-anchor="middle" font-size="11.5" fill="#2e4f8a">Span 1: 报错日志</text>
+                  <rect x="384" y="54" width="112" height="30" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="440" y="73" text-anchor="middle" font-size="11.5" fill="#124e4a">Span 2: 代码编辑</text>
+                  <rect x="502" y="54" width="116" height="30" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="560" y="73" text-anchor="middle" font-size="11.5" fill="#124e4a">Span 3: 单测结果</text>
+                  <rect x="624" y="54" width="66" height="30" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="657" y="73" text-anchor="middle" font-size="11.5" fill="#b56517">New</text>
+
+                  <!-- Break arrow -->
+                  <line x1="314" y1="86" x2="314" y2="104" stroke="#b23b35" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#arr-red)"/>
+                  <rect x="322" y="88" width="150" height="16" rx="3" fill="#fcfbf8"/>
+                  <text x="326" y="100" font-size="10.5" font-weight="700" fill="#b23b35">替换 Span 1 → Hash 链断裂</text>
+
+                  <!-- Turn t+1 sequence -->
+                  <text x="32" y="128" font-size="11.5" font-weight="700" fill="#3d4f60">Turn t+1 (改写后)</text>
+                  <rect x="148" y="108" width="96" height="30" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="196" y="127" text-anchor="middle" font-size="11.5" fill="#124e4a">✓ HIT</text>
+                  <rect x="250" y="108" width="76" height="30" rx="5" fill="#fceceb" stroke="#b23b35" stroke-width="1.4"/>
+                  <text x="288" y="127" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">摘要(新)</text>
+                  <rect x="332" y="108" width="112" height="30" rx="5" fill="#fceceb" stroke="#b23b35" stroke-width="1.4"/>
+                  <text x="388" y="127" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">✗ MISS 重算</text>
+                  <rect x="450" y="108" width="116" height="30" rx="5" fill="#fceceb" stroke="#b23b35" stroke-width="1.4"/>
+                  <text x="508" y="127" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">✗ MISS 重算</text>
+                  <rect x="572" y="108" width="66" height="30" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="605" y="127" text-anchor="middle" font-size="11.5" fill="#b56517">New</text>
+
+                  <!-- Right metric box A -->
+                  <rect x="706" y="54" width="122" height="84" rx="7" fill="#ffffff" stroke="#e4b7b4"/>
+                  <text x="767" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">典型代价</text>
+                  <text x="767" y="96" text-anchor="middle" font-size="10.5" fill="#3d4f60">CHR 骤跌至 23%*</text>
+                  <text x="767" y="113" text-anchor="middle" font-size="10.5" fill="#3d4f60">TTFT 飙升 &amp; RoPE 位移</text>
+                  <text x="767" y="130" text-anchor="middle" font-size="10.5" fill="#3d4f60">原文永久失忆</text>
+
+                  <!-- Footer note A -->
+                  <text x="32" y="156" font-size="10.5" fill="#667686">*注：23% 命中率源自 ReFold (arXiv:2610.07863) 16K 预算下朴素 mask 实测轨迹；API 场景同时丧失 80%–98% 缓存命中折扣。</text>
+
+                  <!-- Bottom Panel: Append-Only Span Mask -->
+                  <rect x="16" y="184" width="828" height="166" rx="10" fill="#fcfbf8" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="16" y="184" width="828" height="30" rx="10" fill="#e7f3f1"/>
+                  <text x="32" y="204" font-size="13" font-weight="700" fill="#124e4a">B. Append-Only 物理缓冲 + 非破坏性 Span 可见性掩码（PORTAL / CPR 范式）</text>
+                  <text x="828" y="204" text-anchor="end" font-size="11.5" font-weight="700" fill="#124e4a">物理 KV 连续 → ~98% 命中</text>
+
+                  <!-- Physical KV row -->
+                  <text x="32" y="242" font-size="11.5" font-weight="700" fill="#3d4f60">物理 KV (只增不删)</text>
+                  <rect x="148" y="222" width="96" height="30" rx="5" fill="#e7f3f1" stroke="#1b6b66"/>
+                  <text x="196" y="241" text-anchor="middle" font-size="11.5" fill="#124e4a">Sys (RoPE 0..)</text>
+                  <rect x="250" y="222" width="128" height="30" rx="5" fill="#f3efe6" stroke="#c5bdb0" stroke-dasharray="4 2"/>
+                  <text x="314" y="241" text-anchor="middle" font-size="11" fill="#667686">Span 1 (可换出 DRAM)</text>
+                  <rect x="384" y="222" width="112" height="30" rx="5" fill="#e7f3f1" stroke="#1b6b66"/>
+                  <text x="440" y="241" text-anchor="middle" font-size="11.5" fill="#124e4a">Span 2 ✓ HIT</text>
+                  <rect x="502" y="222" width="116" height="30" rx="5" fill="#e7f3f1" stroke="#1b6b66"/>
+                  <text x="560" y="241" text-anchor="middle" font-size="11.5" fill="#124e4a">Span 3 ✓ HIT</text>
+                  <rect x="624" y="222" width="66" height="30" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="657" y="241" text-anchor="middle" font-size="11.5" fill="#b56517">Anchor</text>
+
+                  <!-- Visibility mask row Turn t+1 -->
+                  <text x="32" y="280" font-size="11.5" font-weight="700" fill="#3d4f60">掩码 V (隐藏 Span 1)</text>
+                  <rect x="148" y="264" width="96" height="22" rx="4" fill="#1b6b66"/>
+                  <text x="196" y="279" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1 · 可见</text>
+                  <rect x="250" y="264" width="128" height="22" rx="4" fill="#d9d4cb"/>
+                  <text x="314" y="279" text-anchor="middle" font-size="11" font-weight="700" fill="#3d4f60">0 · 逻辑跳过</text>
+                  <rect x="384" y="264" width="112" height="22" rx="4" fill="#1b6b66"/>
+                  <text x="440" y="279" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1 · 保留原 RoPE</text>
+                  <rect x="502" y="264" width="116" height="22" rx="4" fill="#1b6b66"/>
+                  <text x="560" y="279" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1 · 保留原 RoPE</text>
+                  <rect x="624" y="264" width="66" height="22" rx="4" fill="#b56517"/>
+                  <text x="657" y="279" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1 · 新</text>
+
+                  <!-- Visibility mask row Turn t+k Recall -->
+                  <text x="32" y="314" font-size="11.5" font-weight="700" fill="#2e4f8a">掩码 V (按需恢复)</text>
+                  <rect x="148" y="298" width="96" height="22" rx="4" fill="#2e4f8a"/>
+                  <text x="196" y="313" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1 · 可见</text>
+                  <rect x="250" y="298" width="128" height="22" rx="4" fill="#2e4f8a"/>
+                  <text x="314" y="313" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">0 → 1 无损回看</text>
+                  <rect x="384" y="298" width="112" height="22" rx="4" fill="#2e4f8a"/>
+                  <text x="440" y="313" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1 · 零重算</text>
+                  <rect x="502" y="298" width="116" height="22" rx="4" fill="#2e4f8a"/>
+                  <text x="560" y="313" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1 · 零重算</text>
+                  <rect x="624" y="298" width="66" height="22" rx="4" fill="#2e4f8a"/>
+                  <text x="657" y="313" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">1</text>
+
+                  <!-- Right metric box B -->
+                  <rect x="706" y="222" width="122" height="98" rx="7" fill="#ffffff" stroke="#8fc4bf"/>
+                  <text x="767" y="244" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">系统收益</text>
+                  <text x="767" y="264" text-anchor="middle" font-size="10.5" fill="#3d4f60">CHR ≈ 98% (PORTAL)</text>
+                  <text x="767" y="281" text-anchor="middle" font-size="10.5" fill="#3d4f60">未命中 Prefill −63~86%</text>
+                  <text x="767" y="298" text-anchor="middle" font-size="10.5" fill="#3d4f60">支持稀疏 FA3 / 换出</text>
+                  <text x="767" y="313" text-anchor="middle" font-size="10.5" fill="#124e4a">可逆、无损 RoPE 不变</text>
+
+                  <!-- Footer note B -->
+                  <text x="32" y="339" font-size="10.5" fill="#667686">关键设计：物理 KV 槽位维持规范 1:1 映射以保证 RoPE 与基数树更新正确；逻辑视图层仅将可见槽位送入稀疏注意力内核。</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>同样是“隐藏历史报错 Span 1”，在文本层删改会引发级联缓存失效与 RoPE 位置偏移；而在 Append-Only 物理缓冲区上翻转二值可见位 <em>V<sub>t</sub></em>，既能让当前查询跳过噪声，又保护了后续所有已算好的 KV 页，并在需要时零 Prefill 无损恢复。
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-pricing" tabindex="0">
+                <table>
+                  <caption id="tbl-pricing">
+                    表 1｜主流 LLM API 的前缀缓存命中计费折扣（每百万输入 Token，美元）
+                    <span>数据逐项核对自 PORTAL (arXiv:2612.19499) Table 4（2026 年 12 月核价口径）。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">服务商</th>
+                      <th scope="col">代表模型</th>
+                      <th scope="col">Miss 单价</th>
+                      <th scope="col">Hit 单价</th>
+                      <th scope="col" class="bar-cell">缓存命中节省比例</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Alibaba Cloud</th>
+                      <td>Qwen-Plus / Qwen-Flash</td>
+                      <td>$0.80 / $0.15</td>
+                      <td>$0.16 / $0.03</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">80.0%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:80%"></div></div>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Moonshot AI</th>
+                      <td>Kimi K3.1 Pro / K3</td>
+                      <td>$2.00 / $3.00</td>
+                      <td>$0.20 / $0.30</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">90.0%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:90%"></div></div>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">OpenAI</th>
+                      <td>GPT-6 Astra / GPT-6.1 Sol</td>
+                      <td>$10.00 / $2.00</td>
+                      <td>$1.00 / $0.10</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">90–95%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:95%"></div></div>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Anthropic</th>
+                      <td>Claude Opus 5.5 / Sonnet 5.5</td>
+                      <td>$4.00 / $2.00</td>
+                      <td>$0.20 / $0.10</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">95.0%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:95%"></div></div>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">DeepSeek</th>
+                      <td>V4 Pro / V4.1 Flash</td>
+                      <td>$1.32 / $0.30</td>
+                      <td>$0.044 / $0.006</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">96.7–98%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:98%"></div></div>
+                        </div>
+                        <span class="delta-tag">最高 50× 差价</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>算法侧演进：从摘要压栈到分支式上下文折叠 RL <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>将上下文压缩内生进强化学习（RL）策略确实能大幅延长有效交互步数并打破固定窗口瓶颈，但现有算法路线仍普遍依赖破坏性文本替换或不可逆分支回滚，因此面临<strong>梯度稀释</strong>与<strong>自条件化分布偏移</strong>两道固有难题。
+            </div>
+
+            <div class="prose">
+              <p><strong>（1）工程脚手架起点：OpenHands Condenser 与常驻记忆 MEM1。</strong>在软件工程框架 <code>OpenHands</code><sup id="cite-6-a"><a href="#ref-6">[6]</a></sup>（及其后续模块化的 <code>Software Agent SDK</code><sup id="cite-10"><a href="#ref-10">[10]</a></sup>）中，默认通过事件流摘要器（Context Condenser）保留近期对话与任务指令、周期性总结早期工具输出。这类启发式方案易于落地，但不参与端到端训练，何时压缩全靠阈值硬规则。2025 年 6 月的 <strong>MEM1</strong><sup id="cite-11"><a href="#ref-11">[11]</a></sup> 率先将“记忆整合与推理”统一为端到端 RL 策略：在每一轮交互中，模型覆写一个紧凑的共享内部状态 <code>&lt;IS&gt;</code>，只保留必要事实并主动丢弃冗余，实现<strong>近常数级内存占用</strong>。在 Qwen2.5-7B 上仅用 2-目标多跳 QA 训练后，外推到 16-目标超长序列时，MEM1-QA 峰值上下文仅 <strong>1,040 Token</strong>（仅为 Qwen2.5-14B-Instruct 3,840 Token 的 27.1%），推理耗时降至 29.3%，同时把累积 EM 从 14B 基线的 0.567 拉升至 <strong>1.97</strong>（而未做折叠的 Search-R1 直接坍缩至 0.009）。</p>
+              <p><strong>（2）树状分支折叠：Context-Folding / FoldGRPO。</strong>MEM1 每轮覆写单状态的设计虽然极其省显存，却难以胜任代码库跨文件探索这种需要“保留主干战略 + 临时钻进局部细节”的任务。ByteDance Seed、CMU 与斯坦福联合提出的 <strong>Context-Folding</strong><sup id="cite-3-a"><a href="#ref-3">[3]</a></sup>（ICML 2026）为此设计了两个显式工具动作：主线程调用 <code>branch(description, prompt)</code> 开启子任务工作上下文，完成后调用 <code>return(message)</code> 仅把结论追加回主干，同时<strong>折叠并丢弃中间子分支的全部交互记录</strong>。推理时，引擎在 <code>return</code> 时直接将 KV-Cache 回滚到 <code>branch</code> 之前的位置，保住了分支起点前的共享前缀！其形式化策略模型为：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msubsup><mi>p</mi><mi>θ</mi><mtext>Context Fold</mtext></msubsup>
+                  <mo>(</mo><mi>τ</mi><mo>∣</mo><mi>q</mi><mo>)</mo>
+                  <mo>:=</mo>
+                  <munder><mo>∏</mo><mrow><mi>i</mi><mo>∈</mo><mo>[</mo><mi>T</mi><mo>]</mo></mrow></munder>
+                  <msub><mi>π</mi><mi>θ</mi></msub>
+                  <mo>(</mo>
+                  <msub><mi>a</mi><mi>i</mi></msub>
+                  <mo>∣</mo>
+                  <mi>q</mi><mo>,</mo>
+                  <mi mathvariant="script">F</mi><mo>(</mo><msub><mi>τ</mi><mrow><mo>&lt;</mo><mi>i</mi></mrow></msub><mo>)</mo>
+                  <mo>)</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">其中 <em>ℱ</em>(<em>τ</em><sub>&lt;<em>i</em></sub>) 将此前已完成分支内的动作—观察片段全部折叠，仅保留主干与各分支的 <code>return</code> 摘要消息。</p>
+            </div>
+
+            <div class="prose">
+              <p>然而作者很快发现，仅靠稀疏的最终结果奖励（RLVR）无法稳定教会模型何时开分支与及时返回——朴素 GRPO 会放任主线程膨胀或卡在子分支里不返回（SWE-Bench Verified 分支完成率从 0.781 跌至 0.612）。为此，<strong>FoldGRPO</strong> 引入三项 Token 级过程惩罚：（a）主线程超过 50% 预算仍不做分支时施以 −1 惩罚；（b）借助外部裁判（GPT-5-nano）判定分支动作越界时施以 −0.2 惩罚；（c）工具调用失败施以 −1 惩罚。最终，在 32K 活跃窗（总预算 32K×10）下，Seed-OSS-36B 的 SWE-Bench 分支完成率升至 <strong>0.962</strong>、主线程均长从 47,475 骤降至 <strong>8,885 Token</strong>；<code>BrowseComp-Plus</code> Pass@1 达到 <strong>0.620</strong>，甚至小幅反超 327K 全上下文的 DeepSeek-V3.1（0.613）。</p>
+              <p><strong>（3）直面摘要自条件化：FoldAct。</strong>几乎在同一时期，<strong>FoldAct</strong><sup id="cite-2-a"><a href="#ref-2">[2]</a></sup> 从 RL 理论角度精准解剖了把“摘要当普通动作”训练的三大顽疾：① <strong>梯度稀释</strong>——若摘要仅占单轮 Token 的 10%，它在统一策略梯度中也只分到约 10% 的更新幅值；② <strong>自条件化分布偏移</strong>——摘要由当前策略 <em>π<sub>θ</sub></em> 生成并成为后续状态 <em>s<sub>t</sub></em> 的一部分，导致 <em>p</em>(<em>s<sub>t</sub></em> | <em>π<sub>θ</sub></em>) ≠ <em>p</em>(<em>s<sub>t</sub></em> | <em>π<sub>θ</sub></em><sub>old</sub>)，破坏 PPO 重要性采样无偏性并诱发训练坍缩；③ <strong>逐轮独特上下文算力爆炸</strong>。FoldAct 通过二值掩码 <strong>m</strong><sub><em>t</em></sub><sup>sum</sup> / <strong>m</strong><sub><em>t</em></sub><sup>act</sup> 为摘要与动作计算<strong>分离优势与独立代理损失</strong>，并用<strong>全上下文一致性损失</strong>约束压缩态与完整历史态的生成分布对齐：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mi mathvariant="script">L</mi><mtext>consistency</mtext></msub>
+                  <mo>=</mo>
+                  <msub><mi>𝔼</mi><mi>τ</mi></msub>
+                  <mrow><mo>[</mo>
+                  <munder><mo>∑</mo><mi>t</mi></munder>
+                  <mtext>KL</mtext>
+                  <mo>(</mo>
+                  <msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><mo>⋅</mo><mo>∣</mo><msub><mi>s</mi><mi>t</mi></msub><mo>)</mo>
+                  <mo>∥</mo>
+                  <msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><mo>⋅</mo><mo>∣</mo><msub><mi>h</mi><mrow><mn>0</mn><mo>:</mo><mi>t</mi></mrow></msub><mo>)</mo>
+                  <mo>)</mo>
+                  <mo>]</mo></mrow>
+                </mrow>
+              </math>
+              <p class="equation-note"><em>s<sub>t</sub></em> 为推理时可见的压缩上下文，<em>h</em><sub>0:<em>t</em></sub> 为训练期离线保留的完整交互历史；该 KL 惩罚仅对已采样 Token 做单次前向评估，无需重复 Rollout。</p>
+            </div>
+
+            <div class="prose">
+              <p>配合选择性片段训练（Selective Segment Training，随机丢弃部分片段），FoldAct 将 16×L20 上的单步训练耗时从全上下文 OOM（~4,846.72 s）压至 <strong>933.70 s</strong>（含一致性损失，5.19× 加速），若关闭一致性项更可降至 <strong>97.75 s / 84.90 GB</strong>（49.6× 加速、80.7% 显存下降）。但表 2 与一致性消融也揭示了明确的权衡：在 <code>HotpotQA</code> 上，去掉一致性损失会让 EM 从 29.5 跌回 26.7、F1 从 38.5 跌至 34.9，且摘要里会混入冗长的过程废话。</p>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>Context-Folding / FoldGRPO</span><span class="pill-good">分支回滚保主干前缀</span></h4>
+                <p>用显式 <code>branch</code>/<code>return</code> 把探索隔离进局部上下文，回归主干时 KV 可直接回滚；在 SWE-Bench 将主线程压到 8.9K Token。<strong>局限：</strong>子分支细节一旦返回即永久丢弃，且依赖 GPT-5-nano 裁判做越界过程惩罚。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>FoldAct（分离梯度 + 一致性 KL）</span><span class="pill-bad">训练期需存全历史前向</span></h4>
+                <p>直击摘要梯度稀释与自条件化偏移，让 7B 搜索智能体在 GAIA 达到 46.3%（优于 WebSailor-7B 的 33.0%）。<strong>局限：</strong>开启全上下文一致性损失后仍吃掉 405.85 GB 显存（相对无一致性版的 84.90 GB 代价显著）。</p>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-rl" tabindex="0">
+                <table>
+                  <caption id="tbl-rl">
+                    表 2｜长程上下文管理 RL 代表方法定量对照（摘录自各论文原表）
+                    <span>各方法任务域与基座不同，表格按原论文同基座对照口径呈现，请勿跨行直接比较绝对分。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">论文与基座</th>
+                      <th scope="col">基准与指标</th>
+                      <th scope="col">对比基线</th>
+                      <th scope="col" class="bar-cell">方法表现（相对提升）</th>
+                      <th scope="col">上下文 / 内存特征</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">MEM1-QA<br>(Qwen2.5-7B)</th>
+                      <td>16-目标多跳 QA<br>（EM ↑ / 峰值 Token ↓）</td>
+                      <td>Qwen2.5-14B-Inst:<br>EM 0.567 / 3,840 tok</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">EM 1.97</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:94%"></div></div>
+                        </div>
+                        <span class="delta-tag">峰值 −72.9%</span>
+                      </td>
+                      <td>Peak <strong>1,040 tok</strong>，耗时 8.70 s（vs 29.7 s）；Search-R1 坍缩至 0.009</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">FoldGRPO<br>(Seed-OSS-36B)</th>
+                      <td>BrowseComp-Plus (N=150)<br>（Pass@1 ↑）</td>
+                      <td>327K ReAct: 0.478<br>Summary+GRPO: 0.527</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.620</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:88%"></div></div>
+                        </div>
+                        <span class="delta-tag">+14.2 pp</span>
+                      </td>
+                      <td>活跃窗 <strong>32K</strong>（总 32K×10），分支完成率 0.935，主干均长 7,752 tok</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">FoldGRPO<br>(Seed-OSS-36B)</th>
+                      <td>SWE-Bench Verified (N=500)<br>（Pass@1 ↑）</td>
+                      <td>327K ReAct: 0.552<br>32K ReAct: 0.436</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.580</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:76%"></div></div>
+                        </div>
+                        <span class="delta-tag">+2.8 pp</span>
+                      </td>
+                      <td>主干均长由 47,475 压至 <strong>8,885 tok</strong>；调用数由 49.5 增至 96.5</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">FoldAct-7B<br>(Qwen2.5-7B-Inst)</th>
+                      <td>GAIA / Web Search<br>（Pass@1 ↑）</td>
+                      <td>WebSailor-7B: 33.0%<br>GPT-4.1-mini: 32.73%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">46.3%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:72%"></div></div>
+                        </div>
+                        <span class="delta-tag">+13.3 pp</span>
+                      </td>
+                      <td>10+ 轮压缩比 <strong>0.25</strong>；BrowseComp-en 8.4%、zh 15.2%（<em>p</em><sub>drop</sub>=0.5）</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜统一脚手架下 6 种上下文策略的成本、延迟与缓存命中全景</strong>
+                <span class="visual-badge">来源：ReFold (arXiv:2610.07863) Figure 2 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/agent-context-folding-kv-cache/refold-six-strategies.png', 'ReFold 论文 Figure 2：六种上下文管理策略在 50 题 SWE-bench Verified 与 16K 预算下的对比', '同一脚手架与 16K 上下文预算下，对比 base、clip、mask、prune、recall 与 compact 六种策略在 (a,b) 单会话 KV 缓存与超限率、(c,d) 单题成本/耗时与辅助开销、(e) 前缀缓存命中率 及 (f) 被驱逐观察 Token 命运上的系统差异。')">
+                  <img src="/research/agent-context-folding-kv-cache/refold-six-strategies.png" alt="ReFold 论文 Figure 2：六种上下文管理策略在 50 题 SWE-bench Verified 与 16K 预算下的对比">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. 看图 (e)：朴素 mask 的缓存雪崩</strong>
+                    仅仅把旧观察替换为占位符，在第 12 步触发改写后缓存命中率瞬间掉穿到 <strong>23%</strong>（右上角米白色大片未命中），直接令单题耗时暴涨至 24.2 分钟（base 仅 5.2 分钟）。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 看图 (b)：只删工具输出不够用</strong>
+                    <code>base</code> 下工具输出只占峰值 KV 的 59%；<code>mask</code> 和 <code>recall</code> 虽然砍掉了观察，但系统提示与智能体自身的命令/推理仍不断堆积，导致 16K 预算超限率依然高达 52% 与 38%。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 看图 (c,d,f)：摘要的隐性税与失忆</strong>
+                    <code>compact</code> 虽将超限率压到 0% 并解出 70% 题，但每题需中位 4 次 × 38 s 摘要调用（额外 1.6¢/题，占总开销 14%），且图 (f) 白色块显示 <strong>41% 的观察 Token 永久不可恢复</strong>。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>系统与协议侧突破：分块可逆渲染（ReFold）与二色基数树掩码（PORTAL） <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>只要不能打破“改历史必破缓存”的耦合，再精妙的启发式策略都会被 TTFT 抵消。近期两条正交突破分别在<strong>渲染层（ReFold）</strong>与<strong>推理引擎协议层（PORTAL）</strong>把这一死结拆开。
+            </div>
+
+            <div class="prose">
+              <p><strong>（1）渲染层折中方案：ReFold（免训练 + 严格可逆 + 分块推进）。</strong>如果面对的是闭源 API 或标准 vLLM（无法修改底层注意力掩码），该如何兼顾上下文压缩与前缀复用？<code>ReFold</code><sup id="cite-1-a"><a href="#ref-1">[1]</a></sup>（2026 年 10 月）给出了一套极度克制且零辅助模型调用的答案：底层保持完整的 Append-Only 历史记录，渲染给模型看的上下文 <strong>c</strong><sub><em>t</em></sub> 则通过两个算子压缩——（a）<strong>去重（Deduplication）</strong>：当命令输出或文件片段与历史完全重复时，保留首份并把后续副本换成记录函数签名的轻存根（Stub）；（b）<strong>自报折叠（Folding）</strong>：仅靠提示词让智能体在常规输出头部附带单行 <code>PROGRESS</code> 描述与 <code>&lt;stale_t&gt;</code> 过期步号集合，无需额外调用小模型打分或摘要。</p>
+              <p>为了避免像朴素 <code>mask</code> 那样每步都改写历史、把缓存打成筛子，ReFold 引入共享的<strong>分块渲染边界 <em>b<sub>t</sub></em></strong>（默认块大小 <em>k</em>=3）：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mi>b</mi><mi>t</mi></msub>
+                  <mo>=</mo>
+                  <mo>max</mo><mo>⁡</mo>
+                  <mo>(</mo><mn>0</mn><mo>,</mo><mspace width="0.2em"/>
+                  <mi>k</mi>
+                  <mo>⌊</mo>
+                  <mfrac><mrow><mi>t</mi><mo>−</mo><mi>k</mi></mrow><mi>k</mi></mfrac>
+                  <mo>⌋</mo>
+                  <mo>)</mo>
+                  <mo>,</mo><mspace width="1.2em"/>
+                  <msub><mi>S</mi><mi>t</mi></msub>
+                  <mo>=</mo>
+                  <msub><mi>S</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub>
+                  <mo>∪</mo>
+                  <mo>(</mo>
+                  <msub><mtext>stale</mtext><mi>t</mi></msub>
+                  <mo>∩</mo>
+                  <mo>{</mo><mi>t</mi><mo>−</mo><mi>k</mi><mo>,</mo><mo>…</mo><mo>,</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo>}</mo>
+                  <mo>)</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">所有 <em>i</em> &gt; <em>b<sub>t</sub></em> 的近期轮次保持原样完整渲染；仅在边界每隔 <em>k</em>=3 步前推时才集中重写一次前序前缀，边界之间的轮次严格保持 Append-Only 以连续命中 KV 缓存。任何被折叠片段均可通过 <code>restore &lt;step&gt;</code> 追加回序列末尾实现严格可逆。</p>
+            </div>
+
+            <div class="prose">
+              <p>这一简洁设计在 5 个基准（SWE-bench Verified / Pro、Multi-SWE-bench、Terminal-Bench 1.0 / 2.1）与两款模型（Qwen3.6-27B 稠密与 Qwen3.6-35B-A3B MoE）上表现惊艳：在解题率持平（−1 到 +3 / 50 题噪声范围内）的前提下，<strong>总 Token 削减 18%–60%、单会话峰值 KV-Cache 降低 30%–58%（服务器可容纳并发翻倍）、预估账单节省 18%–45%</strong>，并在 <code>Terminal-Bench 2.1</code> 上把步数压缩 31%–40%（Qwen3.6-27B 解决数甚至 23 → 26）。</p>
+              <p><strong>（2）引擎与协议层根治方案：PORTAL（SGLang Token 级可见性原语）。</strong>ReFold 毕竟仍需每 3 步重写一次前缀；如果掌控了自托管推理引擎，能否<strong>彻底解放上层上下文策略，让它无需顾忌前缀缓存</strong>？上海交通大学与 TeleAI 于 2026 年 12 月发布的 <strong>PORTAL</strong><sup id="cite-4-a"><a href="#ref-4">[4]</a></sup> 正面回答了这个问题。它的接口极简——每轮请求改为无状态三元组 (<em>H<sub>t</sub></em>, <em>V<sub>t</sub></em>, <em>s<sub>t</sub></em>)：<em>H<sub>t</sub></em> 是原封未动的规范历史 Token 序列，<em>V<sub>t</sub></em> ∈ {0, 1}<sup><em>L<sub>t</sub></em></sup> 是 Token 级二值可见性掩码，<em>s<sub>t</sub></em> 标记从普通全注意力模式切换到可见性控制模式的最后下标。</p>
+              <p>真正硬核的是 PORTAL 对 SGLang 内部三大系统假设的手术式解耦：</p>
+              <p>• <strong>共享二色基数树（Two-Color Radix Tree）：</strong>传统前缀匹配无法区分“Token <em>D</em> 是在全可见模式下算出来的”还是“在隐藏了 <em>B</em> 的模式下算出来的”，极易发生静默缓存污染。PORTAL 为每个节点增加 1 bit 颜色位：普通全注意力节点标为<strong>白（White）</strong>，可见性控制模式下 <em>p</em> &gt; <em>s<sub>t</sub></em> 的节点标为<strong>黑（Black）</strong>。两类路径严格隔离于同一棵基数树内，彻底杜绝跨原语污染。</p>
+              <p>• <strong>池化 <code>view_req_to_token</code> 表兼容 FA3 与 CUDA Graph：</strong>SGLang 原生 <code>req_to_token</code> 表同时承载三项隐含前提——A1（与 Prompt 1:1 对齐，保证 RoPE 与基数树更新正确）、A2（表内所有 KV 都参与注意力）、A3（按 <em>P</em>=64 物理页整页对齐）。Token 级掩码会直接撞碎其中之一。PORTAL 的巧思是拆成两张同构表：<code>req_to_token</code> 严守 A1，新建的 <code>view_req_to_token</code> 专守 A2 与 A3，在零改写 FlashAttention-3 内核、不打断 Decode CUDA Graph 的前提下直接跳过不可见槽位。</p>
+              <p>• <strong>显存回收与基数节点解耦：</strong>隐藏起来的旧 KV 页被标为虚拟槽位 <code>−1</code> 并及时从 HBM 驱逐（或下沉至 CPU DRAM HiCache），但基数树路径依然完整保留。若后续轮次通过召回操作（O2）重新把可见位从 <code>0</code> 拨回 <code>1</code>，引擎直接沿原规范路径重载 DRAM 页，无需分叉出新的前缀分支！</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜PORTAL 在 94K 长轨迹代码库回放下的吞吐、TTFT 与显存源头拆解</strong>
+                <span class="visual-badge">来源：PORTAL (arXiv:2612.19499) Figure 10 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/agent-context-folding-kv-cache/portal-serving-94k.png', 'PORTAL 论文 Figure 10：94K 仓库轨迹上的端到端回放耗时、平均 TTFT 与 Token 来源拆解', '在 4×H100 (TP=4)、1,063 轮 94K 仓库轨迹（平均 56% 上下文隐藏）上，对比 Reprefill（SGLang 原生重算）、PORTAL w/o Cache&Sched 与完整 PORTAL 在不同 HBM 预算与并发度 C=3/6 下的表现。')">
+                  <img src="/research/agent-context-folding-kv-cache/portal-serving-94k.png" alt="PORTAL 论文 Figure 10：94K 仓库轨迹上的端到端回放耗时、平均 TTFT 与 Token 来源拆解">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 看图 (a,b)：双模型稳定 1.77×–2.50× 加速</strong>
+                    在 Qwen3-Coder-30B 与混合架构 Qwen3.8-27B-FP8 上，完整 PORTAL 将端到端回放提速 1.77×–2.50×，且在全部并发度与紧 HBM 档位下稳守 <strong>1 s TTFT SLO 线以下</strong>。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 看图 (c) 黄柱：只做前缀匹配远远不够</strong>
+                    关闭显存回收与调度的 <code>w/o Cache&amp;Sched</code> 在 <em>C</em>=6 时反而比 Reprefill 更慢——大量“已隐藏但未释放”的死页霸占 HBM，把活跃可见页挤到 DRAM，迫使 74%–95% Token 卡在 H2D 重载上。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 看图 (c) 蓝灰柱：回收死页保住热工作集</strong>
+                    Reprefill 约 71% 可见 Token 被迫在 GPU 上重算；PORTAL 通过回收隐藏页并在重载时跳过不可见 Token，在 <em>C</em>=3 时维持 <strong>98% 直接 HBM 命中</strong>，在超载 <em>C</em>=6 时仍保住 40%–56%。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-sys" tabindex="0">
+                <table>
+                  <caption id="tbl-sys">
+                    表 3｜免训练渲染层与服务层系统方案横评（ReFold Table 10 &amp; PORTAL Table 3/5）
+                    <span>两组数据分别摘自对应论文同硬件控制实验，上方为单会话成本对照（SWE-bench Verified, Qwen3.6-27B），下方为 SGLang 引擎对照。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">方案与层级</th>
+                      <th scope="col">通过率 / 解决数</th>
+                      <th scope="col">辅助调用开销</th>
+                      <th scope="col" class="bar-cell">核心缓存 / 内存收益</th>
+                      <th scope="col">是否需要改引擎</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Base（全上下文无压缩）</th>
+                      <td>38 / 50</td>
+                      <td>—（总 19.5¢）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">1.71 GiB</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:98%"></div></div>
+                        </div>
+                      </td>
+                      <td>否</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">AgentDiet (θ=150)</th>
+                      <td>37 / 50</td>
+                      <td><strong>+12.2¢</strong>（总 29.7¢）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">1.45 GiB</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:85%"></div></div>
+                        </div>
+                        <span class="delta-tag">成本反增 +52%</span>
+                      </td>
+                      <td>否（依赖外挂 LLM）</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">LLMLingua-2 / SWE-Pruner</th>
+                      <td>35 / 50</td>
+                      <td>~0（总 18.6¢ / 18.7¢）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">1.52–1.55 GiB</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:89%"></div></div>
+                        </div>
+                      </td>
+                      <td>否（不可逆裁剪）</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">ReFold（分块可逆渲染）</th>
+                      <td><strong>38 / 50</strong></td>
+                      <td><strong>—（总 12.9¢）</strong></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.83 GiB</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:48%"></div></div>
+                        </div>
+                        <span class="delta-tag">KV −52% · 费 −34%</span>
+                      </td>
+                      <td>否（渲染层即插即用）</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Headroom-SGLang（Reprefill）</th>
+                      <td>44.25%（四模型均）</td>
+                      <td>TTFT 126.6 / 265.5 ms</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">CHR 90.53%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:90%"></div></div>
+                        </div>
+                      </td>
+                      <td>否（原生 SGLang）</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">Headroom-PORTAL（掩码协议）</th>
+                      <td><strong>44.65%</strong>（四模型均）</td>
+                      <td>TTFT <strong>85.3 / 140.3 ms</strong></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">CHR 98.00%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:98%"></div></div>
+                        </div>
+                        <span class="delta-tag">TTFT −33%~47%</span>
+                      </td>
+                      <td><strong>是</strong>（SGLang 补丁）</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>评测基准、开放瓶颈与失效边界 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>现有研究虽分别跑通了“策略会折叠”与“引擎不破缓存”，但在<strong>真实长程基准压力</strong>、<strong>服务栈兼容性（vLLM / 混合架构 / 闭源 API）</strong>以及<strong>可逆掩码的延迟信用分配</strong>三处仍存在清晰的开放瓶颈。
+            </div>
+
+            <div class="prose">
+              <p><strong>（1）长程智能体评测基准版图：测短轨迹容易掩盖上下文病灶。</strong>若只在 5–10 轮问答上测试，全上下文与折叠策略几乎拉不开差距。当前社区已沉淀出三类真正能压爆上下文与缓存机制的基准家族：</p>
+              <p>• <strong>仓库级软件工程与合成容器沙盒：</strong>除经典的 <code>SWE-bench Verified</code> 与更难的 <code>Pro / Multi-SWE-bench</code> 外，<strong>R2E-Gym</strong><sup id="cite-12"><a href="#ref-12">[12]</a></sup> 通过从真实提交程序化构建可执行环境与混合验证器（SWE-GEN），为筛选 &gt;35 步的长轨迹 RL Rollout 提供了可扩展来源；<br>
+              • <strong>命令行与多步骤运维状态机：</strong><strong>Terminal-Bench</strong><sup id="cite-13"><a href="#ref-13">[13]</a></sup>（v2.0 / v2.1）在隔离容器里涵盖系统管理、编译排错、安全与逆向工程，终端 stdout/stderr 极易在报错循环中膨胀到数万 Token（表 1 级轨迹在 ReFold 实测中基线耗 Token 达 3.99M–5.15M！）；<br>
+              • <strong>多跳深搜与可控检索语料：</strong><strong>BrowseComp</strong><sup id="cite-14"><a href="#ref-14">[14]</a></sup> 与去除了动态网页波动的固定语料基准 <strong>BrowseComp-Plus</strong><sup id="cite-15"><a href="#ref-15">[15]</a></sup>，以及通用多工具助手基准 <strong>GAIA</strong><sup id="cite-16"><a href="#ref-16">[16]</a></sup>，专门检验“检索网页噪声隔离”与“长程线索不丢失”。</p>
+
+              <p><strong>（2）推理服务栈与架构侧的失效边界。</strong></p>
+              <p>• <strong>标准服务引擎与闭源 API 缺位：</strong>目前主流商用 API 均未开放逐请求的二值可见性向量接口，标准 <code>vLLM</code> 默认管线也不支持单请求动态中间 Span 掩码。这导致 PORTAL 暂时局限于自托管 SGLang 集群；而在闭源模型或跨副本负载均衡下（如轮询路由打散 Sticky Prefix，见 <code>ReFold</code> 附录 F.1），即便是分块渲染的缓存命中率也会明显折损。<br>
+              • <strong>分页粒度碎片化与索引树膨胀：</strong>在 <code>PORTAL</code> §6.3 的消融中，如果为了精细屏蔽单个 Token 而退回到 <code>P=1</code> 物理页（如 AKV 方案），基数树节点在 94K 轨迹上会暴涨至 <strong>1,910 万节点</strong>；而解耦逻辑视图与 <code>P=64</code> 物理页后，节点数骤降 <strong>98.4%</strong>（至 8.8K），但代价是“部分可见、部分隐藏”的混合页必须等待整页隐藏或借助虚拟槽位换出才能彻底释放 HBM。<br>
+              • <strong>混合线性注意力架构的状态耦合：</strong>当代越来越多开源强模型采用 Gated DeltaNet（GDN，如 Qwen3.8-27B、Qwen3-Coder-Next）或 KDA（如 Kimi-Linear-48B）等<strong>循环/有界状态 + 全局注意力混合架构</strong>。标准注意力 KV 页可以直接跳过某段历史 Token，但循环状态张量已经把早期 Token 的信息压缩进固定维度矩阵，无法仅靠二值掩码无损“抠除”中间某个 Span——PORTAL 亦需在附录 A.4 专门为混合模型设计额外的状态快照与回滚策略。</p>
+
+              <p><strong>（3）开放算法瓶颈：有“原语”无“策略”，以及延迟归因盲区。</strong>把前两节合起来看，一个令人意外的错位立刻浮出水面：<strong>系统侧 <code>PORTAL</code> 造出了近乎完美的非破坏性可见性掩码原语，却只用手工策略（Delete / Headroom）驱动它；算法侧 <code>FoldGRPO</code> / <code>FoldAct</code> 花大力气训练折叠 RL，却仍建立在破坏性摘要或不可逆分支回滚之上。</strong>将这两端咬合——即在 Append-Only 物理缓冲上用 RL 内生学习 <code>MASK_SPAN</code> 与按需 <code>PEEK_SPAN</code>（恢复可见位）——正是极具潜力的前沿方向。不过要真正训稳这一策略，必须跨越<strong>延迟信用分配与过早遗忘后悔</strong>这道坎：一方面，一旦后续步被迫重新 <code>PEEK</code> 某个已隐藏 Span，可将其视为显式的过早折叠负反馈；另一方面，在关键决策步，复用同一份物理 KV Cache 做一次“全可见分布 vs. 掩码后分布”的轻量散度比对（例如概念上的分布偏移后悔指标 <em>D</em><sub>KL</sub>(<em>π</em><sub>ref</sub>(<em>a<sub>t</sub></em> | <em>C</em><sub>full</sub>) ∥ <em>π<sub>θ</sub></em>(<em>a<sub>t</sub></em> | <em>C</em><sub>masked</sub>))），辅以执行动作与治理动作的分离优势估计，有望把长轨迹上的稀疏归因拆解为密集信号——但该设想目前仍停留在开放研究议题层面，尚待大规模多轮容器 RL 实证检验。</p>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>长程上下文治理已从“怎么剪短 Prompt”进化为“如何分离物理存储、逻辑可见性与可逆决策”。选型的第一原则是先看<strong>你能否掌控推理引擎底层</strong>，再决定走渲染层分块、RL 折叠还是掩码协议路线。
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜长程智能体上下文治理四阶段演进图谱</strong>
+                <span class="visual-badge">机制 × 缓存 × 可逆性综合路线图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 296" role="img" aria-label="上下文治理从启发式截断、摘要压缩、可逆折叠 RL 到系统级 Span 掩码内核的四阶段演进路线图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-stage" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                  </defs>
+
+                  <!-- Stage 1 -->
+                  <rect x="18" y="20" width="188" height="252" rx="9" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.5"/>
+                  <rect x="18" y="20" width="188" height="36" rx="9" fill="#667686"/>
+                  <text x="112" y="43" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Stage 1 · 启发式截断</text>
+                  <text x="32" y="80" font-size="11.5" font-weight="700" fill="#182635">代表方案</text>
+                  <text x="32" y="97" font-size="11" fill="#3d4f60">滑窗 / clip / 字符截断</text>
+                  <text x="32" y="113" font-size="11" fill="#3d4f60">早期朴素 mask 占位</text>
+                  <line x1="32" y1="126" x2="192" y2="126" stroke="#ece8e1"/>
+                  <text x="32" y="146" font-size="11.5" font-weight="700" fill="#182635">Prefix KV-Cache</text>
+                  <text x="32" y="163" font-size="11" fill="#b23b35">✗ 逐轮改写，HIT → 23%</text>
+                  <text x="32" y="186" font-size="11.5" font-weight="700" fill="#182635">可恢复性</text>
+                  <text x="32" y="203" font-size="11" fill="#b23b35">✗ 永久丢失（61% 驱逐）</text>
+                  <rect x="30" y="220" width="164" height="38" rx="6" fill="#f3efe6"/>
+                  <text x="112" y="236" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3d4f60">适用范围</text>
+                  <text x="112" y="250" text-anchor="middle" font-size="10.5" fill="#667686">极短任务 / 兜底硬保护</text>
+
+                  <line x1="208" y1="146" x2="226" y2="146" stroke="#667686" stroke-width="1.6" marker-end="url(#arr-stage)"/>
+
+                  <!-- Stage 2 -->
+                  <rect x="228" y="20" width="188" height="252" rx="9" fill="#ffffff" stroke="#e7b877" stroke-width="1.5"/>
+                  <rect x="228" y="20" width="188" height="36" rx="9" fill="#b56517"/>
+                  <text x="322" y="43" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Stage 2 · 摘要压缩与记忆</text>
+                  <text x="242" y="80" font-size="11.5" font-weight="700" fill="#b56517">代表方案</text>
+                  <text x="242" y="97" font-size="11" fill="#3d4f60">OpenHands Condenser</text>
+                  <text x="242" y="113" font-size="11" fill="#3d4f60">AgentDiet / MEM1 (RL)</text>
+                  <line x1="242" y1="126" x2="402" y2="126" stroke="#ece8e1"/>
+                  <text x="242" y="146" font-size="11.5" font-weight="700" fill="#b56517">Prefix KV-Cache</text>
+                  <text x="242" y="163" font-size="11" fill="#b56517">△ 周期重写 + 辅助调用税</text>
+                  <text x="242" y="186" font-size="11.5" font-weight="700" fill="#b56517">可恢复性</text>
+                  <text x="242" y="203" font-size="11" fill="#b23b35">✗ 有损摘要（41% 失忆）</text>
+                  <rect x="240" y="220" width="164" height="38" rx="6" fill="#fdf3e4"/>
+                  <text x="322" y="236" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b56517">核心突破</text>
+                  <text x="322" y="250" text-anchor="middle" font-size="10.5" fill="#3d4f60">压住峰值 KV（MEM1 近常数）</text>
+
+                  <line x1="418" y1="146" x2="436" y2="146" stroke="#667686" stroke-width="1.6" marker-end="url(#arr-stage)"/>
+
+                  <!-- Stage 3 -->
+                  <rect x="438" y="20" width="188" height="252" rx="9" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+                  <rect x="438" y="20" width="188" height="36" rx="9" fill="#2e4f8a"/>
+                  <text x="532" y="43" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Stage 3 · 分块 / 折叠 RL</text>
+                  <text x="452" y="80" font-size="11.5" font-weight="700" fill="#2e4f8a">代表方案</text>
+                  <text x="452" y="97" font-size="11" fill="#3d4f60">FoldGRPO / FoldAct (RL)</text>
+                  <text x="452" y="113" font-size="11" fill="#3d4f60">ReFold (免训练渲染层)</text>
+                  <line x1="452" y1="126" x2="612" y2="126" stroke="#ece8e1"/>
+                  <text x="452" y="146" font-size="11.5" font-weight="700" fill="#2e4f8a">Prefix KV-Cache</text>
+                  <text x="452" y="163" font-size="11" fill="#2e4f8a">○ 回滚分支 / 每 k=3 步重绘</text>
+                  <text x="452" y="186" font-size="11.5" font-weight="700" fill="#2e4f8a">可恢复性</text>
+                  <text x="452" y="203" font-size="11" fill="#124e4a">✓ ReFold 支持 restore 恢复</text>
+                  <rect x="450" y="220" width="164" height="38" rx="6" fill="#eaf0fa"/>
+                  <text x="532" y="236" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2e4f8a">核心突破</text>
+                  <text x="532" y="250" text-anchor="middle" font-size="10.5" fill="#3d4f60">兼顾闭源 API 与长程推理</text>
+
+                  <line x1="628" y1="146" x2="646" y2="146" stroke="#667686" stroke-width="1.6" marker-end="url(#arr-stage)"/>
+
+                  <!-- Stage 4 -->
+                  <rect x="648" y="20" width="194" height="252" rx="9" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.8"/>
+                  <rect x="648" y="20" width="194" height="36" rx="9" fill="#1b6b66"/>
+                  <text x="745" y="43" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Stage 4 · 系统级掩码内核</text>
+                  <text x="662" y="80" font-size="11.5" font-weight="700" fill="#124e4a">代表方案</text>
+                  <text x="662" y="97" font-size="11" fill="#3d4f60">PORTAL (SGLang FA3)</text>
+                  <text x="662" y="113" font-size="11" fill="#3d4f60">FlexAttention (研究原型)</text>
+                  <line x1="662" y1="126" x2="828" y2="126" stroke="#ece8e1"/>
+                  <text x="662" y="146" font-size="11.5" font-weight="700" fill="#124e4a">Prefix KV-Cache</text>
+                  <text x="662" y="163" font-size="11" fill="#124e4a">✓ CHR ≈ 98%，RoPE 不变</text>
+                  <text x="662" y="186" font-size="11.5" font-weight="700" fill="#124e4a">可恢复性</text>
+                  <text x="662" y="203" font-size="11" fill="#124e4a">✓ 0→1 拨位瞬时无损召回</text>
+                  <rect x="660" y="220" width="170" height="38" rx="6" fill="#e7f3f1"/>
+                  <text x="745" y="236" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">下一步前沿（开放）</text>
+                  <text x="745" y="250" text-anchor="middle" font-size="10.5" fill="#3d4f60">掩码原语 + 可逆后悔 RL 策略</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>四阶段演进的核心方向是逐步把“压缩逻辑”与“物理 KV 存储”解耦——从牺牲缓存与信息的粗暴截断，推进到保住缓存且严格可逆的协议级掩码，而把 RL 决策策略直接挂接在 Stage 4 原语上将是下一步主线。
+              </div>
+            </div>
+
+            <div class="decision-widget" aria-label="不同场景工程选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 调用闭源 API / 托管服务</strong>
+                  无权修改推理引擎注意力掩码
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 自托管高并发编码集群</strong>
+                  掌控 SGLang 与 GPU/DRAM 分层内存
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 长程 Agentic RL 算法研究</strong>
+                  训练模型内生学会主动折叠与回看
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-api" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>ReFold 分块可逆渲染</strong><br>用去重 Stub + <code>PROGRESS/&lt;stale_t&gt;</code> 元数据与 <em>k</em>=3 分块边界推进，零额外摘要 API 成本，出错可 <code>restore &lt;step&gt;</code>。</div>
+                <div class="dp-box"><span class="kicker">预期账本</span><strong>Token −18%~60%，费用 −18%~45%</strong><br>单会话峰值 KV 缓存减半，且在多副本部署时务必开启 Sticky Prefix 路由以保住命中折扣。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>慎用高频小模型打分或短阈值摘要</strong><br>如表 3 所示，频繁外挂 <code>AgentDiet</code> 会让辅助模型开销反吞收益（总成本不降反增 52%）。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-selfhost" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>PORTAL 掩码协议 + Headroom 策略</strong><br>在 SGLang 中接入 <code>(H_t, V_t, s_t)</code> 三元组、二色基数树与池化 <code>view_req_to_token</code> 表，兼顾 FA3 与 CUDA Graph。</div>
+                <div class="dp-box"><span class="kicker">预期账本</span><strong>CHR ≈ 98%，提速 1.60×–2.45×</strong><br>未命中 Prefill 降 63.3%–86.0%，Decode TPOT 额外开销 &lt;0.6%（0.01–0.03 ms），并支持 DRAM 召回复用。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>切忌只加掩码却不回收死页</strong><br>高并发紧 HBM 下，不释放隐藏页会挤爆显存并引发 DRAM H2D 抖动；混合 GDN/KDA 模型需配套状态回滚。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-rl" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>FoldGRPO / FoldAct + FlexAttention 原型</strong><br>短期用分支回滚与分离梯度/一致性 KL 稳定训练；前沿研究优先用 PyTorch <code>FlexAttention</code> 搭建非破坏性 Span 掩码 Rollout。</div>
+                <div class="dp-box"><span class="kicker">评测建议</span><strong>覆盖长轨迹 &gt;35 步双轨验证</strong><br>至少同时在 <code>R2E-Gym</code> / <code>Terminal-Bench</code>（工具输出膨胀）与 <code>BrowseComp-Plus</code>（多跳搜索）汇报成功率与真实 TTFT。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要只用稀疏结果奖励训练折叠</strong><br>必须分离执行动作与治理动作的优势估计（或加入过早遗忘/越界过程惩罚），避免策略卡死在拒绝折叠或过度丢弃。</div>
+              </div>
+            </div>
+          </section>
+
+          <details class="supplement">
+            <summary>补充说明：若干关键指标口径核对与 FlexAttention 原型角色</summary>
+            <p><strong>1. MEM1 多目标 EM 口径说明：</strong>表 2 中 MEM1-QA 在 16-目标任务上的 EM 为 <code>1.97</code>（大于 1.0），原因是原论文 Table 1 统计的是单个轨迹中 <em>N</em>=16 个子目标回答命中的<strong>累计总和</strong>（最高可达 16），而非归一化百分比；同一口径下 Qwen2.5-14B-Instruct 为 0.567，Search-R1 为 0.009。</p>
+            <p><strong>2. FlexAttention（arXiv:2412.05496）<sup id="cite-17"><a href="#ref-17">[17]</a></sup>的角色定位：</strong>PyTorch 的 <code>FlexAttention</code> 通过 <code>torch.compile</code> 将用户编写的 Python 掩码函数（如 <code>block_mask</code>）编译为融合 FlashAttention 风格内核，非常适合在单机研究阶段零 CUDA 改写地快速验证动态 Span 掩码对注意力和 TTFT 的影响；而进入高并发在线服务（Paged KV + HiCache DRAM + CUDA Graph）时，则需对接类似 <code>PORTAL</code> 的专用服务引擎协议。</p>
+            <p><strong>3. 调研范围说明：</strong>本文聚焦公开文献综述与系统—算法综合分析，全部数据均核对自对应 arXiv 公开原表与正文。</p>
+          </details>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围：一手文献核查清单 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Su, Y., Tian, J., Zhang, Z., &amp; Kundu, S. (2026). arXiv:2610.07863.</cite> ReFold: Training-Free Reversible Inter-Turn Context Folding for Long-Horizon Agents. 阅读范围：HTML 正文核心节（§2 动机研究、§3 方法、§4.2 主结果）、Figure 2 原图及 Table 1 / Table 10 原表。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>Shao, J., Miao, Y., Zhang, W., &amp; Luo, B. (2025). arXiv:2512.22733.</cite> FoldAct: Efficient and Stable Context Folding for Long-Horizon Search Agents. 阅读范围：HTML 正文方法节（§3.2–3.3 公式）及 Table 1–5 原表。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Sun, W., Lu, M., Ling, Z., Liu, K., Yao, X., Yang, Y., &amp; Chen, J. (ICML 2026). arXiv:2510.11967.</cite> Scaling Long-Horizon LLM Agent via Context-Folding. 阅读范围：LaTeX 源码方法节（Context Folding、FoldGRPO PRM）及 Table 1 / Table 2 原表。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Qi, R., Liu, Y., Wu, X., Zhang, Z., Jin, Y., Shao, J., &amp; Chen, Y. (2026). arXiv:2612.19499.</cite> Just Redefine the Portal: Freeing Agent Context Management from Prefix-Cache Awareness (PORTAL). 阅读范围：HTML 正文（§4.1–4.2.1、§6.1–6.3）、Figure 10 原图及 Table 3 / 4 / 5 原表。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Liu, N. F., et al. (TACL 2024). arXiv:2307.03172.</cite> Lost in the Middle: How Language Models Use Long Contexts. 阅读范围：摘要与核心结论核查。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Wang, X., et al. (ICLR 2025). arXiv:2407.16741.</cite> OpenHands: An Open Platform for AI Software Developers as Generalist Agents. 阅读范围：摘要与平台/Context Condenser 机制定位。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Kwon, W., et al. (SOSP 2023). arXiv:2309.06180.</cite> Efficient Memory Management for Large Language Model Serving with PagedAttention (vLLM). 阅读范围：元信息与核心分页 KV 机制核查。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Gim, I., Chen, G., Lee, S., Sarda, N., Khandelwal, A., &amp; Zhong, L. (MLSys 2024). arXiv:2311.04934.</cite> Prompt Cache: Modular Attention Reuse for Low-Latency Inference. 阅读范围：摘要与模块化注意力复用机理核查。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Zheng, L., et al. (NeurIPS 2024). arXiv:2312.07104.</cite> SGLang: Efficient Execution of Structured Language Model Programs (RadixAttention). 阅读范围：摘要与前缀基数树缓存机制核查。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Wang, X., Rosenberg, S., Michelini, J., Smith, C., Tran, H., &amp; Nyst, E. (2025). arXiv:2511.03690.</cite> The OpenHands Software Agent SDK: A Composable and Extensible Foundation for Production Agents. 阅读范围：检索摘要与元信息核查。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11"><cite>Zhou, Z., Qu, A., Wu, Z., Kim, S., Prakash, A., Rus, D., Zhao, J., Low, B. K. H., &amp; Liang, P. P. (2025). arXiv:2506.15841.</cite> MEM1: Learning to Synergize Memory and Reasoning for Efficient Long-Horizon Agents. 阅读范围：HTML 正文 §4.2 及 Table 1 / Table 3 原表。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12"><cite>Jain, N., et al. (2025). arXiv:2504.07164.</cite> R2E-Gym: Procedural Environments and Hybrid Verifiers for Scaling Open-Weights SWE Agents. 阅读范围：摘要与 SWE-GEN 程序化环境核查。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-13"><cite>Terminal-Bench Team (2026). arXiv:2601.11868.</cite> Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces. 阅读范围：摘要与基准构成核查。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-14"><cite>OpenAI BrowseComp Team (2025). arXiv:2504.12516.</cite> BrowseComp: A Simple Yet Challenging Benchmark for Browsing Agents. 阅读范围：摘要与元信息核查。<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-15"><cite>BrowseComp-Plus Authors (2025). arXiv:2508.06600.</cite> BrowseComp-Plus: A More Fair and Transparent Evaluation Benchmark of Deep-Research Agent. 阅读范围：摘要与固定检索语料设计核查。<a class="reference-backlink" href="#cite-15" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-16"><cite>Mialon, G., et al. (ICLR 2024). arXiv:2311.12983.</cite> GAIA: A Benchmark for General AI Assistants. 阅读范围：摘要与元信息核查。<a class="reference-backlink" href="#cite-16" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-17"><cite>Dong, J., Feng, B., Guessous, D., Liang, Y., &amp; He, H. (2024). arXiv:2412.05496.</cite> FlexAttention: A Programming Model for Generating Optimized Attention Kernels. 阅读范围：摘要与 PyTorch <code>torch.compile</code> 掩码编译模型核查（见补充说明）。<a class="reference-backlink" href="#cite-17" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

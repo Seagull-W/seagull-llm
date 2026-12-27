@@ -1,0 +1,909 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="低比特推理模型的 Token 膨胀、虚假自我怀疑与量化校准边界：从文献机制到 MarginGuard 证伪复盘">
+  <header class="hero article-header">
+    <p class="eyebrow">Paper Research · Survey &amp; Falsification Post-Mortem</p>
+    <h1 id="lowbit-reasoning-token-inflation" tabindex="-1">低比特推理模型的 Token 膨胀、虚假自我怀疑与量化校准边界：从文献机制到 MarginGuard 证伪复盘 <a class="header-anchor" href="#lowbit-reasoning-token-inflation" aria-label="文章链接">&#8203;</a></h1>
+    <div class="meta-bar">
+      <time datetime="2026-12-27">2026 年 12 月 27 日</time>
+      <span>聚焦低比特 PTQ 推理模型（W4/W3 &amp; KV4）</span>
+      <span>人工调研 · 含 S03 MarginGuard 单卡实证复盘</span>
+    </div>
+    <p class="lead">
+      后训练量化（PTQ）一向被视为大模型降本提速的标准动作，但放到长链思维链（CoT）推理模型上，却暴露出一笔隐蔽的测试时算力账单：模型即便答对了题，推理轨迹也可能大幅变长，甚至在高熵分岔点反复输出 <code>Wait</code>、<code>But</code> 陷入虚假自我怀疑。本文将 2026 年两篇代表性现象研究（<code>CTIR</code> 与过度思考惩罚）、工业级 KV Cache 基石（<code>KIVI</code>、<code>QJL</code>、<code>SpinQuant</code>）以及我们在 RTX 4090 上对 <strong>S03 · MarginGuard</strong> 的完整快验证伪（<code>v2</code> 乱码排雷 → <code>v3_kivi</code> 11 组对照）放在同一张桌面上交叉核验，划清“真痛点”与“工程假象”的真实边界。
+    </p>
+
+    <div class="thesis-bento" aria-label="核心问题直接结论">
+      <div class="thesis-card">
+        <div class="thesis-q"><span>Q1 · 量化省下的速度会被吃掉吗？</span><span>CTIR +276%~+292%</span></div>
+        <p class="thesis-verdict">会。INT3 下小尺寸推理模型 CoT 暴增数倍，1.1× 膨胀即可抬高 33% 尾延迟。</p>
+        <p class="thesis-evidence">Lian et al. 测得 Qwen3-4B 在 INT3 AWQ/HQQ 下平均 CTIR 高达 +276.1%/+292.1%；vLLM 上 1.1× 膨胀使 p90 TTFT 从 1050s 升至 1400s<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="amber">
+        <div class="thesis-q"><span>Q2 · 量化错题是因为不会算吗？</span><span>52% 提交失败</span></div>
+        <p class="thesis-verdict">极端量化下超过半数错题早已算出正确答案，只是在高熵节点自我推翻。</p>
+        <p class="thesis-evidence">Lotfi et al. 发现 3-bit AWQ 将 R1-Distill-1.5B 过度思考错题从 19 题拉升至 139 题（占总错题 52%），KL 偏移与熵相关达 ρ = 0.92<sup id="cite-2"><a href="#ref-2">[2]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="indigo">
+        <div class="thesis-q"><span>Q3 · 社区传言的 KV4 崩塌是必然吗？</span><span>deg_rep 100% → 0%</span></div>
+        <p class="thesis-verdict">未必。很多“KV4 必崩”源自 RoPE 后静态去中心化等实现缺陷而非 4-bit 本身。</p>
+        <p class="thesis-evidence">我们在 R1-Distill-7B 上复现时，修复 RoPE 后静态 <code>k_mean</code> 并切至 KIVI（G=64, R=128）后，11 组 220 轨迹复读乱码归零，真实掉点从 −50 pts 收缩至 −5.0 pts<sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="danger">
+        <div class="thesis-q"><span>Q4 · 复杂分岔校准能赢 1 行惩罚吗？</span><span>−0.9055 vs −0.7149</span></div>
+        <p class="thesis-verdict">在 KIVI+W4 区间不能。零开销 <code>Wait α=1.0</code> 全面打平或压倒 MarginGuard。</p>
+        <p class="thesis-evidence"><code>G5_kappa_0p5</code>（70.0%, 1.116×, LSC 15%）未胜 <code>Wait α=1.0</code>（70.0%, 1.090×, 中位 0.943×, LSC 20%）；且 <code>W_debias</code> 因熵平坦化把 <code>&lt;/think&gt;</code> 压得比 <code>Wait</code> 更负。</p>
+      </div>
+    </div>
+
+    <details class="source-deck">
+      <summary>本次调研精读核实的核心文献与实证归档（共 9 组）</summary>
+      <div class="paper-pills">
+        <div class="paper-pill">
+          <span class="tag">arXiv 2026.06</span>
+          <strong>Quantization Inflates Reasoning (2606.25519)</strong>
+          Lian et al. 定义 CTIR 指标，系统量化 INT4/INT3 推理长度膨胀、语义重复及 vLLM 尾延迟反噬。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2026.06</span>
+          <strong>Quantized Reasoning Models… (2606.00206)</strong>
+          Lotfi et al. 揭示 52% 过度思考错题、KL–熵 Spearman ρ=0.92，提出免训练 50 词 logit 惩罚基线。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">ICML 2024</span>
+          <strong>KIVI (2402.02750)</strong>
+          Liu et al. 免调优非对称 KV Cache 量化：Key 按通道、Value 按 Token + FP16 滑窗残差。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">AAAI 2025</span>
+          <strong>QJL (2406.03482)</strong>
+          Zandieh et al. 1-bit 随机符号 JL 变换，消除量化缩放/零点常数开销并构造无偏内积估计。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">ICLR 2025</span>
+          <strong>SpinQuant (2405.16406)</strong>
+          Liu et al. 通过 Cayley 优化学习正交旋转矩阵，消除 W/A/KV 异常值以支撑 W4A4KV4。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">MLSys 2024 / ICML 2023</span>
+          <strong>AWQ (2306.00978) &amp; SmoothQuant (2211.10438)</strong>
+          MIT Han Lab 两大 PTQ 奠基工作：激活感知权重保护与异常值平滑迁移。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2025.06</span>
+          <strong>NoWait (2506.08343)</strong>
+          Wang et al. 证明硬抑制反思词可压缩 CoT 27%–51%，但蒸馏模型在高难题上会明显掉点。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">实证复盘 · NO-GO</span>
+          <strong>S03 · MarginGuard (RTX 4090-24GB)</strong>
+          <code>v2</code> eval_120 BF16 全量基线与旧 KV4 乱码排雷 + <code>v3_kivi</code> dev_20 11 组完整对照与参数取证。
+        </div>
+      </div>
+    </details>
+
+    <details class="toc-mobile">
+      <summary>本页目录导航</summary>
+      <ol>
+        <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+        <li><a href="#sec-2">02 Token 膨胀与过度思考文献证据</a></li>
+        <li><a href="#sec-3">03 KV Cache 非对称量化与旋转基座</a></li>
+        <li><a href="#sec-4">04 实证复现与试错：S03 MarginGuard 证伪</a></li>
+        <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+        <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+      </ol>
+    </details>
+  </header>
+
+  <!-- ==================== SECTION 01 ==================== -->
+  <section class="article-section" id="sec-1">
+    <h2><span class="sec-num">01</span>核心概念与研究课题界定：为什么量化会让推理模型“越算越长” <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>评判低比特推理模型不能只盯住最终准确率与单步吞吐——在长链解码里，权重误差、KV 缓存失真与高频不确定性节点耦合在一起，会让输出长度膨胀吃光硬件加速红利，甚至把“算对过的题”改错。
+    </div>
+
+    <div class="prose">
+      <p>在进入具体算法与实验数据前，先用四个清晰的概念把问题域界定清楚。第一是<strong>后训练量化（Post-Training Quantization, PTQ）</strong>的常见位宽缩写：<code>W4</code>（亦称 <code>W4A16</code>）只把线性层权重压到 4-bit，激活与缓存仍保持 FP16/BF16；<code>W4+KV4</code> 在权重之外进一步将历史 Key/Value Cache 压到 4-bit，是 24GB 单卡跑长链 7B–32B 推理最关心的组合；<code>W4A4KV4</code> 则连动态激活一并压至 4-bit，误差与部署难度都显著更高。经典基石 <code>SmoothQuant</code><sup id="cite-4"><a href="#ref-4">[4]</a></sup> 解决的是将激活异常值按通道迁移到权重以启用 <code>W8A8</code>；<code>AWQ</code><sup id="cite-5"><a href="#ref-5">[5]</a></sup> 则观察到仅约 <code>1%</code> 的显著权重通道决定核心质量，按激活幅值缩放加以保护即可免训练完成高质量 <code>W4</code> 压缩。</p>
+      <p>第二是 <strong>KV Cache 量化特有的几何陷阱</strong>，这一点在社区讨论与工程复现中极易被忽视。现代 LLM 多采用旋转位置编码（RoPE），如果我们在 RoPE <strong>之后</strong>用 prompt 段统计的静态均值 <code>k_mean</code> 去对 Key Cache 做去中心化减法，看似能减小动态范围，实则破坏了 RoPE 旋转后的相对相位几何——序列拉长到 1500–2500 token 后注意力权重发生失配退化，模型就会陷入单 token 复读乱码。相比之下，工业级免调优基座 <code>KIVI</code><sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 利用了原生分布的非对称性：Key 的异常值集中在固定通道上，应做<strong>按通道（Per-Channel）</strong>非对称 INT4 量化；Value 无固定通道异常值且注意力高度稀疏，应做<strong>按 Token（Per-Token）</strong>非对称 INT4 量化，同时保留最近 <code>R</code> 个 token 的 FP16 滑窗残差和极少数开头 sink token，从而保住长链语义稳定性。</p>
+      <p>第三是<strong>推理长度失控的三个区分性指标</strong>——把它们混为一谈，很容易把“工程 bug 乱码”误判成“过度思考”：</p>
+      <ul>
+        <li><strong>Token 膨胀（Token Inflation / CTIR）</strong>：量化模型相对全精度（BF16）基线的平均 CoT 长度增幅。即便答案依然正确，多吐出的中间步骤与重复验证都会直接推高显存驻留时间和用户感知的首个可见输出延迟（TTFT）。</li>
+        <li><strong>提交失败（Failure-to-Commit, FtC）</strong>：亦称量化诱发的过度思考错误——模型在 <code>&lt;think&gt;</code> 中间步骤里其实已经算出正确答案，却在低裕度临界点被舍入噪声触发了虚假自我怀疑（如反复输出 <code>Wait</code>），最终推翻正解或耗尽预算截断。</li>
+        <li><strong>正当自纠错（Legitimate Self-Correction, LSC）</strong>：模型在早期步骤真算错了，随后依靠反思词（<code>Wait</code> / <code>Alternatively</code>）扭转方向并最终答对。衡量任何去膨胀方法时，<strong>不能以打垮 LSC 为代价换取表面短链</strong>。</li>
+      </ul>
+      <p>第四是一个常被忽略却极其关键的概率现象——<strong>量化熵平坦化偏置（Entropy-Flattening Bias）</strong>。与 BF16 相比，低比特量化会向隐状态注入零均值或近零均值噪声，使输出 logits 整体更平坦（信息熵升高、尖峰概率被摊薄）。当我们在校准集上计算 <code>log p_BF16(v) − log p_Q4(v)</code> 时，处于分布尾部/次优区的<strong>几乎所有门控词</strong>（包括 <code>Wait</code>，也包括决定何时停下来的 <code>&lt;/think&gt;</code>）都会因为 Q4 抬高了小概率尾部而呈现<strong>系统性负值</strong>。第 04 节的 <code>W_debias.pt</code> 参数取证将直观展示这一机理如何制造出“看似有效、实则粗糙偏压”的假象。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 1｜即便只膨胀 1.1×，推理模型的服务尾延迟也会暴涨 33%</strong>
+        <span class="visual-badge">来源：Lian et al. (arXiv:2606.25519) Figure 3 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/lowbit-reasoning-token-inflation/lian-fig3-ttft-throughput.png', 'Lian et al. Figure 3：CoT Token 膨胀比（CTIR）对 vLLM TTFT 与吞吐量的影响', 'Lian et al. (2026) 在 H100 上以 vLLM 运行 Qwen3-30B-A3B（1k prompt，batch=64），隔离控制 CoT 预算后的均值/p90 TTFT（首个用户可见输出延迟）与每秒请求数（RPS）。')">
+          <img src="/research/lowbit-reasoning-token-inflation/lian-fig3-ttft-throughput.png" alt="Lian et al. Figure 3：CTIR 对 TTFT 与吞吐量的影响">
+          <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 这里的 TTFT 口径很关键</strong>
+            对于隐藏思维链的推理模型，用户只有等 <code>&lt;think&gt;</code> 全部生成完才能看到第一个正式回答 token，因此 CoT 长度直接转化为体感等待时间。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>2. 看 1.0× → 1.1× 的陡峭拐点</strong>
+            正文报告仅 <code>1.1×</code> 的 CTIR 就让 p90 TTFT 从 1050 s 拉长到 1400 s（额外 +350 s / +33%），并发槽位被拉长占用，吞吐量从 0.055 跌至 0.047 RPS。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>3. 为什么单步加速会被吞噬</strong>
+            4-bit 权重虽加快了每次前向访存，但只要 CoT 长度与 KV 驻留时间一起膨胀 20%–50%，端到端“答案到达时间”就会持平甚至倒挂。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 02 ==================== -->
+  <section class="article-section" id="sec-2">
+    <h2><span class="sec-num">02</span>主流技术路线与核实文献证据：从权重压缩到过度思考干预 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心判断：</strong>2026 年中两篇锚点论文从长度（CTIR）与错因（过度思考）双重视角实锤了低比特推理退化；但细读原表会发现，极端崩溃主要集中在 <strong>INT3 与小模型（1.5B–4B）</strong>，而 7B+ 的 4-bit 重建量化（如 GPTQ/AWQ）往往只呈现温和膨胀。
+    </div>
+
+    <div class="prose">
+      <p>Lian 等人（<code>arXiv:2606.25519</code>）<sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 定义了跨数据集衡量推理长度膨胀的核心指标 <strong>CoT Token Inflation Ratio (CTIR)</strong>：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <mi>CTIR</mi><mo>(</mo><msub><mi>M</mi><mi>q</mi></msub><mo>;</mo><mi>&#x1D49F;</mi><mo>)</mo>
+          <mo>=</mo>
+          <mfrac>
+            <mrow><mover><mi>&#x2113;</mi><mo>&#x00AF;</mo></mover><mo>(</mo><msub><mi>M</mi><mi>q</mi></msub><mo>;</mo><mi>&#x1D49F;</mi><mo>)</mo><mo>&#x2212;</mo><mover><mi>&#x2113;</mi><mo>&#x00AF;</mo></mover><mo>(</mo><msub><mi>M</mi><mi>org</mi></msub><mo>;</mo><mi>&#x1D49F;</mi><mo>)</mo></mrow>
+            <mrow><mover><mi>&#x2113;</mi><mo>&#x00AF;</mo></mover><mo>(</mo><msub><mi>M</mi><mi>org</mi></msub><mo>;</mo><mi>&#x1D49F;</mi><mo>)</mo></mrow>
+          </mfrac>
+          <mo>&#x00D7;</mo><mn>100%</mn>
+        </mrow>
+      </math>
+      <p class="equation-note">其中 <math xmlns="http://www.w3.org/1998/Math/MathML"><mover><mi>&#x2113;</mi><mo>&#x00AF;</mo></mover><mo>(</mo><mi>M</mi><mo>;</mo><mi>&#x1D49F;</mi><mo>)</mo></math> 为模型在数据集 <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x1D49F;</mi></math> 上的平均 CoT token 数。该文在数学、代码、科学问答与多轮工具调用（BFCLv4-Multiturn）上证实，膨胀伴随更多的中间步骤与语义近重复步骤。</p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-ctir" tabindex="0">
+        <table>
+          <caption id="tbl-ctir">
+            表 1｜不同模型、位宽与 PTQ 方法下的平均 CoT Token 膨胀比（CTIR）
+            <span>数据逐项核对自 Lian et al. (arXiv:2606.25519) Table 2（六任务平均：AIME25 / GSM8K / GPQA-D / BBH / LCB / MBPP）。进度条按 +300% 满格缩放以展示数量级差异。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">模型</th>
+              <th scope="col">位宽</th>
+              <th scope="col">量化方法</th>
+              <th scope="col" class="bar-cell">平均 CTIR</th>
+              <th scope="col">代表性极值任务（原表）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Qwen3-4B</th>
+              <td>INT4</td>
+              <td>ParoQuant</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+4.7%</span><div class="bar-track"><div class="bar-fill" style="width:2%"></div></div></div></td>
+              <td>MBPP +11.7% / GSM8K −0.3%</td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-4B</th>
+              <td>INT4</td>
+              <td>AWQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+8.2%</span><div class="bar-track"><div class="bar-fill" style="width:3%"></div></div></div></td>
+              <td>MBPP +36.4% / GPQA-D −7.0%</td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-4B</th>
+              <td>INT4</td>
+              <td>GPTQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+12.0%</span><div class="bar-track"><div class="bar-fill" style="width:4%"></div></div></div></td>
+              <td>BBH +27.8% / AIME25 +14.5%</td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-4B</th>
+              <td>INT4</td>
+              <td>RTN（无校准）</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+42.5%</span><div class="bar-track"><div class="bar-fill amber" style="width:14%"></div></div></div></td>
+              <td>BBH +104.6% / LCB +30.6%</td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-4B</th>
+              <td>INT3</td>
+              <td>GPTQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+48.7%</span><div class="bar-track"><div class="bar-fill amber" style="width:16%"></div></div></div></td>
+              <td>MBPP +106.8% / LCB +76.6%</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Qwen3-4B</th>
+              <td>INT3</td>
+              <td>AWQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+276.1%</span><div class="bar-track"><div class="bar-fill danger" style="width:92%"></div></div></div><span class="delta-tag">失控膨胀</span></td>
+              <td>MBPP +957.4% / LCB +357.6%</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Qwen3-4B</th>
+              <td>INT3</td>
+              <td>HQQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+292.1%</span><div class="bar-track"><div class="bar-fill danger" style="width:97%"></div></div></div><span class="delta-tag">失控膨胀</span></td>
+              <td>MBPP +1051.3% / LCB +269.2%</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">Qwen3-30B</th>
+              <td>INT4</td>
+              <td>GPTQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+3.7%</span><div class="bar-track"><div class="bar-fill" style="width:2%"></div></div></div></td>
+              <td>AIME25 −1.7% / MBPP −0.8%</td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-30B</th>
+              <td>INT4</td>
+              <td>AWQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+14.4%</span><div class="bar-track"><div class="bar-fill" style="width:5%"></div></div></div></td>
+              <td>BBH +23.9% / MBPP +17.2%</td>
+            </tr>
+            <tr>
+              <th scope="row">Qwen3-30B</th>
+              <td>INT3</td>
+              <td>AWQ / HQQ</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">+32.8% / +60.1%</span><div class="bar-track"><div class="bar-fill amber" style="width:20%"></div></div></div></td>
+              <td>HQQ MBPP +147.3% / LCB +100.4%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>表 1 里有两个极有价值的观察：其一，<strong>模型越大、校准重建越精细（如 GPTQ vs RTN），INT4 的膨胀越温和</strong>——<code>Qwen3-30B</code> 在 INT4 GPTQ 下平均仅 <code>+3.7%</code>，但在代码与多步工具调用场景（<code>BFCLv4-Multiturn</code>）依然出现净膨胀（<code>Qwen3-4B GPTQ-INT4</code> CoT <code>+13.3%</code> 而工具调用次数几乎不变：<code>7.56 → 7.85</code>）。其二，在缓解策略上，Lian et al. 对比了重复惩罚、提示词简洁约束、更换校准语料与量化感知训练（QAT, <code>DiscQuant</code>），发现只有 QAT 实现了帕累托改进（<code>Qwen3-4B INT3</code> 达 <code>68%</code> / <code>9.5k tok</code>，逼近 BF16 的 <code>73%</code> / <code>8.5k tok</code>），代价是需要一次重训。</p>
+      <p>与之呼应，Meta FAIR 的 Lotfi 等人（<code>arXiv:2606.00206</code>）<sup id="cite-2-a"><a href="#ref-2">[2]</a></sup> 从<strong>免训练解码介入</strong>和<strong>错因分类</strong>切入。他们统计了 28 组模型–量化组合后发现，精度跌幅与 CoT 长度增幅的 Spearman 相关高达 <strong>ρ = −0.73</strong>。随后他们依据 Top-1 与 Top-2 的 logit 裕度假说 <em>m = z<sub>(1)</sub> − z<sub>(2)</sub></em>，解释了为何量化噪声专挑高熵分岔步下手：在相同前缀下计算 BF16 与 3-bit AWQ 的逐位置 KL 散度，其与 BF16 预测熵的相关高达 <strong>ρ = 0.92</strong>，而 <code>Wait</code>、<code>But</code> 等过度思考标记在高熵位置进入 Top-20 的概率是低熵位置的 <strong>2×–4×</strong>。据此他们提出了极简的静态 logit 惩罚：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <msubsup><mi>z</mi><mi>t</mi><mo>&#x2032;</mo></msubsup><mo>(</mo><mi>v</mi><mo>)</mo>
+          <mo>=</mo>
+          <mrow>
+            <mo>{</mo>
+            <mtable>
+              <mtr>
+                <mtd><msub><mi>z</mi><mi>t</mi></msub><mo>(</mo><mi>v</mi><mo>)</mo><mo>&#x2212;</mo><mi>&#x03BB;</mi></mtd>
+                <mtd><mtext>if&#xA0;</mtext><mi>v</mi><mo>&#x2208;</mo><mi>&#x1D4AE;</mi></mtd>
+              </mtr>
+              <mtr>
+                <mtd><msub><mi>z</mi><mi>t</mi></msub><mo>(</mo><mi>v</mi><mo>)</mo></mtd>
+                <mtd><mtext>otherwise</mtext></mtd>
+              </mtr>
+            </mtable>
+          </mrow>
+        </mrow>
+      </math>
+      <p class="equation-note">其中 <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x1D4AE;</mi></math> 为人工精选的 50 个犹豫/重定向词集合（如 <code>Wait</code>、<code>But</code>、<code>Alternatively</code>，刻意排除了有助于收尾的 <code>so</code>）。该操作零额外前向、零显存开销，在 5 个模型（1.5B–32B）、3 种量化方法、5 大基准上平均缩减 CoT 长度 <strong>12%–23%</strong>。</p>
+    </div>
+
+    <div class="prose">
+      <p>不过，对 <code>Wait</code> 下手并非越狠越好。<code>NoWait</code>（<code>arXiv:2506.08343</code>）<sup id="cite-6"><a href="#ref-6">[6]</a></sup> 虽在 RL 推理模型上通过硬禁用反思词压缩了 27%–51% 的轨迹长度，但其第 4.3 节专门警示：<strong>蒸馏模型高度依赖反思词维持 SFT 注入的 CoT 结构</strong>——在难题上硬砍 <code>Wait</code>，Qwen3 蒸馏系列在 AIME 2024 会掉点超 <code>5 pp</code>，在 AIME 2025 甚至暴跌超 <code>12 pp</code>。这也解释了为什么针对 <code>DeepSeek-R1-Distill-Qwen-7B</code> 这类蒸馏模型，必须用温和软惩罚（如 <code>α = 1.0</code>）并严格追踪 <code>LSC</code> 正当自纠错率。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 1｜低比特量化对推理模型解码分岔与 KV Cache 的双通道作用机制</strong>
+        <span class="visual-badge">综合机制解剖图</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 365" role="img" aria-label="低比特量化对推理模型解码分岔与 KV Cache 的双通道作用机制图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <defs>
+            <marker id="arr-s03" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+            </marker>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+            </marker>
+            <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+            </marker>
+          </defs>
+
+          <!-- Band 1: Weight quantization & bifurcation -->
+          <rect x="16" y="16" width="828" height="162" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <rect x="28" y="26" width="224" height="22" rx="4" fill="#eaf0fa"/>
+          <text x="140" y="41" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2e4f8a">通道 A · 权重舍入与分岔门控步</text>
+
+          <rect x="30" y="62" width="160" height="96" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.4"/>
+          <text x="110" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">W4 / W3 权重噪声</text>
+          <text x="110" y="103" text-anchor="middle" font-size="10.5" fill="#3d4f60">E = W_BF16 − W_Q</text>
+          <text x="110" y="121" text-anchor="middle" font-size="10.5" fill="#3d4f60">Rank-16 SVD 仅占</text>
+          <text x="110" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">2.06% 残差能量</text>
+
+          <line x1="190" y1="90" x2="228" y2="90" stroke="#667686" stroke-width="1.4" marker-end="url(#arr-s03)"/>
+          <line x1="190" y1="130" x2="228" y2="130" stroke="#667686" stroke-width="1.4" marker-end="url(#arr-s03)"/>
+
+          <rect x="232" y="62" width="212" height="44" rx="7" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.2"/>
+          <text x="338" y="81" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">宽裕度确定性步 (m = z(1)−z(2) ≫ ε)</text>
+          <text x="338" y="97" text-anchor="middle" font-size="10.5" fill="#3d4f60">低熵 · 算式/格式词 KL 极低 · 不翻转</text>
+
+          <rect x="232" y="114" width="212" height="44" rx="7" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.4"/>
+          <text x="338" y="133" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b56517">高熵分岔门控步 (m ≈ 0, ρ = 0.92)</text>
+          <text x="338" y="149" text-anchor="middle" font-size="10.5" fill="#3d4f60">Wait/But 入 Top-20 概率高 2–4×</text>
+
+          <line x1="444" y1="136" x2="480" y2="136" stroke="#b23b35" stroke-width="1.5" marker-end="url(#arr-red)"/>
+
+          <rect x="484" y="62" width="166" height="96" rx="8" fill="#ffffff" stroke="#e7b877" stroke-width="1.4"/>
+          <text x="567" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="#b56517">临界三叉决策</text>
+          <rect x="498" y="94" width="138" height="24" rx="4" fill="#fceceb"/>
+          <text x="567" y="110" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">虚假怀疑 → Wait 死循环</text>
+          <rect x="498" y="124" width="138" height="24" rx="4" fill="#e7f3f1"/>
+          <text x="567" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">真算错 → 正当自纠错 LSC</text>
+
+          <line x1="650" y1="106" x2="682" y2="106" stroke="#b23b35" stroke-width="1.4" marker-end="url(#arr-red)"/>
+          <line x1="650" y1="136" x2="682" y2="136" stroke="#124e4a" stroke-width="1.4" marker-end="url(#arr-teal)"/>
+
+          <rect x="686" y="62" width="144" height="52" rx="7" fill="#fceceb" stroke="#e09c98" stroke-width="1.2"/>
+          <text x="758" y="82" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b23b35">Token 膨胀 / FtC</text>
+          <text x="758" y="99" text-anchor="middle" font-size="10" fill="#3d4f60">CTIR ↑ · 正解被推翻</text>
+
+          <rect x="686" y="120" width="144" height="38" rx="7" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.2"/>
+          <text x="758" y="138" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">保留 LSC 修正率</text>
+          <text x="758" y="151" text-anchor="middle" font-size="9.5" fill="#3d4f60">不可一刀切硬禁 Wait</text>
+
+          <!-- Band 2: KV Cache quantization contrast -->
+          <rect x="16" y="192" width="828" height="156" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <rect x="28" y="202" width="256" height="22" rx="4" fill="#e7f3f1"/>
+          <text x="156" y="217" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">通道 B · KV4 缓存量化实现路径对照</text>
+
+          <!-- Bad Path -->
+          <rect x="30" y="236" width="388" height="96" rx="8" fill="#ffffff" stroke="#e09c98" stroke-width="1.4"/>
+          <rect x="30" y="236" width="388" height="24" rx="8" fill="#fceceb"/>
+          <text x="224" y="252" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b23b35">反例 · 旧 v2：RoPE 后静态 k_mean 去中心化</text>
+          <text x="46" y="278" font-size="11" fill="#3d4f60">1. DynamicCache.update 在 RoPE 旋转后减去 prompt 均值</text>
+          <text x="46" y="296" font-size="11" fill="#3d4f60">2. 1500–2500 token 后 4-head GQA 相对相位失配崩塌</text>
+          <text x="46" y="317" font-size="11" font-weight="700" fill="#b23b35">结果：W4_KV4 截断尾部 14/15 (93.3%) 复读乱码 · 假掉点 −50 pts</text>
+
+          <!-- Good Path -->
+          <rect x="442" y="236" width="388" height="96" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.4"/>
+          <rect x="442" y="236" width="388" height="24" rx="8" fill="#e7f3f1"/>
+          <text x="636" y="252" text-anchor="middle" font-size="11.5" font-weight="700" fill="#124e4a">正解 · KIVI 工业级非对称分组 (G=64, R=128, sink=4)</text>
+          <text x="458" y="278" font-size="11" fill="#3d4f60">1. 关闭 RoPE 后静态去中心，Key 按通道 Per-Channel [0,15]</text>
+          <text x="458" y="296" font-size="11" fill="#3d4f60">2. Value 按 Token Per-Token [0,15] + 开头 4 sink + 128 滑窗 FP16</text>
+          <text x="458" y="317" font-size="11" font-weight="700" fill="#124e4a">结果：11 组 220 轨迹 deg_rep = 0.0% · 真实掉点仅 −5.0 pts</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>通道 A 揭示低比特权重误差如何通过高熵分岔步放大为 Token 膨胀与提交失败；通道 B 则直接拆解了为什么许多“KV4 必崩”体感实际上是 RoPE 后去中心化造成的工程假象。
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 2｜Lotfi et al.：过度思考误差拆解与 50 词 logit 惩罚的真实收益</strong>
+        <span class="visual-badge">来源：Lotfi et al. (arXiv:2606.00206) Figure 3 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/lowbit-reasoning-token-inflation/lotfi-fig3-overthinking-breakdown.png', 'Lotfi et al. Figure 3：DeepSeek-R1-Distill-Qwen-1.5B 在 MATH-500 上的四类错题分布及惩罚消融', 'BF16（a）、3-bit AWQ（b）、3-bit GPTQ（c）与 FlatQuant W4A4KV4（d）在 MATH-500 上的错题分类计数：蓝色为无惩罚，绿色为惩罚过度思考标记，红色为惩罚高 KL 词，紫色为低 KL 词，橙色为随机词。')">
+          <img src="/research/lowbit-reasoning-token-inflation/lotfi-fig3-overthinking-breakdown.png" alt="Lotfi et al. Figure 3：四类错题分布与惩罚效果">
+          <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point" data-kind="warn">
+            <strong>1. 看 3-bit AWQ 的惊人放大</strong>
+            BF16 下 72 个错题中仅 19 个属过度思考（26%）；到 3-bit AWQ 后总错题飙至 265 个，其中过度思考激增 7.3× 至 <strong>139 题（52%）</strong>。
+          </div>
+          <div class="note-point">
+            <strong>2. 看绿色柱（过度思考惩罚）</strong>
+            对 50 个犹豫词施加固定惩罚 λ 后，3-bit AWQ 过度思考错题骤降 <strong>−58%</strong>（139 → 58），MATH-500 准确率回升 +14.2%，而惩罚低 KL/随机词几乎无效。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>3. 别漏看 3-bit GPTQ 的温差</strong>
+            同样是 3-bit，GPTQ 的过度思考仅 19 → 39，惩罚后净收益缩至 <strong>−5% 错题 / +1.4% Acc</strong>——痛点天花板极度依赖底层量化基座质量。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 3｜高 KL 词 vs 低 KL 词：注意 <code>&lt;/think&gt;</code> 在 3-bit AWQ 与 Q4+KIVI 里的微妙差异</strong>
+        <span class="visual-badge">来源：Lotfi et al. (arXiv:2606.00206) Figure 4 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/lowbit-reasoning-token-inflation/lotfi-fig4-kl-entropy.png', 'Lotfi et al. Figure 4：最高/最低 KL 词排行及 KL 与下一 token 熵的相关散点图', '（a）BF16 与 3-bit AWQ 平均 KL 最高的 20 个词以思考和转折词为主（_using, _if, _But, _Wait, Alternatively）；（b）KL 最低的 20 个词为数学符号与格式化 token（包含 &lt;/think&gt; 与 &lt;EOS&gt;）；（c）逐位置 KL 与 BF16 下一 token 熵呈现强正相关（Spearman ρ = 0.92）。')">
+          <img src="/research/lowbit-reasoning-token-inflation/lotfi-fig4-kl-entropy.png" alt="Lotfi et al. Figure 4：KL 分布与下一 token 熵关系">
+          <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. (a) 高 KL 词高度集中</strong>
+            <code>_But</code>、<code>_Wait</code>、<code>Alternatively</code>、<code>_maybe</code>、<code>_verify</code> 占据榜单前列；按轨迹密度算，高 KL 与低 KL 词之比从 BF16 的 0.57 翻倍至 3-bit AWQ 的 1.15。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. (b) 看 <code>&lt;/think&gt;</code> 的位置</strong>
+            在全局平均 KL 统计中，<code>&lt;/think&gt;</code> 属极低 KL 稳定词；但第 04 节我们会看到，<strong>专门在转折点采集 <code>log p_BF16 − log p_Q4</code> 时</strong>，熵平坦化反而让 <code>&lt;/think&gt;</code> 变得比 <code>Wait</code> 更负！
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>3. (c) ρ = 0.92 的双刃剑</strong>
+            KL 与预测熵几乎线性挂钩，证实“高熵分岔步是主战场”；但也意味在低噪声的 W4+KIVI 下，这些节点的残留偏移已非常微弱。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 03 ==================== -->
+  <section class="article-section" id="sec-3">
+    <h2><span class="sec-num">03</span>KV Cache 非对称量化与旋转基座：KIVI、QJL 与 SpinQuant 的机制对照 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>决定长链 W4+KV4 推理模型生死的第一变量是 <strong>KV 量化几何设计</strong>；在免调优 KIVI 已经消除异常值与相位失配的前提下，再盲目叠加随机符号草图或低秩旁路，收益未必为正。
+    </div>
+
+    <div class="prose">
+      <p>当上下文和思维链同时拉长到 8K–32K token，KV Cache 的显存与带宽压力很快超越 4-bit 权重本身。近年三条代表性压缩路径分别是：<strong>KIVI</strong>（<code>arXiv:2402.02750</code>, ICML 2024）<sup id="cite-3-b"><a href="#ref-3">[3]</a></sup>、<strong>QJL</strong>（<code>arXiv:2406.03482</code>, AAAI 2025）<sup id="cite-7"><a href="#ref-7">[7]</a></sup> 与 <strong>SpinQuant</strong>（<code>arXiv:2405.16406</code>, ICLR 2025）<sup id="cite-8"><a href="#ref-8">[8]</a></sup>。</p>
+      <p><strong>KIVI</strong> 的核心洞察极其干净：通过对 Llama-2-13B 全层全头做误差剖析（其原表 Table 2），作者证实 Key Cache 的异常值锁死在特定通道上——按通道（Per-Channel）量化比按 Token（Per-Token）量化的相对重建误差低 3 倍（<code>4.55</code> vs <code>13.67</code>），Softmax 后的注意力分数相对误差更低至 <strong>9.60 vs 47.00（近 5× 差距）</strong>；反观 Value Cache 并无固定通道异常值，但注意力权重高度稀疏（<strong>84.3%</strong>），因此按 Token（Per-Token）把误差局限在单个词槽里，可让加权输出相对误差 Δ 骤降至 <strong>3.55 vs 49.89（近 15× 差距）</strong>。配合最近 <code>R</code> 个 token 的 FP16 滑窗残差，KIVI 完全免校准即可在 A100-80GB 上支撑最高 4× 更大批次与 <strong>2.35×–3.47×</strong> 吞吐提升。</p>
+      <p><strong>QJL</strong> 则瞄准了分组量化的隐藏开销——每个分组必须用 FP16 存储 scale 与 zero-point，这常额外吃掉 1–2 bits/元素。QJL 通过 Johnson-Lindenstrauss 随机矩阵变换后仅保留 1-bit 符号位，对 Query 做未量化 JL 变换、对 Key 做 1-bit 符号草图，从而在零常数开销下得到内积的无偏估计。<strong>SpinQuant</strong> 则走旋转消异常值路线：相比固定或随机 Hadamard 旋转（不同随机旋转下游波动可达 13 pts），它用 Cayley 优化在校准集上学习正交旋转矩阵，在 LLaMA-2-7B 极端 <code>W4A4KV4</code> 上把与全精度的差距压至仅 <code>2.9 pts</code>（领先 SmoothQuant <code>25.0 pts</code>）。</p>
+    </div>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h4><span>KIVI 非对称分组（Per-Channel K / Per-Token V）</span><span class="pill-good">免调优 · 长链稳健</span></h4>
+        <p>完全不改写 RoPE 相位，原生兼容动态 GQA 缓存与滑窗更新；在 S03 实测中将 <code>DeepSeek-R1-Distill-Qwen-7B</code> 的有效 KV 位宽压至 <code>5.20–5.26 bits</code> 同时实现 <code>0/220</code> 复读乱码。</p>
+      </div>
+      <div class="ab-card">
+        <h4><span>叠加低秩旁路 + 1-bit QJL / 锚点（MarginGuard 设想）</span><span class="pill-bad">实测产生负开销</span></h4>
+        <p>理论假设能补偿剩余内积漂移与高熵误差，但在 KIVI 已经干净的底座之上，<code>G4_NoDebias</code> 反而多付出 <code>+0.698 bits</code>（<code>5.257 → 5.955</code>）并令 <code>Pass@1</code> 倒退 10 pts。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 04 ==================== -->
+  <section class="article-section" id="sec-4">
+    <h2><span class="sec-num">04</span>实证复现与试错分析：S03 MarginGuard 从 v2 乱码排雷到 v3_kivi 证伪归档 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>裁决结论（NO-GO 证伪归档 · 2026-12-27）：</strong>在 CompShare RTX 4090-24GB 上基于 <code>DeepSeek-R1-Distill-Qwen-7B</code> 跑通 <code>v2</code> 诊断与 <code>v3_kivi</code> 11 组 × 20 题 = 220 条完整轨迹后，S03 · MarginGuard 全部预注册创新生死线均未达标，已按快速证伪原则止损释放算力。
+    </div>
+
+    <div class="prose">
+      <p><strong>原始假说与三位一体设计：</strong>基于“93% 解码步处于宽裕度安全区、崩塌集中于 ~7% 窄裕度分岔步”的假设，<strong>MarginGuard</strong> 原计划在零反向传播训练前提下叠加三个轻量组件：（1）离线提取 W4 残差矩阵 <em>E = W<sub>BF16</sub> − W<sub>Q4</sub></em> 的秩-16 SVD（<code>svd_r16.pt</code>），在线仅在裕度 <em>γ<sub>t</sub> &lt; τ<sub>γ</sub></em> 时叠加低秩补偿；（2）常规 token 用 4-bit KV + 1-bit QJL 符号修正，被触发的 ~7% 锚点写入高精度 FP16 槽位；（3）用 BF16/Q4 前向在转折点收集 28 个门控词的隐状态与 logit 残差，拟合岭回归去偏器 <code>W_debias.pt</code>，试图做到“真算错保留 <code>Wait</code>，量化虚惊精准提交 <code>&lt;/think&gt;</code>”。</p>
+      <p><strong>第一步：<code>v2</code> 全量基线与 RoPE 后静态去中心化排雷。</strong>我们在 <code>eval_120</code>（<code>MATH-500 L4/5</code> 60 题 + <code>AIME 2024</code> 30 题 + <code>AIME 2025</code> 30 题，<code>max_new_tokens=8192, temperature=0.6</code>）上先拿到可靠的 <code>G1_BF16</code> 全量天际线<sup id="cite-9"><a href="#ref-9">[9]</a></sup>：总体 <code>Pass@1 = 50.0%</code>（60/120；未截断 72 题准确率 <code>83.3%</code>），<code>trunc = 40.0%</code>，<code>mean_tokens = 5248.6</code>，<code>mean_wait = 29.95</code>，<code>FtC = 2.5%</code>，<code>LSC = 12.5%</code>；分基准为 <code>MATH-500 L4/5</code> <strong>75.0%</strong>（3541 tok, 截断 11.7%）、<code>AIME 2024</code> <strong>30.0%</strong>（6947 tok, 截断 70.0%）、<code>AIME 2025</code> <strong>20.0%</strong>（6967 tok, 截断 66.7%）。但最初的旧版 KV4 测试出现了看似极具吸引力的“−50 pts 与 1.55× 膨胀”——白盒排查后发现是 <strong>假象</strong>：<code>DynamicCache.update</code> 在 RoPE 之后施加了基于 prompt 的静态 <code>k_mean</code> 去中心化，致使 4-head GQA 在 1500–2500 token 后崩塌，<code>attr_W16_KV4</code> 有 <code>9/12 (75.0%)</code>、<code>attr_W4_KV4</code> 有 <code>14/15 (93.3%)</code> 的截断样本尾部全是单 token 复读乱码（如 <code>'( ( ('</code>、<code>'the the'</code>、<code>'222222'</code>），<code>sweep_kappa_0p5</code> 前 4 题亦有 <code>3/3</code> 退化复读。</p>
+      <p><strong>第二步：升级 KIVI 底座后的 <code>v3_kivi</code> <code>dev_20</code> 完整体检。</strong>彻底关闭 RoPE 后静态去中心、切换为工业级 <code>KIVI (G=64, R=128, sink=4, center_keys=False)</code> 并对齐 tie 校准阈值（<code>tau_gamma = 0.375</code>，在线触发率 <code>5.61%–6.16%</code>）后，我们跑完了全部 11 组 20 题对照（220 条完整轨迹）。全部 11 组的退化复读率 <strong><code>deg_rep</code> 瞬间清零至 <code>0.0%</code></strong>，真实竞争格局一目了然：</p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-v3kivi" tabindex="0">
+        <table>
+          <caption id="tbl-v3kivi">
+            表 2｜<code>v3_kivi</code> <code>dev_20</code> 完整 11 组对照（KIVI G=64, R=128, sink=4, center_keys=False, 全部 deg_rep = 0.0%）
+            <span>*配对中位膨胀比基于该组与 BF16 双双未截断的共同完成子集（n=13~15）计算。来源：本地归档证据包 <code>s03_v3_kivi_healthcheck.tar.gz</code>。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">实验组别</th>
+              <th scope="col" class="bar-cell">Pass@1（未截断）</th>
+              <th scope="col">截断率</th>
+              <th scope="col">均长 / 总膨胀</th>
+              <th scope="col">配对中位*</th>
+              <th scope="col">Wait / FtC / LSC</th>
+              <th scope="col">trig / eff_kv</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">BF16 天际线</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">75.0%</span><div class="bar-track"><div class="bar-fill indigo" style="width:75%"></div></div></div><span class="delta-tag">15/20</span></td>
+              <td>20.0%</td>
+              <td>3269 / <code>1.000×</code></td>
+              <td><code>1.000×</code></td>
+              <td>10.4 / 0.0% / 5.0%</td>
+              <td>— / 16.000</td>
+            </tr>
+            <tr>
+              <th scope="row">W4_KV16</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">65.0%</span><div class="bar-track"><div class="bar-fill amber" style="width:65%"></div></div></div><span class="delta-tag">92.9%</span></td>
+              <td>30.0%</td>
+              <td>3933 / <code>1.203×</code></td>
+              <td><strong><code>1.372×</code></strong></td>
+              <td>18.8 / 5.0% / 15.0%</td>
+              <td>— / 16.000</td>
+            </tr>
+            <tr>
+              <th scope="row">W16_KV4 (KIVI)</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">65.0%</span><div class="bar-track"><div class="bar-fill amber" style="width:65%"></div></div></div><span class="delta-tag">92.9%</span></td>
+              <td>30.0%</td>
+              <td>3801 / <code>1.163×</code></td>
+              <td><code>1.155×</code></td>
+              <td>15.6 / 5.0% / 20.0%</td>
+              <td>— / 5.200</td>
+            </tr>
+            <tr>
+              <th scope="row">W4_KV4（裸底座）</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">70.0%</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div></div><span class="delta-tag">100.0%</span></td>
+              <td>30.0%</td>
+              <td>3959 / <code>1.211×</code></td>
+              <td><strong><code>1.409×</code></strong></td>
+              <td>17.4 / <strong>0.0%</strong> / 20.0%</td>
+              <td>— / 5.257</td>
+            </tr>
+            <tr>
+              <th scope="row">Wait α=0.5</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">65.0%</span><div class="bar-track"><div class="bar-fill amber" style="width:65%"></div></div></div><span class="delta-tag">100.0%</span></td>
+              <td>35.0%</td>
+              <td>3709 / <code>1.135×</code></td>
+              <td>—</td>
+              <td>11.2 / 0.0% / 10.0%</td>
+              <td>— / 5.302</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">Wait α=1.0（公平对照）</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">70.0%</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div></div><span class="delta-tag">100.0%</span></td>
+              <td>30.0%</td>
+              <td><strong>3564 / <code>1.090×</code></strong></td>
+              <td><strong><code>0.943×</code></strong></td>
+              <td><strong>7.5</strong> / 0.0% / <strong>20.0%</strong></td>
+              <td>— / <strong>5.354</strong></td>
+            </tr>
+            <tr>
+              <th scope="row">Wait α=2.0</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">70.0%</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div></div><span class="delta-tag">87.5%</span></td>
+              <td>20.0%</td>
+              <td>3600 / <code>1.101×</code></td>
+              <td><code>1.166×</code></td>
+              <td>4.2 / 5.0% / 10.0%</td>
+              <td>— / 5.312</td>
+            </tr>
+            <tr>
+              <th scope="row">Wait α=4.0</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">65.0%</span><div class="bar-track"><div class="bar-fill amber" style="width:65%"></div></div></div><span class="delta-tag">100.0%</span></td>
+              <td>35.0%</td>
+              <td>3437 / <code>1.052×</code></td>
+              <td>—</td>
+              <td>0.7 / 0.0% / 5.0%</td>
+              <td>— / 5.382</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">G4_NoDebias</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">60.0%</span><div class="bar-track"><div class="bar-fill danger" style="width:60%"></div></div></div><span class="delta-tag">−10 pts</span></td>
+              <td>35.0%</td>
+              <td>4143 / <code>1.267×</code></td>
+              <td><code>1.304×</code></td>
+              <td>18.6 / 5.0% / <strong>0.0%</strong></td>
+              <td>6.16% / 5.955</td>
+            </tr>
+            <tr>
+              <th scope="row">G5_kappa_0p5</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">70.0%</span><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div></div><span class="delta-tag">93.3%</span></td>
+              <td><strong>25.0%</strong></td>
+              <td>3647 / <code>1.116×</code></td>
+              <td><code>1.092×</code></td>
+              <td>14.4 / 5.0% / 15.0%</td>
+              <td>5.70% / 5.945</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">G5_kappa_0p75</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">65.0%</span><div class="bar-track"><div class="bar-fill danger" style="width:65%"></div></div></div><span class="delta-tag">100.0%</span></td>
+              <td>35.0%</td>
+              <td>3844 / <code>1.176×</code></td>
+              <td><code>1.087×</code></td>
+              <td>13.5 / 0.0% / <strong>0.0%</strong></td>
+              <td>5.61% / 5.962</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 2｜<code>v3_kivi</code> 11 组膨胀全景对照 &amp; <code>W_debias.pt</code> 熵平坦化全负偏置取证</strong>
+        <span class="visual-badge">实测定量诊断图</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 410" role="img" aria-label="v3_kivi dev_20 11组总膨胀比与配对中位膨胀比对照及 W_debias 熵平坦化负偏置分布图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <!-- Left panel: 11 groups inflation -->
+          <rect x="14" y="14" width="504" height="382" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="30" y="38" font-size="12.5" font-weight="700" fill="#182635">左｜dev_20 11 组 Token 膨胀比对照（虚线 = 1.00× BF16）</text>
+          <text x="30" y="54" font-size="10.2" fill="#667686">浅蓝/深绿条 = 总均长膨胀比；橙点 = 共同完成配对中位膨胀比；右侧 = Pass@1</text>
+
+          <!-- Chart grid x: 0.90 -> x=165, 1.45 -> x=440 (scale: 1 unit = 500 px) -->
+          <!-- x(val) = 165 + (val - 0.90) * 500 -->
+          <line x1="215" y1="68" x2="215" y2="368" stroke="#2e4f8a" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <line x1="265" y1="68" x2="265" y2="368" stroke="#e5dfd5" stroke-width="1"/>
+          <line x1="315" y1="68" x2="315" y2="368" stroke="#e5dfd5" stroke-width="1"/>
+          <line x1="365" y1="68" x2="365" y2="368" stroke="#e5dfd5" stroke-width="1"/>
+          <line x1="415" y1="68" x2="415" y2="368" stroke="#e5dfd5" stroke-width="1"/>
+
+          <text x="165" y="384" text-anchor="middle" font-size="9.5" fill="#667686">0.90×</text>
+          <text x="215" y="384" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2e4f8a">1.00×</text>
+          <text x="265" y="384" text-anchor="middle" font-size="9.5" fill="#667686">1.10×</text>
+          <text x="315" y="384" text-anchor="middle" font-size="9.5" fill="#667686">1.20×</text>
+          <text x="365" y="384" text-anchor="middle" font-size="9.5" fill="#667686">1.30×</text>
+          <text x="415" y="384" text-anchor="middle" font-size="9.5" fill="#667686">1.40×</text>
+
+          <!-- Highlight row Wait α=1.0 -->
+          <rect x="22" y="201" width="488" height="24" rx="4" fill="#e7f3f1" opacity="0.75"/>
+
+          <!-- 11 rows: y = 78 + i*26 -->
+          <!-- 0: BF16 1.000 / 1.000 / 75% -->
+          <text x="157" y="86" text-anchor="end" font-size="10.5" font-weight="700" fill="#2e4f8a">BF16</text>
+          <rect x="165" y="76" width="50" height="13" rx="3" fill="#9cb4de"/>
+          <circle cx="215" cy="82.5" r="4" fill="#2e4f8a"/>
+          <text x="454" y="86" font-size="10" font-weight="700" fill="#2e4f8a">75.0%</text>
+
+          <!-- 1: W4_KV16 1.203 / 1.372 / 65% -->
+          <text x="157" y="112" text-anchor="end" font-size="10.5" fill="#3d4f60">W4_KV16</text>
+          <rect x="165" y="102" width="151.5" height="13" rx="3" fill="#e7b877"/>
+          <circle cx="401" cy="108.5" r="4" fill="#b56517"/>
+          <text x="454" y="112" font-size="10" fill="#3d4f60">65.0%</text>
+
+          <!-- 2: W16_KV4 1.163 / 1.155 / 65% -->
+          <text x="157" y="138" text-anchor="end" font-size="10.5" fill="#3d4f60">W16_KV4 (KIVI)</text>
+          <rect x="165" y="128" width="131.5" height="13" rx="3" fill="#e7b877"/>
+          <circle cx="292.5" cy="134.5" r="4" fill="#b56517"/>
+          <text x="454" y="138" font-size="10" fill="#3d4f60">65.0%</text>
+
+          <!-- 3: W4_KV4 1.211 / 1.409 / 70% -->
+          <text x="157" y="164" text-anchor="end" font-size="10.5" font-weight="700" fill="#182635">W4_KV4 (裸)</text>
+          <rect x="165" y="154" width="155.5" height="13" rx="3" fill="#c5bdb0"/>
+          <circle cx="419.5" cy="160.5" r="4.5" fill="#b23b35"/>
+          <text x="454" y="164" font-size="10" font-weight="700" fill="#182635">70.0%</text>
+
+          <!-- 4: Wait α=0.5 1.135 / — / 65% -->
+          <text x="157" y="190" text-anchor="end" font-size="10.5" fill="#3d4f60">Wait α=0.5</text>
+          <rect x="165" y="180" width="117.5" height="13" rx="3" fill="#d4e7e4"/>
+          <text x="454" y="190" font-size="10" fill="#3d4f60">65.0%</text>
+
+          <!-- 5: Wait α=1.0 1.090 / 0.943 / 70% -->
+          <text x="157" y="216" text-anchor="end" font-size="10.5" font-weight="700" fill="#124e4a">Wait α=1.0 ★</text>
+          <rect x="165" y="206" width="95" height="13" rx="3" fill="#1b6b66"/>
+          <circle cx="186.5" cy="212.5" r="5" fill="#b56517" stroke="#ffffff" stroke-width="1.2"/>
+          <text x="200" y="202" font-size="8.8" font-weight="700" fill="#124e4a">中位 0.943×</text>
+          <text x="454" y="216" font-size="10" font-weight="700" fill="#124e4a">70.0%</text>
+
+          <!-- 6: Wait α=2.0 1.101 / 1.166 / 70% -->
+          <text x="157" y="242" text-anchor="end" font-size="10.5" fill="#3d4f60">Wait α=2.0</text>
+          <rect x="165" y="232" width="100.5" height="13" rx="3" fill="#8fc4bf"/>
+          <circle cx="298" cy="238.5" r="4" fill="#b56517"/>
+          <text x="454" y="242" font-size="10" fill="#3d4f60">70.0%</text>
+
+          <!-- 7: Wait α=4.0 1.052 / — / 65% -->
+          <text x="157" y="268" text-anchor="end" font-size="10.5" fill="#3d4f60">Wait α=4.0</text>
+          <rect x="165" y="258" width="76" height="13" rx="3" fill="#8fc4bf"/>
+          <text x="454" y="268" font-size="10" fill="#3d4f60">65.0%</text>
+
+          <!-- 8: G4_NoDebias 1.267 / 1.304 / 60% -->
+          <text x="157" y="294" text-anchor="end" font-size="10.5" font-weight="700" fill="#b23b35">G4_NoDebias</text>
+          <rect x="165" y="284" width="183.5" height="13" rx="3" fill="#e09c98"/>
+          <circle cx="367" cy="290.5" r="4" fill="#b23b35"/>
+          <text x="454" y="294" font-size="10" font-weight="700" fill="#b23b35">60.0%</text>
+
+          <!-- 9: G5_kappa_0p5 1.116 / 1.092 / 70% -->
+          <text x="157" y="320" text-anchor="end" font-size="10.5" font-weight="700" fill="#182635">G5_kappa_0p5</text>
+          <rect x="165" y="310" width="108" height="13" rx="3" fill="#667686"/>
+          <circle cx="261" cy="316.5" r="4" fill="#b56517"/>
+          <text x="454" y="320" font-size="10" font-weight="700" fill="#182635">70.0%</text>
+
+          <!-- 10: G5_kappa_0p75 1.176 / 1.087 / 65% -->
+          <text x="157" y="346" text-anchor="end" font-size="10.5" fill="#b23b35">G5_kappa_0p75</text>
+          <rect x="165" y="336" width="138" height="13" rx="3" fill="#e09c98"/>
+          <circle cx="258.5" cy="342.5" r="4" fill="#b23b35"/>
+          <text x="454" y="346" font-size="10" fill="#b23b35">65.0%</text>
+
+          <!-- Right panel: W_debias entropy flattening -->
+          <rect x="530" y="14" width="316" height="382" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="546" y="38" font-size="12.5" font-weight="700" fill="#182635">右｜W_debias.pt 熵平坦化负偏置</text>
+          <text x="546" y="54" font-size="10.2" fill="#667686">n = 24,143 校准转折点 · 全部 28 门控词均 &lt; 0</text>
+
+          <!-- Bar axis: 0.0 -> x=812, -1.5 -> x=562 (scale: 1 unit = 166.7 px) -->
+          <!-- x(val) = 812 + val * 166.67 -->
+          <line x1="812" y1="84" x2="812" y2="255" stroke="#182635" stroke-width="1.3"/>
+          <line x1="729" y1="84" x2="729" y2="255" stroke="#e5dfd5" stroke-width="1" stroke-dasharray="3 3"/>
+          <line x1="645" y1="84" x2="645" y2="255" stroke="#e5dfd5" stroke-width="1" stroke-dasharray="3 3"/>
+          <line x1="562" y1="84" x2="562" y2="255" stroke="#e5dfd5" stroke-width="1" stroke-dasharray="3 3"/>
+
+          <text x="812" y="79" text-anchor="middle" font-size="9.5" font-weight="700" fill="#182635">0.00</text>
+          <text x="729" y="79" text-anchor="middle" font-size="9.5" fill="#667686">−0.50</text>
+          <text x="645" y="79" text-anchor="middle" font-size="9.5" fill="#667686">−1.00</text>
+          <text x="562" y="79" text-anchor="middle" font-size="9.5" fill="#667686">−1.50</text>
+
+          <!-- Range bar: 28 gated tokens train_z_mean [-1.4631 .. -0.7506] -->
+          <text x="546" y="102" font-size="10.2" font-weight="700" fill="#3d4f60">28 门控词 train_z_mean 区间</text>
+          <rect x="568" y="109" width="119" height="16" rx="3" fill="#e7b877" opacity="0.85"/>
+          <line x1="640" y1="107" x2="640" y2="127" stroke="#b56517" stroke-width="2"/>
+          <text x="694" y="121" font-size="9.5" font-weight="700" fill="#b56517">均值 −1.0300</text>
+
+          <!-- Wait token 14190: bias_b = -0.7149 -->
+          <text x="546" y="156" font-size="10.5" font-weight="700" fill="#124e4a">Wait (token 14190) · bias_b</text>
+          <rect x="693" y="163" width="119" height="20" rx="3" fill="#8fc4bf"/>
+          <text x="687" y="177" text-anchor="end" font-size="10.2" font-weight="700" fill="#124e4a">−0.7149</text>
+
+          <!-- end-think token 151649: bias_b = -0.9055 -->
+          <text x="546" y="206" font-size="10.5" font-weight="700" fill="#b23b35">&lt;/think&gt; (151649) · bias_b</text>
+          <rect x="661" y="213" width="151" height="20" rx="3" fill="#b23b35"/>
+          <text x="655" y="227" text-anchor="end" font-size="10.2" font-weight="700" fill="#b23b35">−0.9055</text>
+
+          <!-- Bracket showing -0.1906 gap -->
+          <line x1="661" y1="242" x2="693" y2="242" stroke="#b23b35" stroke-width="1.5"/>
+          <line x1="661" y1="236" x2="661" y2="246" stroke="#b23b35" stroke-width="1.5"/>
+          <line x1="693" y1="236" x2="693" y2="246" stroke="#b23b35" stroke-width="1.5"/>
+          <text x="677" y="254" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b23b35">停止词反更负 0.19</text>
+
+          <!-- Key diagnostic summary cards -->
+          <rect x="546" y="272" width="284" height="50" rx="6" fill="#fceceb" stroke="#e09c98"/>
+          <text x="558" y="291" font-size="10.5" font-weight="700" fill="#b23b35">常数偏置压倒线性条件项</text>
+          <text x="558" y="309" font-size="10" fill="#3d4f60">‖W‖_F = 0.5368（行范数 ~0.091–0.109）</text>
+
+          <rect x="546" y="330" width="284" height="52" rx="6" fill="#fdf3e4" stroke="#e7b877"/>
+          <text x="558" y="349" font-size="10.5" font-weight="700" fill="#b56517">‖b‖_2 = 4.8610（远大于线性权重）</text>
+          <text x="558" y="367" font-size="9.8" fill="#3d4f60">增大 κ → 0.75 时 &lt;/think&gt; 被进一步压制，LSC 归零</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>左图将 <code>v3_kivi</code> 11 组的总均长膨胀、配对中位膨胀与 Pass@1 放在同一尺度上，<code>Wait α=1.0</code> 是唯一的帕累托支配点；右图直击 <code>W_debias.pt</code> 的参数本质：28 个门控词均呈负值，且关键停止词 <code>&lt;/think&gt;</code>（<code>−0.9055</code>）比 <code>Wait</code>（<code>−0.7149</code>）还要负 <code>0.19</code>。
+      </div>
+    </div>
+
+    <div class="prose">
+      <p><strong>三个结构性证伪死结（为什么决定止损归档）：</strong></p>
+      <ol>
+        <li><strong>痛点天花板缩水 90%，残余膨胀被 1 行基线吃光：</strong>切到 KIVI 后，裸 <code>W4_KV4</code> 达 <code>14/20 = 70.0%</code>（未截断 14/14 <strong>全对 100%</strong>），<code>FtC = 0.0%</code>，相对 <code>BF16</code>（<code>15/20 = 75.0%</code>）仅差 1 题（−5.0 pts；4 道 BF16 截断难题 9 组全员未解出）。仅存的 W4 主导膨胀（<code>W4_KV16</code> 配对中位 <code>1.372×</code>、<code>W4_KV4</code> <code>1.409×</code>）被零开销的 <code>Wait α=1.0</code> 压回 <strong>0.943×</strong>（总膨胀 <code>1.090×</code>），且保留 <code>70.0%</code> 准确率、<code>20.0%</code> <code>LSC</code> 与更低有效 KV 位宽（<code>5.354</code> vs <code>5.945</code>）。</li>
+        <li><strong><code>W_debias.pt</code> 揭示“熵平坦化全负偏置”机理缺陷：</strong>在 <code>n = 24,143</code> 个校准转折点上，量化分布比 BF16 更平坦，导致 152k 词表内全部 28 个次优门控词的 <code>log p_BF16 − log p_Q4</code> 系统性为负（区间 <code>−1.4631 .. −0.7506</code>，均值 <code>−1.0300</code>）。核心停止词 <code>&lt;/think&gt;</code>（token <code>151649</code>, <code>bias_b = −0.9055</code>, <code>train_z_mean = −0.9571</code>）甚至比 <code>Wait</code>（token <code>14190</code>, <code>bias_b = −0.7149</code>, <code>train_z_mean = −0.7631</code>）更负。加之 <code>W</code> 的 Frobenius 范数仅 <code>0.5368</code>（每行范数 <code>~0.091–0.109</code>），远小于常数偏置 <code>b_norm = 4.8610</code>——所以 <code>G5_kappa_0p5</code> 相对 <code>G4_NoDebias</code> 的回血（<code>60% → 70%</code>）实质上只是施加了一个粗糙负常数偏置；一旦把 <code>κ</code> 升至 <code>0.75</code>，<code>&lt;/think&gt;</code> 也被压死，截断率反弹回 <code>35%</code>、<code>LSC</code> 跌回 <code>0%</code>。</li>
+        <li><strong>Rank-16 SVD 与 QJL/稀疏锚点在 KIVI 之上呈负贡献：</strong><code>svd_r16_audit.json</code> 表明 Rank-16 SVD 仅捕获了 W4 残差能量的 <strong>2.06%</strong>（<code>0.02056</code>，MLP 层仅 <code>1%–3%</code>）。逐题配对中，<code>G4_NoDebias</code> 相对裸 <code>W4_KV4</code> 净输 2 题（<code>+2 / −4</code>），<code>LSC</code> 归零、总膨胀恶化至 <code>1.267×</code>，并额外付出 <code>+0.698 bits</code>（<code>5.257 → 5.955</code>）的 KV 位宽代价。</li>
+      </ol>
+    </div>
+
+    <div class="callout" data-tone="caution">
+      <strong>可复用的工程防坑清单（本次试错最有价值的副产物）：</strong>
+      (1) 任何 KV4 评测必须显式拆分 <code>detect_degenerate_repetition</code> 与正常推理截断（<code>coherent_truncation_rate</code>），否则单 token 复读乱码极易伪造“−50 pts 膨胀大灾难”的虚假立项信号；
+      (2) 绝不要在 RoPE 之后对 Key Cache 做基于 prompt 的静态 <code>k_mean</code> 去中心化，统一以 KIVI（Per-Channel K / Per-Token V + FP16 滑窗 + Sink）作为最低健康底座；
+      (3) 评估任何门控/去偏方法时，务必锁定公平的 1 行零开销基线（<code>Wait α=1.0</code>），并在校准 <code>log p_BF16 − log p_Q4</code> 后检查 <code>‖W‖_F</code> vs <code>‖b‖_2</code> 与门控词间相对符号（谨防熵平坦化导致 <code>&lt;/think&gt;</code> 被错压）。
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 05 ==================== -->
+  <section class="article-section" id="sec-5">
+    <h2><span class="sec-num">05</span>演进趋势与实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>在 7B+ 模型的 4-bit 实用部署区间，KIVI 配合温和 <code>Wait</code> 软惩罚已经几乎吃光了免训练 PTQ 的空间；真正需要复杂算法（Learned Rotations / QAT）介入的主战场在极端 3-bit、W4A4KV4 与小尺寸（1.5B–4B）推理模型。
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 3｜量化推理模型治理相图：精度压力 × 训练预算</strong>
+        <span class="visual-badge">实践决策框架</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 275" role="img" aria-label="量化推理模型治理相图：部署约束与量化精度压力下的路线选型" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <rect x="64" y="18" width="760" height="214" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <line x1="444" y1="18" x2="444" y2="232" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+          <line x1="64" y1="125" x2="824" y2="125" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+          <text x="52" y="68" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">免训练 PTQ /</text>
+          <text x="52" y="84" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">即插即用</text>
+          <text x="52" y="175" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">允许校准优化 /</text>
+          <text x="52" y="191" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">重训 QAT</text>
+
+          <text x="254" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">轻中度压力（7B+ 模型 · W4 / KIVI KV4）</text>
+          <text x="634" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">极端压力（1.5B–4B · INT3 / W4A4KV4）</text>
+
+          <rect x="82" y="32" width="344" height="80" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+          <text x="98" y="54" font-size="13" font-weight="700" fill="#124e4a">AWQ/GPTQ W4 + KIVI KV4 + 温和 Wait 惩罚</text>
+          <text x="98" y="74" font-size="11.2" fill="#3d4f60">零额外训练、零双 Pass 开销；实测 7B 上 deg_rep=0%，</text>
+          <text x="98" y="91" font-size="11.2" fill="#3d4f60">Wait α=1.0 即可压回中位膨胀至 0.943× 并保住 LSC 20%。</text>
+
+          <rect x="462" y="32" width="344" height="80" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+          <text x="478" y="54" font-size="13" font-weight="700" fill="#b56517">Lotfi et al. 50 词过度思考惩罚（需控 λ）</text>
+          <text x="478" y="74" font-size="11.2" fill="#3d4f60">在 3-bit AWQ 等重度失稳区可削减 58% 过度思考错题；</text>
+          <text x="478" y="91" font-size="11.2" fill="#3d4f60">蒸馏模型忌用 NoWait 硬清零（AIME25 跌 &gt;12 pp）。</text>
+
+          <rect x="82" y="138" width="344" height="80" rx="7" fill="#ffffff" stroke="#c5bdb0"/>
+          <text x="98" y="160" font-size="13" font-weight="700" fill="#182635">谨慎立项：MarginGuard 式旁路补丁空间已饱和</text>
+          <text x="98" y="180" font-size="11.2" fill="#3d4f60">KIVI 修复后仅余 ~5 pts 残差空间，Rank-16 SVD 只抓 2.06%</text>
+          <text x="98" y="197" font-size="11.2" fill="#3d4f60">能量，难以在成本-效果上压过 1 行解码惩罚基线。</text>
+
+          <rect x="462" y="138" width="344" height="80" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+          <text x="478" y="160" font-size="13" font-weight="700" fill="#2e4f8a">SpinQuant / FlatQuant 旋转 或 DiscQuant QAT</text>
+          <text x="478" y="180" font-size="11.2" fill="#3d4f60">从表征分布根源消除异常值并对齐长链长度尺度；</text>
+          <text x="478" y="197" font-size="11.2" fill="#3d4f60">2606.25519 证实 QAT 是目前唯一帕累托占优方案。</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>先用 KIVI 与 <code>detect_degenerate_repetition</code> 排清实现隐患，再根据模型尺寸与位宽落入哪个象限决定是否投入旋转优化或 QAT，可避免在已经平坦的 4-bit 区间反复修补旁路。
+      </div>
+    </div>
+
+    <div class="decision-widget" aria-label="不同部署与研究场景选型速查">
+      <div class="decision-tabs" role="tablist">
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+          <strong>场景 A · 单卡 24GB 跑 7B–14B 长链推理</strong>
+          追求 W4+KV4 稳健落地、即插即用
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+          <strong>场景 B · 极端 INT3 / W4A4KV4 或端侧小模型</strong>
+          显存死卡上限、Token 膨胀 &gt; 1.5×
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+          <strong>场景 C · 下一步低比特推理科研选题</strong>
+          吸取 S03 教训避开低天花板补丁
+        </button>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-a" role="tabpanel" :hidden="activeTab !== 'a'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>GPTQ/AWQ W4 + KIVI KV4 + Wait α=1.0</strong><br>Per-Channel K / Per-Token V + FP16 滑窗 <code>R=128</code>、<code>sink=4</code>，按需微调温和 <code>Wait</code> 软惩罚。</div>
+        <div class="dp-box"><span class="kicker">收益口径</span><strong>零训练、近零开销</strong><br>有效 KV 降至 ~5.35 bits，复读乱码 0%，R1-Distill-7B 实测保留 70% Pass@1 与 20% LSC。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>禁用 RoPE 后静态 k_mean</strong><br>切忌把 <code>DynamicCache</code> 去中心化放在 RoPE 之后，也不要在蒸馏模型上硬禁 <code>Wait</code>。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-b" role="tabpanel" :hidden="activeTab !== 'b'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>SpinQuant 旋转 + QAT（如 DiscQuant）</strong><br>如果允许一次离线重训，优先用 QAT 在推理轨迹上同时重对齐准确率与长度尺度。</div>
+        <div class="dp-box"><span class="kicker">零训练备选</span><strong>Lotfi et al. 50 词过度思考惩罚</strong><br>若无法重训，先对 50 个犹豫词做适度 λ 惩罚（避免误伤 <code>so</code> 与 <code>&lt;/think&gt;</code>）。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>警惕小模型 INT3 盲用 RTN/HQQ</strong><br>Qwen3-4B 在 INT3 AWQ/HQQ 下平均膨胀达 +276%/+292%，应优先改用 GPTQ 或 ParoQuant。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-c" role="tabpanel" :hidden="activeTab !== 'c'">
+        <div class="dp-box"><span class="kicker">推荐切口</span><strong>QAT 长链轨迹对齐 / 原生 FP4 算子</strong><br>聚焦 Blackwell 原生 NVFP4/MXFP4 下的轨迹长度稳定性与多轮 Agentic（BFCLv4）延迟建模。</div>
+        <div class="dp-box"><span class="kicker">验证纪律</span><strong>Fast Falsification 先测强基线</strong><br>任何新 PTQ 校准方案必须先在 KIVI 干净底座上打赢 1 行 <code>Wait α=1.0</code>，再投入大模型扩测。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>小心残差拟合中的均值偏移</strong><br>拟合 <code>log p_BF16 − log p_Q4</code> 时务必剔除熵平坦化引起的全局负偏移并核查 <code>‖W‖_F</code> vs <code>‖b‖_2</code>。</div>
+      </div>
+    </div>
+
+    <details class="supplement">
+      <summary>补充对照：S03 预注册 Go/No-Go 生死线 &amp; v2 vs v3_kivi 标定参数审计</summary>
+      <p><strong>1. 预注册 Go/No-Go 核验（v3_kivi, dev_20）：</strong>裸 <code>W4_KV4</code> 相对 <code>BF16</code> 总膨胀 <code>1.211×</code>（配对中位 <code>1.409×</code>，压线过 <code>1.18×</code>），掉点 <code>−5.0 pts</code>（70.0% vs 75.0%，<code>FtC = 0.0%</code>）；但要求 <code>MarginGuard</code> 至少挽回一半损失（<code>≥72.5%</code>）、膨胀压回 <code>≤1.05×</code> 且超越 <code>Wait α=1.0</code> 三条全部未达标（<code>G5_kappa_0p5 = 70.0%, 1.116×, LSC 15.0%</code>）。</p>
+      <p><strong>2. Stage 1 标定参数对比（旧 v2 vs 新 v3_kivi）：</strong><code>n_samples</code>：<code>30,674 → 24,143</code>；<code>tau_gamma</code>（在线 trig）：<code>0.25 (~3.0%) → 0.375 (5.61%–6.16%)</code>；<code>train_z_mean</code> 区间：<code>−10.90 .. −7.33 (≈ −9.3) → −1.4631 .. −0.7506 (均值 −1.0300)</code>；<code>Wait</code> 与 <code>&lt;/think&gt;</code> 残差差值：<code>+2.03 → +0.19</code>；<code>b_norm / W_fro</code>：<code>31.5155 / 3.2139 → 4.8610 / 0.5368</code>；<code>lambda_eff</code>：<code>4.8340 → 6.5842</code>；Rank-16 SVD 能量占比：两者均为 <code>2.06% (0.02056)</code>（<code>eff_w4=4.125, eff_svd=4.224</code>）。</p>
+    </details>
+  </section>
+
+  <!-- ==================== REFERENCES ==================== -->
+  <section class="article-section" id="sec-refs">
+    <h2><span class="sec-num">06</span>来源与阅读范围：一手文献与实证证据定位 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+    <ol class="reference-list">
+      <li id="ref-1"><cite>Lian, X., Krichene, W., Huang, B., Tanaka, M., Ruwase, O., Zhang, L., &amp; Zhang, M. (2026.06, arXiv:2606.25519).</cite> Quantization Inflates Reasoning: Token Inflation as a Hidden Cost of Low-Bit Reasoning Models. 阅读范围：<code>arxiv-html</code> 正文 §5–§7.3、Table 2 原表及 Figure 3 裁剪核验。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-2"><cite>Lotfi, S., Kirichenko, P., Li, S., &amp; Liu, Z. (2026.06/08, arXiv:2606.00206).</cite> Quantized Reasoning Models Think They Need to Think Longer, but They Do Not. 阅读范围：<code>arxiv-html</code> 正文 §4.2、§5.1、§6、Table 1 原表及 Figure 3/4 裁剪核验。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-3"><cite>Liu, Z., Yuan, J., Jin, H., Zhong, S., Xu, Z., Braverman, V., Chen, B., &amp; Hu, X. (ICML 2024, arXiv:2402.02750).</cite> KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache. 阅读范围：<code>arxiv-html</code> 正文 §3.2、§4.2.4 与 Table 2 相对误差原表。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-4"><cite>Xiao, G., Lin, J., Seznec, M., Wu, H., Demouth, J., &amp; Han, S. (ICML 2023, arXiv:2211.10438).</cite> SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models. 阅读范围：<code>arxiv-html</code> 摘要与章节大纲核验。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-5"><cite>Lin, J., Tang, J., Tang, H., Yang, S., Chen, W.-M., Wang, W.-C., Xiao, G., Dang, X., Gan, C., &amp; Han, S. (MLSys 2024 Best Paper, arXiv:2306.00978).</cite> AWQ: Activation-aware Weight Quantization for On-Device LLM Compression and Acceleration. 阅读范围：<code>arxiv-html</code> 摘要、标题元数据与章节大纲核验。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-6"><cite>Wang, C., Feng, Y., Chen, D., Chu, Z., Krishna, R., &amp; Zhou, T. (2025.06, arXiv:2506.08343).</cite> Wait, We Don’t Need to “Wait”! Removing Thinking Tokens Improves Reasoning Efficiency. 阅读范围：<code>arxiv-html</code> 摘要与 §4.3 蒸馏模型退化分析。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-7"><cite>Zandieh, A., Daliri, M., &amp; Han, I. (AAAI 2025, arXiv:2406.03482).</cite> QJL: 1-Bit Quantized JL Transform for KV Cache Quantization with Zero Overhead. 阅读范围：<code>arxiv-html</code> 摘要、标题元数据及 AAAI 2025 录用信息核验。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-8"><cite>Liu, Z., Zhao, C., Fedorov, I., Soran, B., Choudhary, D., Krishnamoorthi, R., Chandra, V., Tian, Y., &amp; Blankevoort, T. (ICLR 2025, arXiv:2405.16406).</cite> SpinQuant: LLM Quantization with Learned Rotations. 阅读范围：<code>arxiv-html</code> 摘要、标题元数据及 ICLR 2025 录用信息核验。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-9"><cite>本地实证归档（2026-12-27 · NO-GO）.</cite> S03 · MarginGuard <code>POSTMORTEM_REPORT.md</code>、<code>ARCHIVE_SUMMARY_20261227.md</code> 及备份包 <code>s03_v2_checkpoint_20261227.tar.gz</code>、<code>s03_v3_kivi_healthcheck.tar.gz</code>（CompShare RTX 4090-24GB 实测，代码基线 <code>0c34cb5</code>）。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+    </ol>
+
+    <footer class="page-footer">
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>已纳入每日调研站点</span>
+    </footer>
+  </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

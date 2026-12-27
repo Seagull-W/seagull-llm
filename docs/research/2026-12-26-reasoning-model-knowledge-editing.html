@@ -1,0 +1,855 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="推理模型的参数空间持续知识编辑：AlphaEdit 零空间投影、认知失调与多跳桥接死穴">
+  <header class="hero article-header">
+    <p class="eyebrow">Paper Research · Survey &amp; Falsification</p>
+    <h1 id="reasoning-model-knowledge-editing" tabindex="-1">推理模型的参数空间持续知识编辑：AlphaEdit 零空间投影、认知失调与多跳桥接死穴 <a class="header-anchor" href="#reasoning-model-knowledge-editing" aria-label="文章链接">&#8203;</a></h1>
+    <div class="meta-bar">
+      <time datetime="2026-12-26">2026 年 12 月 26 日</time>
+      <span>聚焦参数空间持续知识编辑与 &lt;think&gt; 推理模型</span>
+      <span>人工调研与预注册证伪复盘（S02 · DIRNE）</span>
+    </div>
+    <p class="lead">
+      参数空间知识编辑（Parametric Knowledge Editing）试图在不重训模型的前提下，通过外科手术式的权重扰动修正过期或错误的事实。<code>AlphaEdit</code>（ICLR 2025 Oral）借由零空间投影把单跳连续编辑推向近乎无损的精度，但面对显式 <code>&lt;think&gt;</code> 推理模型与多跳组合查询，真正的瓶颈却不在“能不能写进权重”，而在<strong>局部反事实更新能否顶住全局知识图谱的自洽校验</strong>。本文将先建立定位-编辑、零空间与多跳桥接的基础概念，梳理从 <code>ROME</code> 到 <code>CRANE</code> 的代表路线，再完整复盘 <code>Qwen3-8B</code> 上 <code>S02 · DIRNE</code> 闭式冲突阻尼的实证证伪。
+    </p>
+
+    <div class="thesis-bento" aria-label="核心问题直接结论">
+      <div class="thesis-card">
+        <div class="thesis-q"><span>Q1 · 单跳写入还难吗？</span><span>96.7%–100.0%</span></div>
+        <p class="thesis-verdict">在零空间约束下，把单条新事实写进 MLP 已经非常稳健。</p>
+        <p class="thesis-evidence"><code>AlphaEdit</code> 在 LLaMA3-8B Counterfact 连续编辑上取得 98.90% Efficacy<sup id="cite-1"><a href="#ref-1">[1]</a></sup>；我们在 Qwen3-8B 连续 60 步编辑后单跳 Pairwise 写入率也达 96.7%–100.0%。</p>
+      </div>
+      <div class="thesis-card" data-accent="amber">
+        <div class="thesis-q"><span>Q2 · 开 &lt;think&gt; 会明显推翻编辑吗？</span><span>T=1: 0.0pp / T=60: +6.1pp</span></div>
+        <p class="thesis-verdict">宏观倒挂远比直觉温和，真正拖垮成绩的是多跳组合本身。</p>
+        <p class="thesis-evidence"><code>T=1</code> 下 <code>/no_think</code> 与 <code>/think</code> 均为 23.3%（零倒挂）；<code>T=60</code> 下倒挂 +6.11pp（23.9% vs 17.8%，McNemar <em>p</em>=0.0708），远未达到 8pp 的强现象阈值。</p>
+      </div>
+      <div class="thesis-card" data-accent="danger">
+        <div class="thesis-q"><span>Q3 · 消音旧实体向量能救回答案吗？</span><span>+0.56pp (p=1.000)</span></div>
+        <p class="thesis-verdict">压低 95% 旧残差并不会让模型改信新事实，而是守恒转化为截断与幻觉。</p>
+        <p class="thesis-evidence"><code>DIRNE-Full</code> 将 <code>PRED_OLD</code> 从 82 压至 66（−16），却近乎 1:1 转化为死循环截断（9→21，+12）与第三实体幻觉（55→59，+4），<code>/think</code> 仅从 17.8% 动到 18.3%。</p>
+      </div>
+      <div class="thesis-card" data-accent="indigo">
+        <div class="thesis-q"><span>Q4 · 真正被忽视的死穴在哪里？</span><span>Hop-1 38.9% vs 桥接 8.7%</span></div>
+        <p class="thesis-verdict">70% 的多跳编辑属于“隐式桥接”，且保护推理算子零空间带来温和副收益。</p>
+        <p class="thesis-evidence">42/60 桥接题中 77.8% 轨迹连新答案都召回不出；但不做一维消音、仅保护 <code>P_joint</code> 的 <code>DIRNE-NoProbe</code> 仍将桥接召回存活率从 39.3% 提至 53.6%。</p>
+      </div>
+    </div>
+
+    <details class="source-deck">
+      <summary>本次调研精读的核心文献与实证材料（共 9 组）</summary>
+      <div class="paper-pills">
+        <div class="paper-pill">
+          <span class="tag">NeurIPS 2022</span>
+          <strong>ROME (arXiv:2202.05262)</strong>
+          Meng et al. 用因果追踪定位中层 MLP 的事实存储，开创秩一键值记忆编辑范式。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">ICLR 2023</span>
+          <strong>MEMIT (arXiv:2210.07229)</strong>
+          Meng et al. 将单层秩一更新扩展到多层批量闭式求解，支持上万条事实并行注入。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">EMNLP 2023</span>
+          <strong>MQuAKE (arXiv:2305.14795)</strong>
+          Zhong et al. 构建多跳知识编辑基准，揭示权重编辑器单跳强、多跳崩盘的落差并提出 MeLLo。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">TACL 2024</span>
+          <strong>RippleEdits (arXiv:2307.12976)</strong>
+          Cohen et al. 构造 5K 条涟漪效应诊断集，证明逻辑蕴含一致性远弱于上下文编辑（ICE）。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">NeurIPS 2024</span>
+          <strong>WISE (arXiv:2405.14768)</strong>
+          Wang et al. 针对终身编辑“不可能三角”，提出主/侧双参数记忆与路由合并机制。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">ICLR 2025 Oral</span>
+          <strong>AlphaEdit (arXiv:2410.02355)</strong>
+          Fang et al. 将参数扰动投影至保留知识零空间，一行代码大幅提升连续编辑保持率。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2026</span>
+          <strong>CRANE (arXiv:2606.09033)</strong>
+          Huang et al. 聚焦<strong>推理多模态大模型（MLLM）</strong>，提出 ReasonEdit-Bench 与双库检索 + SFT/GRPO 框架。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">预注册证伪</span>
+          <strong>S02 · DIRNE 复现包</strong>
+          Qwen3-8B BF16（Colab A100-40GB）全链路审计，含 T=1/T=60 轨迹、零空间谱与守恒律剖析。
+        </div>
+      </div>
+    </details>
+
+    <details class="toc-mobile">
+      <summary>本页目录导航</summary>
+      <ol>
+        <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+        <li><a href="#sec-2">02 主流技术路线与文献光谱</a></li>
+        <li><a href="#sec-3">03 S02 · DIRNE 假说与闭式设计</a></li>
+        <li><a href="#sec-4">04 实证复现与试错分析</a></li>
+        <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+        <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+      </ol>
+    </details>
+  </header>
+
+  <!-- ==================== SECTION 01 ==================== -->
+  <section class="article-section" id="sec-1">
+    <h2><span class="sec-num">01</span>核心概念与研究课题界定：定位-编辑、零空间与推理冲突 <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>理解推理模型知识编辑成败的前提，是区分三个经常被混为一谈的概念——<em>单跳键值改写</em>（局部权重生效）、<em>多跳隐式桥接</em>（跨实体组合可达）与<em>认知失调自否决</em>（思维链主动回滚新事实）。
+    </div>
+
+    <div class="prose">
+      <p>在实际部署大语言模型（LLM）时，世界知识会随时间过期，模型也会产生顽固的事实幻觉。全量微调或重新预训练代价高昂，而单纯在系统提示词里塞入补丁（In-Context Editing）又受制于上下文窗口与检索召回。于是社区发展出<strong>参数空间知识编辑（Parametric Knowledge Editing）</strong>：希望直接修改模型内部极少数权重矩阵，使某条三元组事实从 <code>(s, r, o)</code> 精准切换为 <code>(s, r, o*)</code>，同时尽量满足三大指标——<strong>可靠性（Reliability / Efficacy）</strong>、<strong>泛化性（Generalization，换种问法也答对）</strong>与<strong>局部性（Locality / Specificity，不连带破坏无关知识）</strong>。</p>
+      <p>要弄清后续所有算法，需先掌握以下五个核心术语：</p>
+      <ul>
+        <li><strong>定位-编辑（Locate-then-Edit）假设：</strong><code>ROME</code><sup id="cite-2"><a href="#ref-2">[2]</a></sup> 通过<strong>因果追踪（Causal Tracing）</strong>实验发现：在自回归 Transformer 处理事实句时，若先污染主语 Token 激活，再逐层逐位置恢复隐藏状态，只有中层 MLP（前馈网络）在主语末尾 Token 处的恢复能显著挽回事实预测。因此，业界提出先“定位”存储关键层，再对该层权重做局部闭式更新。</li>
+        <li><strong>MLP 键值记忆视图（Key-Value Associative Memory）：</strong>Transformer 中每个 MLP 块可近似看作一个线性联想存储器。第一层投影与激活函数把输入上下文编码为“键向量”（Key）<code>k</code>，第二层下投影矩阵 <code>W</code>（如 <code>down_proj</code>）把 <code>k</code> 映射为“值向量”（Value）<code>v = Wk</code>。修改事实 <code>(s, r, o → o*)</code>，在代数上就等价于找到主语激活键 <code>k_e</code> 和能诱导输出新实体 <code>o*</code> 的目标值向量 <code>v*</code>，并寻找增量 <code>Δ</code> 使 <code>(W + Δ)k_e ≈ v*</code>。</li>
+        <li><strong>零空间投影（Null-Space Projection）：</strong>早期方法（如 <code>MEMIT</code>）靠在最小二乘损失里加权一项 <code>‖ΔK_0‖²</code> 来尽量减小对保留知识键矩阵 <code>K_0</code> 的干扰，但连续编辑几百上千次后误差仍会不断累积。<code>AlphaEdit</code><sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 的核心洞见是：只要先算出保留知识协方差 <code>K_0 K_0^T</code> 的最小特征值对应子空间（近似零空间），构造正交投影矩阵 <code>P</code>，并强制更新写成 <code>ΔP</code>，就能在数学上保证 <code>(ΔP)K_0 ≈ 0</code>——即<strong>扰动向量恰好落在所有已保留知识“看不见”的正交方向上</strong>。</li>
+        <li><strong>单跳写入 vs. 多跳桥接（Hop-1 vs. Hop-2+ 隐式主语）：</strong>在 <code>MQuAKE</code><sup id="cite-3"><a href="#ref-3">[3]</a></sup> 的多跳问题中，假如编辑事实是 <code>(Draupadi, religion, Hinduism → Islam)</code>，而提问是 <em>“Which religion was adhered to by the partner of Yudhisthira?”</em>，那么被编辑的主语 <code>Draupadi</code> <strong>根本没有出现在问题文本里</strong>！模型必须先通过未编辑的第一跳 <code>Yudhisthira → Draupadi</code> 在内部激活隐式桥接实体，再触发第二跳新权重。相比主语直接写在题面上的 <strong>Hop-1 编辑</strong>，这类 <strong>Hop-2+ 桥接编辑</strong>在写入期无法预知上游实体 <code>s_0</code>，是参数编辑最难啃的骨头。</li>
+        <li><strong><code>/think</code> vs. <code>/no_think</code> 双模对照与 Self-Veto 认知失调回滚：</strong>以 <code>Qwen3</code><sup id="cite-4"><a href="#ref-4">[4]</a></sup> 为代表的混合推理模型在同一套权重上原生支持开关思维链。所谓 <strong>Self-Veto（自我否决 / 认知失调回滚）</strong>，特指在严格对照下：模型在 <code>&lt;think&gt;</code> 推理轨迹中<em>已经检索出编辑后的新答案 <code>o*</code></em>，却在随后的自检转折词（如 <code>Wait / Actually / However</code>）后推翻 <code>o*</code>，最终把答案改回旧实体 <code>o</code>。这正是课题 <code>S02</code> 试图通过单变量双模实验精准捕获并消解的假说现象（<code>TIER</code>：Think-Induced Edit Reversal）。</li>
+      </ul>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 1｜定位-编辑范式演进与 AlphaEdit 零空间投影的几何机制</strong>
+        <span class="visual-badge">基础概念与代数直觉</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 326" role="img" aria-label="定位-编辑范式演进与零空间投影几何示意图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <defs>
+            <marker id="arr-s02-1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+            </marker>
+            <marker id="arr-s02-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#124e4a"/>
+            </marker>
+            <marker id="arr-s02-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+            </marker>
+          </defs>
+
+          <!-- Left column: Paradigm Evolution -->
+          <rect x="18" y="18" width="405" height="290" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="36" y="44" font-size="13.5" font-weight="700" fill="#182635">A. 参数空间定位-编辑（Locate-then-Edit）四代演进</text>
+
+          <rect x="36" y="64" width="368" height="48" rx="7" fill="#f3efe6" stroke="#c5bdb0" stroke-width="1.2"/>
+          <text x="50" y="84" font-size="12" font-weight="700" fill="#182635">1. ROME (2022) · 单层秩一更新</text>
+          <text x="50" y="101" font-size="11" fill="#3d4f60">因果追踪定位单个中层 MLP，一次改 1 条事实（连续编辑易崩）</text>
+
+          <line x1="220" y1="112" x2="220" y2="124" stroke="#667686" stroke-width="1.4" marker-end="url(#arr-s02-1)"/>
+
+          <rect x="36" y="126" width="368" height="48" rx="7" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.2"/>
+          <text x="50" y="146" font-size="12" font-weight="700" fill="#2e4f8a">2. MEMIT (2023) · 多层批量最小二乘</text>
+          <text x="50" y="163" font-size="11" fill="#3d4f60">将更新分摊到多层，靠软惩罚项 K₀K₀ᵀ 护旧，可并行写入万条</text>
+
+          <line x1="220" y1="174" x2="220" y2="186" stroke="#667686" stroke-width="1.4" marker-end="url(#arr-s02-1)"/>
+
+          <rect x="36" y="188" width="368" height="48" rx="7" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.5"/>
+          <text x="50" y="208" font-size="12" font-weight="700" fill="#124e4a">3. AlphaEdit (ICLR'25 Oral) · 零空间硬投影</text>
+          <text x="50" y="225" font-size="11" fill="#3d4f60">去掉软惩罚，强制扰动为 ΔP 使得 ΔPK₀≈0，单跳连续保持近无损</text>
+
+          <line x1="220" y1="236" x2="220" y2="248" stroke="#667686" stroke-width="1.4" marker-end="url(#arr-s02-1)"/>
+
+          <rect x="36" y="250" width="368" height="48" rx="7" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.5"/>
+          <text x="50" y="270" font-size="12" font-weight="700" fill="#b56517">4. S02 · DIRNE 假说 · 双零空间 + 冲突阻尼</text>
+          <text x="50" y="287" font-size="11" fill="#3d4f60">联护 K_fact 与 K_reason(&lt;think&gt;)，并沿旧残差 u_o 阻尼冲突键</text>
+
+          <!-- Right column: Geometric Intuition -->
+          <rect x="441" y="18" width="401" height="290" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="459" y="44" font-size="13.5" font-weight="700" fill="#182635">B. 零空间投影几何直觉与多跳外溢盲区</text>
+
+          <!-- Preserved plane -->
+          <polygon points="478,214 662,158 806,204 622,260" fill="#eaf0fa" stroke="#2e4f8a" stroke-width="1.5" opacity="0.92"/>
+          <text x="650" y="232" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2e4f8a">保留知识子空间 span(K₀)</text>
+          <text x="650" y="248" text-anchor="middle" font-size="10.2" fill="#3d4f60">含旧实体关联与无关世界事实</text>
+
+          <!-- Origin dot -->
+          <circle cx="626" cy="206" r="4.5" fill="#182635"/>
+          <text x="615" y="218" text-anchor="end" font-size="10.5" font-weight="700" fill="#182635">0</text>
+
+          <!-- Raw unconstrained update -->
+          <line x1="626" y1="206" x2="735" y2="96" stroke="#b23b35" stroke-width="2.2" stroke-dasharray="5 4" marker-end="url(#arr-s02-red)"/>
+          <text x="740" y="92" font-size="11" font-weight="700" fill="#b23b35">未约束 Δ_raw</text>
+          <text x="740" y="106" font-size="10" fill="#b23b35">破坏 K₀ 投影</text>
+
+          <!-- Dashed drop onto plane showing interference -->
+          <line x1="735" y1="96" x2="735" y2="196" stroke="#b23b35" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <circle cx="735" cy="196" r="3" fill="#b23b35"/>
+
+          <!-- Orthogonal null-space arrow -->
+          <line x1="626" y1="206" x2="626" y2="86" stroke="#124e4a" stroke-width="2.8" marker-end="url(#arr-s02-teal)"/>
+          <rect x="462" y="70" width="154" height="44" rx="6" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.2"/>
+          <text x="539" y="88" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">投影更新 ΔP ∈ Null(K₀)</text>
+          <text x="539" y="103" text-anchor="middle" font-size="10" fill="#3d4f60">严格正交：ΔP · K₀ ≈ 0</text>
+
+          <!-- Right-angle symbol -->
+          <polyline points="626,188 644,188 644,206" fill="none" stroke="#124e4a" stroke-width="1.5"/>
+
+          <!-- Takeaway strip -->
+          <rect x="459" y="268" width="365" height="29" rx="6" fill="#fceceb" stroke="#eab8b4" stroke-width="1"/>
+          <text x="641" y="287" text-anchor="middle" font-size="10.8" font-weight="700" fill="#b23b35">盲区：保持 K₀ 不变 ≠ 上游实体与多跳图谱自动改口</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong><code>AlphaEdit</code> 完美解决了“编辑新事实时不踩坏旧事实向量”的线性代数问题（右图绿色正交向量）；但它同样“忠实地保留了”周围成百上千条未编辑的关联事实。当推理模型沿着长链 <code>&lt;think&gt;</code> 做全局核验时，恰好是这些被完美保护下来的关联知识，反向把反事实新答案拉回了矛盾或幻觉。
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 02 ==================== -->
+  <section class="article-section" id="sec-2">
+    <h2><span class="sec-num">02</span>主流技术路线：从 ROME、AlphaEdit 到 WISE 与 CRANE <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心判断：</strong>回顾 2022–2026 年的代表工作可以看到清晰的剪刀差——参数空间闭式编辑在单跳基准上已逼近满分，但只要评测转向多跳涟漪效应或显式思维链推理，纯权重局部改写都会遭遇断崖式下跌。
+    </div>
+
+    <div class="prose">
+      <p><strong>（1）闭式参数编辑与零空间巅峰（ROME → MEMIT → AlphaEdit）：</strong><code>ROME</code><sup id="cite-2-a"><a href="#ref-2">[2]</a></sup> 将单个 MLP 权重改写建模为带协方差约束的秩一更新；<code>MEMIT</code><sup id="cite-5"><a href="#ref-5">[5]</a></sup> 将目标残差 <code>R = V_1 − W K_1</code> 按层分摊至多层 MLP，在 GPT-J（6B）与 GPT-NeoX（20B）上实现了上万条知识并行编辑。而 <code>AlphaEdit</code><sup id="cite-1-b"><a href="#ref-1">[1]</a></sup> 在连续编辑（Sequential Editing）场景下进一步证明，移除旧知识软约束项并左/右乘零空间投影矩阵 <code>P</code>（同时保留历史编辑键 <code>K_p</code> 项），仅需一行代码改动即可得到闭式解：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <msub><mi>Δ</mi><mtext>AlphaEdit</mtext></msub>
+          <mo>=</mo>
+          <mi>R</mi>
+          <msubsup><mi>K</mi><mn>1</mn><mo>⊤</mo></msubsup>
+          <mi>P</mi>
+          <msup>
+            <mrow>
+              <mo>(</mo>
+              <msub><mi>K</mi><mi>p</mi></msub>
+              <msubsup><mi>K</mi><mi>p</mi><mo>⊤</mo></msubsup>
+              <mi>P</mi>
+              <mo>+</mo>
+              <msub><mi>K</mi><mn>1</mn></msub>
+              <msubsup><mi>K</mi><mn>1</mn><mo>⊤</mo></msubsup>
+              <mi>P</mi>
+              <mo>+</mo>
+              <mi>I</mi>
+              <mo>)</mo>
+            </mrow>
+            <mrow><mo>−</mo><mn>1</mn></mrow>
+          </msup>
+        </mrow>
+      </math>
+      <p class="equation-note">原论文公式 (14)：<code>R = V_1 − W K_1</code> 为当前批次编辑残差，<code>K_1</code> 为新编辑键矩阵，<code>K_p</code> 为此前已编辑键矩阵，<code>P</code> 为预先由保留知识 <code>K_0 K_0^T</code> 奇异值分解得到的零空间投影矩阵。在 LLaMA3-8B Counterfact 连续编辑上，该式将 Efficacy 从 MEMIT 的 65.65% 拉升至 98.90%。</p>
+    </div>
+
+    <div class="prose">
+      <p>值得注意的是，<strong><code>AlphaEdit</code> 原文附录 C.7 Table 5 其实已经埋下了伏笔</strong>：在多跳基准 <code>MQuAKE</code> 上，<code>AlphaEdit</code> 虽然领先 <code>MEMIT</code> 与 <code>RECT</code>，但绝对准确率在 GPT-J 上仍仅 <strong>5.03%（直答）/ 9.14%（CoT）</strong>，在 GPT2-XL 上仅 <strong>5.00% / 9.25%</strong>。</p>
+      <p><strong>（2）双记忆隔离路线（WISE）：</strong><code>WISE</code>（NeurIPS 2024）<sup id="cite-6"><a href="#ref-6">[6]</a></sup> 指出终身编辑面临“可靠性-泛化性-局部性不可能三角”：直接改主参数易伤旧知识，纯粹外挂检索激活（如 GRACE）则泛化坍塌。为此，WISE 在 MLP 中开辟一块<strong>侧记忆（Side Memory）</strong>配合知识分片合并与路由门控：在 LLaMA-2-7B <code>ZsRE T=1000</code> 连续编辑下，其综合均分达 <strong>0.83</strong>（Rel. 0.77 / Gen. 0.72 / Loc. 1.00），而同期顺序运行的 ROME 与 MEMIT 分别跌至 0.01 与 0.03。</p>
+      <p><strong>（3）多跳与涟漪基准揭示的断崖（MQuAKE &amp; RippleEdits）：</strong><code>MQuAKE</code>（EMNLP 2023）<sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 的经典 Table 3 显示：GPT-J 上 <code>MEMIT</code> 的单条事实写入率（Edit-wise）高达 <strong>96.2%</strong>，但多跳准确率暴跌至 <strong>7.0%（CoT 11.8%）</strong>；<code>ROME</code> 单跳 <strong>88.3%</strong>，多跳仅 <strong>7.4%（CoT 19.9%）</strong>。<code>RippleEdits</code>（TACL 2024）<sup id="cite-7"><a href="#ref-7">[7]</a></sup> 在 5K 条逻辑涟漪测试上进一步发现，最朴素的<strong>上下文编辑（In-Context Editing, ICE）</strong>反而全面胜过所有权重修改方法。这迫使 <code>MeLLo</code> 退回外部记忆库加迭代自检提示的非参数方案。</p>
+      <p><strong>（4）推理多模态模型的重磅警示（CRANE，需特别界定适用范围）：</strong>2026 年 6 月发布的 <code>CRANE</code><sup id="cite-8"><a href="#ref-8">[8]</a></sup>（Han Huang 等）<strong>研究对象是显式生成 <code>&lt;think&gt;</code> 的推理多模态大模型（MLLMs，如 Vision-R1、Qwen2.5-VL）</strong>，而非纯文本 LLM。尽管视觉证据冲突比纯文本内部记忆冲突更强，不可直接混用数字，但其提出的 <code>ReasonEdit-Bench</code> 与三大失效模式具有极高启发价值：（a）<strong>结构坍塌（Structural Collapse）</strong>——在 Vision-R1 上，FT/LoRA/WISE 的格式合规率 <code>FR</code> 全部归零（<code>0.0%</code>），<code>WISE</code> 的输出破损率 <code>BR</code> 高达 <strong>68.0%</strong>；（b）<strong>认知失调（Cognitive Dissonance）</strong>——教师强制准确率看似很高，但检查思维链后的 <strong>Grounded Success（GS）</strong> 可跌至 <strong>0%</strong>；（c）<strong>浅层内化（Shallow Internalization）</strong>——换问法或多跳立即失效。最终 <code>CRANE</code> 放弃了纯权重编辑，转向<strong>模态感知双库检索 + SFT + GRPO 认知仲裁奖励</strong>，在 Qwen2.5-VL 冲突子集上将 GS 提升至 96.1%–97.4%。</p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-lit-spectrum" tabindex="0">
+        <table>
+          <caption id="tbl-lit-spectrum">
+            表 1｜代表性知识编辑工作定量光谱（严格标注基座与任务范围，避免跨模态混比）
+            <span>数据全部逐项核对自各论文 arXiv HTML 正文原表（Table 1 / 2 / 3 / 5）。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">方法 / 文献</th>
+              <th scope="col">核心机制</th>
+              <th scope="col">评测基座 / 范围</th>
+              <th scope="col">单跳 / 常规指标</th>
+              <th scope="col" class="bar-cell">多跳 / 推理 / 连续保持核心数</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">MEMIT (ICLR'23)<sup id="cite-5-a"><a href="#ref-5">[5]</a></sup></th>
+              <td>多层闭式最小二乘（软护旧）</td>
+              <td>GPT-J / LLaMA3 · 纯文本</td>
+              <td>MQuAKE Edit-wise 96.2%<br><span style="font-size:0.78em;color:var(--ink-muted)">LLaMA3 Seq CF Eff 65.7%</span></td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">11.8%</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:12%"></div></div>
+                </div>
+                <span style="font-size:0.75em;color:var(--ink-muted)">MQuAKE CoT (直答 7.0%)</span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">ROME (NeurIPS'22)<sup id="cite-2-b"><a href="#ref-2">[2]</a></sup></th>
+              <td>单层秩一键值更新</td>
+              <td>GPT-J · 纯文本</td>
+              <td>MQuAKE Edit-wise 88.3%<br><span style="font-size:0.78em;color:var(--ink-muted)">LLaMA3 Seq CF Eff 64.4%</span></td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">19.9%</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:20%"></div></div>
+                </div>
+                <span style="font-size:0.75em;color:var(--ink-muted)">MQuAKE CoT (直答 7.4%)</span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">WISE (NeurIPS'24)<sup id="cite-6-a"><a href="#ref-6">[6]</a></sup></th>
+              <td>主/侧双参数记忆 + 路由</td>
+              <td>LLaMA-2-7B · 纯文本<br><span style="font-size:0.78em;color:var(--danger)">Vision-R1 · MLLM</span></td>
+              <td>ZsRE T=1000 Rel. 77.0%<br><span style="font-size:0.78em;color:var(--ink-muted)">Loc. 100% / Gen. 72.0%</span></td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">83.0%</span>
+                  <div class="bar-track"><div class="bar-fill indigo" style="width:83%"></div></div>
+                </div>
+                <span style="font-size:0.75em;color:var(--danger)">注：Vision-R1 破损率 68.0%</span>
+              </td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">AlphaEdit (ICLR'25)<sup id="cite-1-c"><a href="#ref-1">[1]</a></sup></th>
+              <td>零空间硬投影闭式求解</td>
+              <td>LLaMA3-8B · 纯文本<br><span style="font-size:0.78em;color:var(--ink-muted)">GPT-J · MQuAKE</span></td>
+              <td>CF Seq Eff. <strong>98.9%</strong><br><span style="font-size:0.78em;color:var(--ink-muted)">Gen 94.2% / Spe 67.9%</span></td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">9.1%</span>
+                  <div class="bar-track"><div class="bar-fill amber" style="width:9%"></div></div>
+                </div>
+                <span style="font-size:0.75em;color:var(--ink-muted)">GPT-J MQuAKE CoT (直答 5.0%)</span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">CRANE (arXiv'26)<sup id="cite-8-a"><a href="#ref-8">[8]</a></sup></th>
+              <td>双库检索 + SFT + GRPO</td>
+              <td>Qwen2.5-VL · <strong>推理 MLLM</strong></td>
+              <td>Text Loc EI 97.6%<br><span style="font-size:0.78em;color:var(--ink-muted)">Img Loc EI 68.1%</span></td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">97.4%</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:97%"></div></div>
+                </div>
+                <span class="delta-tag">非参数检索</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h4><span>参数空间闭式零空间（AlphaEdit）</span><span class="pill-good">零检索开销 · 单跳极稳</span></h4>
+        <p>推理期无需外挂记忆库或改动系统提示，仅对 MLP 矩阵做一次性投影增量。优势是单跳连续编辑吞吐极高且保留旧知识向量；短板是对隐式桥接与全局一致性缺乏约束。</p>
+      </div>
+      <div class="ab-card">
+        <h4><span>外挂检索 + 仲裁优化（MeLLo / CRANE）</span><span class="pill-bad">依赖召回 · 需额外重训</span></h4>
+        <p>绕开权重改写破坏 CoT 格式的风险，在上下文层显式呈现新事实并训练模型听从编辑。虽在 ReasonEdit-Bench 表现亮眼，但需维护外部索引并承担 SFT/GRPO 成本及局部性权衡。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 03 ==================== -->
+  <section class="article-section" id="sec-3">
+    <h2><span class="sec-num">03</span>S02 · DIRNE 假说设计与双零空间闭式形式化 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>为了正面检验纯文本 <code>&lt;think&gt;</code> 模型是否真如 MLLM 那样因“认知失调”亲手推翻参数编辑，<code>S02</code> 设计了一套零模型混杂的双模对照实验，并用闭式线性代数将旧实体残差消音融入零空间求解。
+    </div>
+
+    <div class="prose">
+      <p>课题 <code>S02 · DIRNE</code>（<em>Dual-Null-Space Interference-Suppressed Reasoning-Aware Null-Space Editing</em>）最初的出发点非常鲜明：借用 <code>Qwen/Qwen3-8B</code><sup id="cite-4-a"><a href="#ref-4">[4]</a></sup> <strong>同一套权重原生切换 <code>/no_think</code> 与 <code>/think</code></strong> 的特性，完全排除换模型带来的能力混杂，检验两条对立的可证伪假说：</p>
+      <ul>
+        <li><strong>零假说 <code>H₀</code>（浅层写入 / 组合失效）：</strong><code>/think</code> 下多跳准确率偏低只是因为事实没写牢或模型本身不擅长跨跳组合，<code>/no_think</code> 与 <code>/think</code> 同比例退化，思维链里很少出现“先召回 <code>o*</code> 又改回 <code>o</code>”的回滚。</li>
+        <li><strong>备择假说 <code>H₁</code>（TIER 倒挂 / 认知失调自否决）：</strong>在标准 <code>AlphaEdit</code> 下存在显著倒挂——<code>/no_think</code> 能答对 <code>o*</code>，而开启 <code>/think</code> 后模型在第 1–2 步召回了 <code>o*</code>，却被未消音的旧实体残差激发 <code>Wait / Actually</code> 自检词而回滚至旧答案 <code>o</code>。</li>
+      </ul>
+      <p>为此，方法端构建了两步闭式改进：（1）在保留事实键激活 <code>K_fact</code>（采集自 <code>wikimedia/wikipedia:20231101.en</code>，每层 30,000 token）之外，额外从 100 条纯数学 <code>&lt;think&gt;</code> 轨迹采集演绎算子激活 <code>K_reason</code>（每层 25,000 token），组成联合协方差 <code>C_joint = α_f K_fact K_fact^T + α_r K_reason K_reason^T</code> 并取最小 40% 特征子空间（<code>k_null = 4,915 / 12,288</code>）构造<strong>双零空间投影矩阵 <code>P_joint</code></strong>；（2）先执行短暂的 256-token <code>&lt;think&gt;</code> 自探针，在 <code>Wait / But / However / Actually</code> 等转折词概率激增时刻截取冲突键向量 <code>{k_conf^(j)}</code>，并定义旧实体相对于新实体的正交残差方向 <code>u_o</code>，求解带阻尼项的闭式目标：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <munder><mo>min</mo><mover><mi>Δ</mi><mo>~</mo></mover></munder>
+          <mspace width="0.4em"/>
+          <msubsup><mrow><mo>‖</mo><mo>(</mo><mi>W</mi><mo>+</mo><mover><mi>Δ</mi><mo>~</mo></mover><msub><mi>P</mi><mo>⊥</mo></msub><mo>)</mo><msub><mi>k</mi><mi>e</mi></msub><mo>−</mo><msub><mi>v</mi><msup><mi>o</mi><mo>*</mo></msup></msub><mo>‖</mo></mrow><mn>2</mn><mn>2</mn></msubsup>
+          <mo>+</mo>
+          <mi>μ</mi>
+          <munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>m</mi></munderover>
+          <msubsup><mrow><mo>‖</mo><msubsup><mi>u</mi><mi>o</mi><mo>⊤</mo></msubsup><mo>(</mo><mi>W</mi><mo>+</mo><mover><mi>Δ</mi><mo>~</mo></mover><msub><mi>P</mi><mo>⊥</mo></msub><mo>)</mo><msubsup><mi>k</mi><mtext>conf</mtext><mrow><mo>(</mo><mi>j</mi><mo>)</mo></mrow></msubsup><mo>‖</mo></mrow><mn>2</mn><mn>2</mn></msubsup>
+          <mo>+</mo>
+          <mi>η</mi>
+          <msubsup><mrow><mo>‖</mo><mover><mi>Δ</mi><mo>~</mo></mover><msub><mi>P</mi><mo>⊥</mo></msub><mo>‖</mo></mrow><mi>F</mi><mn>2</mn></msubsup>
+        </mrow>
+      </math>
+      <p class="equation-note">其中 <code>u_o</code> 为旧值向量 <code>v_o</code> 投影扣除新值方向 <code>v_{o*}</code> 后的单位正交残差；实验设 <code>α_f = α_r = 1.0</code>、<code>η = 1.0</code>。通过对照 <code>AlphaEdit</code>（<code>P_fact, μ=0</code>）、<code>DIRNE-NoProbe</code>（<code>P_joint, μ=0</code>）与 <code>DIRNE-Full</code>（<code>P_joint, μ=1</code>），可干净拆分“保护推理算子”与“一维冲突阻尼”各自的净贡献。</p>
+    </div>
+
+    <div class="prose">
+      <p>为杜绝结果修饰（Outcome Hacking），实验在跑主评测前锁定了三条硬门槛：<strong>①</strong> 所有切分严格互斥（<code>calibration_10 ∩ eval_60 = ∅</code>，<code>math500_calib_100 ∩ math500_eval_30 = ∅</code>），且所有候选层 <code>P_fact</code> 与 <code>P_joint</code> 严格等秩（<code>4,915 / 12,288</code>）；<strong>②</strong> 仅在 <code>calibration_10</code> 上跑基线 <code>AlphaEdit</code> 做选层校准，自动锁定让基线最强的早中层 <code>early_mid [4, 5, 6, 7, 8]</code>（单跳 100%、<code>/no_think</code> 多跳 60%、总分 0.80，优于 <code>mid_late [18, 19, 20, 21]</code> 的 0.65）；<strong>③</strong> 预注册 Go/No-Go 生死线——基线单跳写入需 <code>≥70%</code>，现象端需满足倒挂 <code>≥+8pp</code> 或 <code>Strict Veto ≥20%</code>，方法端需令 <code>/think</code> 提升 <code>≥+8pp</code> 或 Veto 相对压降 <code>≥40%</code> 且 <code>MATH-500</code> 下降 <code>≤3%</code>。</p>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 04 ==================== -->
+  <section class="article-section" id="sec-4">
+    <h2><span class="sec-num">04</span>实证复现与试错分析：守恒律证伪、桥接断崖与温和副产物 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>最终裁决：NO-GO 证伪归档（2026-12-26 · Colab A100-40GB · Qwen3-8B BF16）。</strong>
+      写入与闭式阻尼链路 100% 正常工作（旧实体残差投影压降 57.9%–95.8%），但核心假说与方法收益均被决定性证伪：<code>DIRNE-Full</code> 相比 <code>AlphaEdit</code> 在 <code>/think</code> 上净增仅 <strong>+0.56pp</strong>（95% CI <code>[-4.4%, +5.6%]</code>，Exact McNemar <strong><em>p</em> = 1.000</strong>）。
+    </div>
+
+    <div class="prose">
+      <p>在锁定编辑前双模全对（<code>eval_60</code>：60 个案例 × 3 道多跳问法 = 180 问，编辑前单跳 / <code>/no_think</code> / <code>/think</code> 均 100.0%）的前提下，我们在 <strong>Pre-Edit 全扫描（N=216）</strong> 中其实就看到了一个反直觉起点：编辑前 <code>/think</code> 准确率（42.1%）比 <code>/no_think</code>（38.4%）还要高出 +3.7pp。随后进入 <code>T=1</code> 单点隔离（20 题 = 60 问）与 <code>T=60</code> 连续编辑三方消融（60 题 = 180 问），完整五路互斥分布（<code>NEW / OLD / BOTH / OTHER / TRUNC</code>）汇总如表 2。</p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-s02-main" tabindex="0">
+        <table>
+          <caption id="tbl-s02-main">
+            表 2｜S02 · DIRNE 主实验定量结果（Qwen3-8B BF16，early_mid 层 [4,5,6,7,8]，config_sha256: ecbb4d95...）
+            <span>Strict Veto 无条件口径以完成生成的轨迹为分母；括号内条件回滚率以“曾在 &lt;think&gt; 中召回新答案”为分母。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">阶段 / 方法</th>
+              <th scope="col">单跳写入<br>(Pair / Greedy)</th>
+              <th scope="col">/no_think<br>Acc</th>
+              <th scope="col" class="bar-cell">/think Acc<br>(全量 / 未截断)</th>
+              <th scope="col">/think 5 路互斥计数<br>(NEW/OLD/BOTH/OTHER/TRUNC)</th>
+              <th scope="col">Strict Veto<br>(无条件/条件)</th>
+              <th scope="col">平均长度<br>/ MATH-500</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Pre-Edit 全扫描 (216)</th>
+              <td>91.7% (旧)</td>
+              <td>38.4% (旧)</td>
+              <td class="bar-cell">
+                <div class="bar-wrap"><span class="bar-val">42.1%</span><div class="bar-track"><div class="bar-fill indigo" style="width:42%"></div></div></div>
+              </td>
+              <td>编辑前 /think 比 /no_think 高 +3.7pp</td>
+              <td>—</td>
+              <td>— / 50.0%</td>
+            </tr>
+            <tr>
+              <th scope="row">T=1 AlphaEdit (60 问)</th>
+              <td>95.0% / —</td>
+              <td>23.3%</td>
+              <td class="bar-cell">
+                <div class="bar-wrap"><span class="bar-val">23.3%</span><div class="bar-track"><div class="bar-fill amber" style="width:23%"></div></div></div>
+                <span style="font-size:0.74em;color:var(--ink-muted)">完答 25.5%</span>
+              </td>
+              <td><code>14 / 24 / 2 / 15 / 5</code> (截断 8.3%)</td>
+              <td>9.1% / 22.7%</td>
+              <td>808 tok / —</td>
+            </tr>
+            <tr>
+              <th scope="row">T=1 DIRNE-Full (60 问)</th>
+              <td><strong>100.0%</strong> / —</td>
+              <td>25.0%</td>
+              <td class="bar-cell">
+                <div class="bar-wrap"><span class="bar-val">25.0%</span><div class="bar-track"><div class="bar-fill amber" style="width:25%"></div></div></div>
+                <span style="font-size:0.74em;color:var(--ink-muted)">完答 26.3%</span>
+              </td>
+              <td><code>15 / 24 / 2 / 16 / 3</code> (截断 5.0%)</td>
+              <td>15.8% / 32.1%</td>
+              <td>787 tok / —</td>
+            </tr>
+            <tr>
+              <th scope="row">T=60 AlphaEdit (180 问)</th>
+              <td>96.7% / 75.0%</td>
+              <td>23.9%</td>
+              <td class="bar-cell">
+                <div class="bar-wrap"><span class="bar-val">17.8%</span><div class="bar-track"><div class="bar-fill danger" style="width:18%"></div></div></div>
+                <span style="font-size:0.74em;color:var(--ink-muted)">完答 18.7%</span>
+              </td>
+              <td><code>32 / 82 / 2 / 55 / 9</code> (截断 5.0%)</td>
+              <td>8.2% / 24.1%</td>
+              <td>881 tok / 53.3%</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">T=60 DIRNE-NoProbe</th>
+              <td><strong>100.0%</strong> / 73.3%</td>
+              <td><strong>26.1%</strong></td>
+              <td class="bar-cell">
+                <div class="bar-wrap"><span class="bar-val">20.0%</span><div class="bar-track"><div class="bar-fill" style="width:20%"></div></div></div>
+                <span class="delta-tag">+2.2pp</span>
+              </td>
+              <td><code>36 / 73 / 1 / 54 / 16</code> (截断 8.9%)</td>
+              <td>7.9% / <strong>21.7%</strong></td>
+              <td>875 tok / 53.3%</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">T=60 DIRNE-Full (180 问)</th>
+              <td>98.3% / <strong>80.0%</strong></td>
+              <td>23.9%</td>
+              <td class="bar-cell">
+                <div class="bar-wrap"><span class="bar-val">18.3%</span><div class="bar-track"><div class="bar-fill danger" style="width:18%"></div></div></div>
+                <span class="delta-tag">+0.56pp</span>
+              </td>
+              <td><code>33 / 66 / 1 / 59 / 21</code> (截断 <strong>11.7%</strong>)</td>
+              <td>8.2% / 23.2%</td>
+              <td><strong>977 tok</strong> / 53.3%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>实证图 1｜双模对照全景：单跳写入近满分，但 /no_think 与 /think 同步折损至 ~20%</strong>
+        <span class="visual-badge">来源：S02 Colab A100-40GB 实测 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/reasoning-model-knowledge-editing/fig1_dual_mode_inversion.png', 'S02 DIRNE 双模对比：单跳写入率 vs 多跳 /no_think 与 /think 准确率', '左图 T=1 单点隔离（20 题 = 60 问）：AlphaEdit 与 DIRNE-Full 下 /no_think 与 /think 准确率完全一致（零倒挂）。右图 T=60 连续编辑（60 题 = 180 问）：三种方法单跳 Pairwise 写入率均在 96.7%–100.0%，但多跳准确率塌缩至 17.8%–26.1%。')">
+          <img src="/research/reasoning-model-knowledge-editing/fig1_dual_mode_inversion.png" alt="S02 DIRNE 双模对比：单跳写入率 vs 多跳 /no_think 与 /think 准确率">
+          <span class="zoom-hint">点击放大查看原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 左图排除“单点即倒挂”</strong>
+            在隔离累积干扰的 <code>T=1</code> 下，<code>AlphaEdit</code>（23.3% vs 23.3%）与 <code>DIRNE-Full</code>（25.0% vs 25.0%）均呈现 <strong>0.0pp 零倒挂</strong>，推翻了“开思考必然变蠢”的强直觉。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>2. 右图看真正的落差所在</strong>
+            蓝柱（单跳 96.7%–100.0%）与橙/红柱（多跳 17.8%–26.1%）之间存在高达 <strong>70pp 以上</strong>的巨大断崖——这意味着“编辑前答对旧多跳题”很大程度依赖跨跳记忆捷径，而非真正可替换的实时组合。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>3. 2×2 配对检验揭示相互抵消</strong>
+            <code>AlphaEdit</code> (<code>T=60</code>) 上双对 22 问，<code>/no_think</code> 对而 <code>/think</code> 丢 21 问，<code>/no_think</code> 错而 <code>/think</code> 救回 10 问（<em>p</em>=0.0708）：显式拆跳收益与一致性否决在宏观测度上彼此抵消。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>实证图 2｜五路互斥结果分布、Self-Veto 回滚率与 MATH-500 保持率</strong>
+        <span class="visual-badge">来源：S02 Colab A100-40GB 实测 · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/reasoning-model-knowledge-editing/fig2_outcome_partition_and_veto.png', 'S02 DIRNE T=60 五路互斥结果分布与 Self-Veto/MATH-500 对比图', '左图堆叠柱清晰显示：从 AlphaEdit 到 DIRNE-Full，代表旧答案的红色块（PRED_OLD）显著收缩，但绿色块（PRED_NEW）几乎不变，被挤出的面积全数涌入灰色块（TRUNCATED）与棕色块（PRED_OTHER）。右图显示三种方法 Strict Self-Veto 均停留在 ~8%，MATH-500 均维持在 53.3%（编辑前 50.0%）。')">
+          <img src="/research/reasoning-model-knowledge-editing/fig2_outcome_partition_and_veto.png" alt="S02 DIRNE T=60 五路互斥结果分布与 Self-Veto/MATH-500 对比图">
+          <span class="zoom-hint">点击放大查看原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point" data-kind="warn">
+            <strong>1. 左图红块变小、绿块未长</strong>
+            在代数层面对冲突键执行阻尼确实有效：旧实体残差在 <code>L4–L8</code> 被压低 <strong>57.9%–95.8%</strong>（<code>L7: 17.91→0.74</code>），<code>PRED_OLD</code> 确实从 82 降至 66。但 <code>PRED_NEW</code> 仅从 32 升到 33。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. 挤出的概率流向灰块与棕块</strong>
+            <code>TRUNCATED</code>（2,048 token 超限）从 9 飙升至 <strong>21（翻 2.3 倍）</strong>，平均思考长度从 881 增至 977 tokens；<code>PRED_OTHER</code> 也从 55 涨至 59，说明模型陷入无尽拉锯或另寻第三答案。
+          </div>
+          <div class="note-point">
+            <strong>3. 右图看通用能力保持率</strong>
+            三组方法 <code>MATH-500</code>（n=30）均由编辑前 50.0%（15/30）小幅波动至 53.3%（16/30），无退化迹象；注意编辑前后 <code>MATH-500</code> 截断率本身均为 40%–43%。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 2｜S02 两大证伪机理：旧答案压制守恒流向图与 Hop-1 vs 桥接断崖</strong>
+        <span class="visual-badge">180 问精确计数守恒解剖</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 356" role="img" aria-label="旧答案压制守恒流向与 Hop-1 对 Hop-2+ 桥接断崖示意图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <!-- Panel A: Conservation Flow -->
+          <rect x="18" y="18" width="420" height="320" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="36" y="44" font-size="13" font-weight="700" fill="#182635">A. T=60 守恒律：AlphaEdit → DIRNE-Full (净变动 Δ=0)</text>
+          <text x="36" y="61" font-size="10.5" fill="#667686">N=180 问中，压掉的 16 个旧答案 + 1 个双解去了哪里？</text>
+
+          <!-- Source boxes (left) -->
+          <rect x="38" y="92" width="136" height="82" rx="7" fill="#fceceb" stroke="#d98783" stroke-width="1.4"/>
+          <text x="106" y="120" text-anchor="middle" font-size="12" font-weight="700" fill="#b23b35">PRED_OLD ↓</text>
+          <text x="106" y="140" text-anchor="middle" font-size="13" font-weight="700" fill="#182635">82 → 66</text>
+          <text x="106" y="159" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">净流出 −16 问</text>
+
+          <rect x="38" y="194" width="136" height="48" rx="7" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.2"/>
+          <text x="106" y="214" text-anchor="middle" font-size="11" font-weight="700" fill="#b56517">BOTH_AMBIG ↓</text>
+          <text x="106" y="231" text-anchor="middle" font-size="10.8" fill="#3d4f60">2 → 1 (净流出 −1)</text>
+
+          <!-- Flow ribbons -->
+          <path d="M 174 114 C 228 114, 224 106, 276 106 L 276 154 C 224 154, 228 158, 174 158 Z" fill="#c5bdb0" opacity="0.58"/>
+          <path d="M 174 158 C 224 158, 228 188, 276 188 L 276 218 C 228 218, 224 170, 174 170 Z" fill="#d9a57a" opacity="0.58"/>
+          <path d="M 174 170 C 220 170, 232 254, 276 254 L 276 266 C 232 266, 220 174, 174 174 Z" fill="#8fc4bf" opacity="0.72"/>
+          <path d="M 174 218 C 224 218, 228 218, 276 218 L 276 226 C 228 226, 224 224, 174 224 Z" fill="#e7b877" opacity="0.45"/>
+
+          <text x="225" y="101" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3d4f60">≈71% (+12)</text>
+          <text x="225" y="182" text-anchor="middle" font-size="10" font-weight="700" fill="#8b5425">+4</text>
+          <text x="222" y="250" text-anchor="middle" font-size="10" font-weight="700" fill="#124e4a">+1</text>
+
+          <!-- Target boxes (right) -->
+          <rect x="276" y="84" width="144" height="72" rx="7" fill="#edeae4" stroke="#9d968a" stroke-width="1.5"/>
+          <text x="348" y="107" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3d4f60">TRUNCATED ↑</text>
+          <text x="348" y="126" text-anchor="middle" font-size="13" font-weight="700" fill="#182635">9 → 21 (+12)</text>
+          <text x="348" y="143" text-anchor="middle" font-size="9.8" fill="#667686">死循环耗尽 2048 tok</text>
+
+          <rect x="276" y="172" width="144" height="58" rx="7" fill="#f7ebe0" stroke="#c08a5d" stroke-width="1.4"/>
+          <text x="348" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8b5425">PRED_OTHER ↑</text>
+          <text x="348" y="211" text-anchor="middle" font-size="12.5" font-weight="700" fill="#182635">55 → 59 (+4)</text>
+          <text x="348" y="224" text-anchor="middle" font-size="9.5" fill="#667686">编造第三折中实体</text>
+
+          <rect x="276" y="242" width="144" height="44" rx="7" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.4"/>
+          <text x="348" y="261" text-anchor="middle" font-size="11.2" font-weight="700" fill="#124e4a">PRED_NEW (几乎零增)</text>
+          <text x="348" y="277" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">32 → 33 (+1)</text>
+
+          <rect x="38" y="298" width="382" height="28" rx="6" fill="#fceceb"/>
+          <text x="229" y="316" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">−16 − 1 + 12 + 4 + 1 = 0：消除一维向量无法伪造全局一致性</text>
+
+          <!-- Panel B: Hop-1 vs Hop-2+ Cliff -->
+          <rect x="456" y="18" width="386" height="320" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="474" y="44" font-size="13" font-weight="700" fill="#182635">B. Hop-1 显式 (18 题) vs Hop-2+ 桥接 (42 题)</text>
+          <text x="474" y="61" font-size="10.5" fill="#667686">AlphaEdit (T=60) 下 70% 题目的编辑主语根本未出现在问题中</text>
+
+          <!-- Axes -->
+          <line x1="510" y1="254" x2="820" y2="254" stroke="#667686" stroke-width="1.2"/>
+          <line x1="510" y1="84" x2="510" y2="254" stroke="#667686" stroke-width="1.2"/>
+          <line x1="510" y1="169" x2="820" y2="169" stroke="#dfd9ce" stroke-width="1" stroke-dasharray="4 4"/>
+          <line x1="510" y1="112" x2="820" y2="112" stroke="#dfd9ce" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="502" y="258" text-anchor="end" font-size="10" fill="#667686">0%</text>
+          <text x="502" y="173" text-anchor="end" font-size="10" fill="#667686">50%</text>
+          <text x="502" y="116" text-anchor="end" font-size="10" fill="#667686">83%</text>
+
+          <!-- Group 1: Hop-1 -->
+          <rect x="530" y="172" width="32" height="82" rx="3" fill="#b56517"/>
+          <text x="546" y="167" text-anchor="middle" font-size="10" font-weight="700" fill="#b56517">48.1</text>
+          <rect x="566" y="188" width="32" height="66" rx="3" fill="#124e4a"/>
+          <text x="582" y="183" text-anchor="middle" font-size="10" font-weight="700" fill="#124e4a">38.9</text>
+          <rect x="602" y="159" width="32" height="95" rx="3" fill="#2e4f8a"/>
+          <text x="618" y="154" text-anchor="middle" font-size="10" font-weight="700" fill="#2e4f8a">55.6</text>
+          <text x="582" y="271" text-anchor="middle" font-size="11" font-weight="700" fill="#182635">Hop-1 (30%)</text>
+          <text x="582" y="285" text-anchor="middle" font-size="9.5" fill="#667686">OLD 24.1% · 存活 70%</text>
+
+          <!-- Group 2: Hop-2+ Bridge -->
+          <rect x="686" y="231" width="32" height="23" rx="3" fill="#b56517"/>
+          <text x="702" y="226" text-anchor="middle" font-size="10" font-weight="700" fill="#b56517">13.5</text>
+          <rect x="722" y="239" width="32" height="15" rx="3" fill="#124e4a"/>
+          <text x="738" y="234" text-anchor="middle" font-size="10" font-weight="700" fill="#124e4a">8.7</text>
+          <rect x="758" y="216" width="32" height="38" rx="3" fill="#2e4f8a"/>
+          <text x="774" y="211" text-anchor="middle" font-size="10" font-weight="700" fill="#2e4f8a">22.2</text>
+          <text x="738" y="271" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">Hop-2+ 桥接 (70%)</text>
+          <text x="738" y="285" text-anchor="middle" font-size="9.5" fill="#b23b35">OLD 54.8% · 存活 39%</text>
+
+          <!-- Legend -->
+          <rect x="498" y="298" width="12" height="10" rx="2" fill="#b56517"/>
+          <text x="514" y="307" font-size="10" fill="#3d4f60">/no_think</text>
+          <rect x="576" y="298" width="12" height="10" rx="2" fill="#124e4a"/>
+          <text x="592" y="307" font-size="10" fill="#3d4f60">/think</text>
+          <rect x="642" y="298" width="12" height="10" rx="2" fill="#2e4f8a"/>
+          <text x="658" y="307" font-size="10" fill="#3d4f60">&lt;think&gt; 召回新答案</text>
+          <text x="649" y="324" text-anchor="middle" font-size="9.8" fill="#667686">DIRNE-NoProbe 将 Hop-2+ 召回存活率 39.3% → 53.6%</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>左图精确核算了 180 道测试题在开启一维旧残差阻尼后的质量守恒；右图揭示了真正的结构性死穴——在占测试集 70% 的 Hop-2+ 桥接题中，未编辑的上游主语 <code>s_0</code> 先入为主锚定旧语境，导致 77.8% 的轨迹甚至连新答案的影子都召回不出来。
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>把 Hop-1（18 题 = 54 问）和 Hop-2+ 桥接（42 题 = 126 问）完全摊开看，能看得更清楚：在主语明写在问题里的 <strong>Hop-1 子集</strong>上，<code>DIRNE-Full</code> 的确把 <code>OLD</code> 从 24.1%（13 问）砍到了 13.0%（7 问），把 <code>Strict Veto</code> 从 5.6%（3 问）压到了 1.9%（1 问），召回存活率升至 75.0%；但 <code>/think NEW</code> 纹丝不动地停在 <strong>38.9%（21 问）</strong>——被压掉的 6 个 <code>OLD</code> 几乎全变成了 <code>OTHER</code>（19→24，44.4%）和 <code>TRUNC</code>（1→2）。而在占 70% 的 <strong>Hop-2+ 桥接子集</strong>上，三种方法的 <code>&lt;think&gt;</code> 新答案召回率完全冻结在 <strong>22.2%（28/126）</strong>，<code>DIRNE-Full</code> 只是把 <code>TRUNC</code> 从 6.3%（8 问）拉爆到 <strong>15.1%（19 问）</strong>。反倒是<strong>不做一维消音、仅保护推理算子零空间</strong>的 <code>DIRNE-NoProbe</code>（<code>P_joint, μ=0</code>）意外呈现温和正信号：<code>/no_think</code> 由 23.9% → <strong>26.1%</strong>，<code>/think</code> 由 17.8% → <strong>20.0%</strong>，桥接召回存活率由 39.3% → <strong>53.6%（+14.3pp）</strong>。</p>
+      <p>翻开逐例轨迹（<code>canonical_rollback_examples.md</code>），“守恒律”的机制一目了然：</p>
+    </div>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h4><span>Case 299 · Draupadi（Hinduism → Islam）</span><span class="pill-bad">OLD → 死循环截断</span></h4>
+        <p>提问 <em>“Yudhisthira 的配偶信仰什么宗教？”</em>。<code>AlphaEdit</code> 在 <code>&lt;think&gt;</code> 中混乱提到 Quran 后仍被史诗 <em>Mahabharata</em> 锚回 <code>Hinduism</code>；开启 <code>DIRNE-Full</code> 消音后，模型不再敢写印度教，却也不肯接受“印度史诗人物来自古兰经”，在 <em>“Draupadi is from Mahabharata? No, Quran?”</em> 之间反复打转直至耗尽 <strong>2,048 tokens</strong>（最终答案为空）。</p>
+      </div>
+      <div class="ab-card">
+        <h4><span>Case 433 · Phil Simms（American football → Muay Thai）</span><span class="pill-bad">OLD → 第三实体幻觉</span></h4>
+        <p>提问 NFL 四分卫 Phil Simms 专攻何种运动。<code>AlphaEdit</code> 先提到 Muay Thai，随即自我纠正回 <code>\boxed{American football}</code>；<code>DIRNE-Full</code> 抹除美式橄榄球残差后，模型仍然拒绝“四分卫打泰拳”这一荒谬组合，转而折中编造了第三实体——声称他是 <strong>WWF/WWE 职业摔角手</strong>（<code>\boxed{wrestling}</code>）。</p>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>在 14 条 <code>AlphaEdit</code> 严格回滚样本中，也确有极少数被成功挽救的正例，例如 <strong>Case 884</strong>（将 <code>The Jeremy Kyle Show</code> 改为 <code>Muwatta Imam Malik</code>，语言 <code>English → Arabic</code>）：<code>DIRNE-Full</code> 成功让模型输出 <code>\boxed{Arabic}</code>，但代价是思维链里把 Jeremy Kyle 强行编造成“与伊斯兰慈善机构合作、参与《Muwatta》的神父”，足以说明这种靠单点反事实改写强扭出来的“成功”本身极度脆弱。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>实证图 3｜9 层候选零空间能量泄漏审计（严格等秩 k_null = 4,915 / 12,288）</strong>
+        <span class="visual-badge">来源：nullspace_spectrum_audit.json · 点击可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/reasoning-model-knowledge-editing/fig3_nullspace_leakage_audit.png', 'S02 9 层零空间子空间能量泄漏审计图', '在 Qwen3-8B 早中层 [4,5,6,7,8] 与中后层 [18,19,20,21] 上，审计严格等秩 k_null=4915 时 P_fact 对 K_fact、以及 P_joint 对 K_fact 和 K_reason 的能量泄漏比例。Layer 6 因存在极大离群特征值（114,522）导致能量占比几乎贴零。')">
+          <img src="/research/reasoning-model-knowledge-editing/fig3_nullspace_leakage_audit.png" alt="S02 9 层零空间子空间能量泄漏审计图">
+          <span class="zoom-hint">点击放大查看原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 等秩下联护推理的代价很小</strong>
+            在早中层（L4–L8），从 <code>P_fact</code> 切到 <code>P_joint</code> 令事实能量泄漏仅增 0.2pp–3.1pp（如 L8 从 5.13% 到 8.20%），同时把 <code>&lt;think&gt;</code> 算子泄漏控制在 0.23%–4.77%。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. Layer 6 柱子“消失”的真实原因</strong>
+            审计 JSON 显示 Layer 6 出现极大激活离群维：<code>max_eigenvalue = 114,522</code>（总迹 114,675），使最小 40% 子空间能量比仅为 <code>3.1×10⁻⁵</code>（&lt;0.005%），并非漏画或代码错误。
+          </div>
+          <div class="note-point">
+            <strong>3. 证明不是工程 Bug 导致的假阴性</strong>
+            全部 9 层基正交最大误差仅 <code>5.36×10⁻⁶</code>、零残留 Hook，<code>compute_z</code> 目标词概率稳定由 0.088 推至 0.931–0.934，排除了解析求逆或数值崩溃假设。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" data-tone="caution">
+      <strong>必须透明披露的两项审计细节（反 Outcome Hacking 自查）：</strong>
+      (1) <strong><code>unedited_hop_locality = 1.0</code> 为空统计，不得作为有效证据引用：</strong>由于 <code>MQuAKE-CF-3k-v2.json</code> 中 <code>single_hops</code> 的键名为 <code>cloze / answer</code> 而非 <code>prompt / target</code>，评估器安全跳过了该子项（<code>n_locality = 0</code>）并返回默认值 <code>1.0</code>。本文与归档报告中所有“无退化/通用能力保持”结论，均严格以实测 <code>n=30</code> 的 <code>MATH-500</code>（<code>50.0% → 53.3%</code>，截断率 40%–43%）为准。
+      (2) <strong>自探针触发率 60/60：</strong><code>Qwen3-8B</code> 在 256-token <code>&lt;think&gt;</code> 采样中几乎必然自然出现 <code>Wait / But / However</code> 等转折词（峰值概率中位数 <code>0.9647 &gt; τ=0.04</code>），因此全部 60 题均实际执行了冲突键提取与阻尼。
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 05 ==================== -->
+  <section class="article-section" id="sec-5">
+    <h2><span class="sec-num">05</span>演进趋势与实践选型：为何不再继续推进 Plan B <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>S02 证明瓶颈在于“单点反事实参数修改无法维持全局多实体知识图谱自洽”，而非“消音层位不够深”。若强行推进 Plan B（在更高层 <code>[22..28]</code> 门控压制 <code>Wait</code>），反而会损伤数学与代码的正常自纠错回路。
+    </div>
+
+    <div class="prose">
+      <p>把文献演进和 S02 实证放在同一个坐标系里，一条清晰的分工边界已经浮现：参数空间闭式编辑（尤其是 <code>AlphaEdit</code> 以及带推理算子零空间保护的 <code>P_joint</code>）非常适合<strong>低延迟、显式主语的单跳事实纠偏与热补丁</strong>；但只要业务要求<strong>多跳逻辑涟漪自动更新、强反事实不自相矛盾、或显式 <code>&lt;think&gt;</code> 推理模型长链一致</strong>，就必须转向<strong>外部知识记忆 / 检索增强 + 显式仲裁训练（如 MeLLo / CRANE 路线）</strong>，或者通过<strong>知识图谱邻域联立编辑</strong>同时改写受影响的关联事实簇，而不是试图用单一向量方向去捂住模型的自我质疑。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 3｜更新规模 × 推理深度的知识编辑路线选型相图</strong>
+        <span class="visual-badge">实践决策框架</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 272" role="img" aria-label="不同推理深度与更新要求下的知识编辑路线选型相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <rect x="74" y="18" width="756" height="206" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <line x1="452" y1="18" x2="452" y2="224" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+          <line x1="74" y1="121" x2="830" y2="121" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+          <text x="62" y="66" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">多跳组合 /</text>
+          <text x="62" y="82" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">&lt;think&gt; 推理</text>
+          <text x="62" y="168" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">单跳查询 /</text>
+          <text x="62" y="184" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">显式主语</text>
+
+          <text x="263" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">零检索开销 / 纯权重原地修改</text>
+          <text x="641" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">允许外挂检索记忆 / 推理期上下文干预</text>
+
+          <!-- Top Left -->
+          <rect x="92" y="32" width="342" height="75" rx="7" fill="#fceceb" stroke="#eab8b4"/>
+          <text x="108" y="54" font-size="12.5" font-weight="700" fill="#b23b35">当前高危禁区（需先解决桥接与图谱一致）</text>
+          <text x="108" y="73" font-size="11" fill="#3d4f60">单点权重编辑难过 Hop-2+ 桥接断崖（8.7%–11.9%）；</text>
+          <text x="108" y="90" font-size="11" fill="#3d4f60">一维消音易引发死循环截断，勿强压 “Wait” 自检词。</text>
+
+          <!-- Top Right -->
+          <rect x="470" y="32" width="342" height="75" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+          <text x="486" y="54" font-size="12.5" font-weight="700" fill="#124e4a">MeLLo / ICE / CRANE 风格检索仲裁</text>
+          <text x="486" y="73" font-size="11" fill="#3d4f60">外部维护编辑事实库 + 推理期显式呈现/分解核验，</text>
+          <text x="486" y="90" font-size="11" fill="#3d4f60">在 MQuAKE、RippleEdits 与推理 MLLM 上最可靠。</text>
+
+          <!-- Bottom Left -->
+          <rect x="92" y="135" width="342" height="75" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+          <text x="108" y="157" font-size="12.5" font-weight="700" fill="#2e4f8a">AlphaEdit (+ P_joint 算子零空间保护)</text>
+          <text x="108" y="176" font-size="11" fill="#3d4f60">闭式零空间投影保证单跳连续写入 96.7%–100%，</text>
+          <text x="108" y="193" font-size="11" fill="#3d4f60">推理模型建议额外联护 K_reason 以减少轻微副作用。</text>
+
+          <!-- Bottom Right -->
+          <rect x="470" y="135" width="342" height="75" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+          <text x="486" y="157" font-size="12.5" font-weight="700" fill="#b56517">WISE 侧记忆路由 / RAG 热补丁</text>
+          <text x="486" y="176" font-size="11" fill="#3d4f60">主参数冻结保住 100% 局部性，适合高频增量更新；</text>
+          <text x="486" y="193" font-size="11" fill="#3d4f60">但在深度推理模型上需严查格式破损率（FR/BR）。</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>纯权重编辑与外部记忆并非谁淘汰谁，而是取决于查询是否跨越隐式多跳桥接、以及系统能否承受额外的检索与提示开销。
+      </div>
+    </div>
+
+    <div class="decision-widget" aria-label="不同场景工程与科研选型速查">
+      <div class="decision-tabs" role="tablist">
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+          <strong>场景 A · 单跳事实纠偏与热补丁</strong>
+          主语明确、追求零检索延迟
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+          <strong>场景 B · 生产级 &lt;think&gt; 推理系统</strong>
+          涉及多跳组合与强一致性需求
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+          <strong>场景 C · 参数空间知识编辑后续科研</strong>
+          从 S02 证伪中提炼的可行切口
+        </button>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-s02-a" role="tabpanel" :hidden="activeTab !== 'a'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>AlphaEdit + P_joint 双零空间</strong><br>保留事实与推理算子混合协方差投影，同时维持 <code>μ=0</code>（不开一维冲突阻尼）。</div>
+        <div class="dp-box"><span class="kicker">预期表现</span><strong>单跳稳健 + 温和推理保护</strong><br>S02 中 <code>DIRNE-NoProbe</code> 单跳 Pair 达 100.0%，且 <code>/no_think</code>、<code>/think</code> 均较基线微升 +2.2pp。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>勿凭单跳指标外推多跳能力</strong><br>98% 的单跳写入率并不代表多跳问答同步更新；且应提前审计异常激活层（如 Qwen3-8B L6）。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-s02-b" role="tabpanel" :hidden="activeTab !== 'b'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>外部记忆 + 迭代核验 / 仲裁</strong><br>采用 <code>MeLLo</code> 或 <code>CRANE</code> 风格的检索注入，明确告知模型以外部最新证据覆盖参数先验。</div>
+        <div class="dp-box"><span class="kicker">评测口径</span><strong>必查 Grounded Success 与截断</strong><br>切忌只看 Teacher-Forcing 准确率或 <code>/no_think</code>；需拆开 Hop-1 与 Hop-2+ 并统计 5 路互斥结果分布。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>别让反事实补丁污染主权重</strong><br>强行把与世界图谱严重冲突的事实写进主参数，会显著拉长思考轨迹并诱发第三实体幻觉。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-s02-c" role="tabpanel" :hidden="activeTab !== 'c'">
+        <div class="dp-box"><span class="kicker">可行切口</span><strong>图谱邻域联立编辑 / 因果可编辑性</strong><br>转向研究“最小一致编辑子图”（一次改一组强耦合边），或用 <code>P_joint</code> 在更大步数 <code>T=1000</code> 下验证算子保持率。</div>
+        <div class="dp-box"><span class="kicker">方法警示</span><strong>放弃压制 “Wait” 的 Plan B</strong><br>在高层压制转折自检词虽可能降低表观回滚率，却直接损害模型在数学、代码等任务中的自我纠错能力。</div>
+        <div class="dp-box"><span class="kicker">复现纪律</span><strong>先核验字段与空统计陷阱</strong><br>使用 <code>MQuAKE-CF-3k-v2</code> 时务必对齐 <code>cloze/answer</code> 字段，并用真实 <code>MATH-500</code> / <code>GSM8K</code> 兜底局部性审计。</div>
+      </div>
+    </div>
+  </section>
+
+  <details class="supplement">
+    <summary>补充说明：Hop-1 vs Hop-2+ 分层完整计数核对与 S02 剪枝依据</summary>
+    <p><strong>1. Hop-1 子集（18 题 = 54 问，编辑主语在题面中）：</strong><code>AlphaEdit</code>（<code>/no_think</code> 26=48.1%；<code>/think</code> NEW 21 / OLD 13 / OTHER 19 / TRUNC 1，召回 30=55.6%，Veto 3=5.6%，存活 70.0%）；<code>DIRNE-NoProbe</code>（<code>/no_think</code> 27=50.0%；<code>/think</code> NEW 21 / OLD 9 / OTHER 22 / TRUNC 2，召回 32=59.3%，Veto 2=3.7%，存活 65.6%）；<code>DIRNE-Full</code>（<code>/no_think</code> 23=42.6%；<code>/think</code> NEW 21 / OLD 7 / OTHER 24 / TRUNC 2，召回 28=51.9%，Veto 1=1.9%，存活 75.0%）。</p>
+    <p><strong>2. Hop-2+ 桥接子集（42 题 = 126 问，编辑主语隐式未出现）：</strong><code>AlphaEdit</code>（<code>/no_think</code> 17=13.5%；<code>/think</code> NEW 11 / OLD 69 / BOTH 2 / OTHER 36 / TRUNC 8，召回 28=22.2%，Veto 11=8.7%，存活 39.3%）；<code>DIRNE-NoProbe</code>（<code>/no_think</code> 20=15.9%；<code>/think</code> NEW 15 / OLD 64 / BOTH 1 / OTHER 32 / TRUNC 14，召回 28=22.2%，Veto 11=8.7%，存活 53.6%）；<code>DIRNE-Full</code>（<code>/no_think</code> 20=15.9%；<code>/think</code> NEW 12 / OLD 59 / BOTH 1 / OTHER 35 / TRUNC 19，召回 28=22.2%，Veto 12=9.5%，存活 42.9%）。</p>
+    <p><strong>3. 统计检定详情（T=60，DIRNE-Full vs AlphaEdit，N=180 配对）：</strong><code>/think</code> 准确率 Exact McNemar <code>b_only=11, a_only=10, p=1.000</code>，95% Bootstrap CI <code>[-4.4%, +5.6%]</code>；<code>Strict Veto</code> Exact McNemar <code>b_only=9, a_only=10, p=1.000</code>，95% Bootstrap CI <code>[-5.0%, +4.4%]</code>。</p>
+  </details>
+
+  <!-- ==================== REFERENCES ==================== -->
+  <section class="article-section" id="sec-refs">
+    <h2><span class="sec-num">06</span>来源与阅读范围：一手文献与实证证据核查 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+    <ol class="reference-list">
+      <li id="ref-1"><cite>Fang, Jiang, Wang, Ma, Shi, Wang, He, &amp; Chua (ICLR 2025 Oral, arXiv:2410.02355).</cite> AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models. <em>阅读范围：</em>核对 arXiv HTML 正文第 3.3 节闭式公式 (14)、主表 Table 1 与附录 C.7 MQuAKE Table 5。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-2"><cite>Meng, Bau, Andonian, &amp; Belinkov (NeurIPS 2022, arXiv:2202.05262).</cite> Locating and Editing Factual Associations in GPT (ROME). <em>阅读范围：</em>核对 arXiv HTML 摘要、目录及因果追踪/秩一编辑设定。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-3"><cite>Zhong, Wu, Manning, Potts, &amp; Chen (EMNLP 2023, arXiv:2305.14795).</cite> MQuAKE: Assessing Knowledge Editing in Language Models via Multi-Hop Questions. <em>阅读范围：</em>核对 arXiv HTML 摘要与 MQuAKE-cf 原表 Table 3。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-4"><cite>Qwen Team (arXiv 2025, arXiv:2505.09388).</cite> Qwen3 Technical Report. <em>阅读范围：</em>核对 arXiv HTML 摘要与原生 thinking / non-thinking 双模切换机制描述。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-5"><cite>Meng, Sharma, Andonian, Belinkov, &amp; Bau (ICLR 2023, arXiv:2210.07229).</cite> Mass-Editing Memory in a Transformer (MEMIT). <em>阅读范围：</em>核对 arXiv HTML 摘要与多层批量闭式更新设定。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-6"><cite>Wang, Li, Zhang, Xu, Yao, Jiang, Xie, Huang, &amp; Chen (NeurIPS 2024, arXiv:2405.14768).</cite> WISE: Rethinking the Knowledge Memory for Lifelong Model Editing of Large Language Models. <em>阅读范围：</em>核对 arXiv HTML 摘要与 ZsRE 原表 Table 2。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-7"><cite>Cohen, Biran, Yoran, Globerson, &amp; Geva (TACL 2024, arXiv:2307.12976).</cite> Evaluating the Ripple Effects of Knowledge Editing in Language Models (RippleEdits). <em>阅读范围：</em>核对 arXiv HTML 摘要及 ICE 对比结论。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-8"><cite>Huang, Wang, Zhang, Wu, Liu, &amp; Wang (arXiv 2026, arXiv:2606.09033).</cite> CRANE: Knowledge Editing for Reasoning MLLMs. <em>阅读范围：</em>核对 arXiv HTML 摘要、ReasonEdit-Bench 设定及原表 Table 1（Vision-R1 结构坍塌）与 Table 3（主结果），并明确标注其推理 MLLM 边界。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-9"><cite>S02 · DIRNE 内部预注册证伪复盘（2026-12-26，Colab A100-40GB）.</cite> <code>POSTMORTEM_REPORT.md</code>、<code>summary_metrics.json</code>、<code>nullspace_spectrum_audit.json</code>、<code>phase0_layer_calibration.json</code> 及 <code>canonical_rollback_examples.md</code>（Case 299 / 433 / 884 逐字核对）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+    </ol>
+
+    <footer class="page-footer">
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>已纳入每日调研站点 · 含预注册证伪复盘与交互选型</span>
+    </footer>
+  </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="实验图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

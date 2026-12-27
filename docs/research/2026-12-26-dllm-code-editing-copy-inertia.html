@@ -1,0 +1,1026 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="扩散语言模型多点代码编辑的边界与证伪：从 Dream-Coder、组合断层到复制惯性实证">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Type-II Survey &amp; Falsification</p>
+            <h1 id="dllm-code-editing-copy-inertia" tabindex="-1">扩散语言模型多点代码编辑的边界与证伪：从 Dream-Coder、组合断层到复制惯性实证 <a class="header-anchor" href="#dllm-code-editing-copy-inertia" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-26">2026 年 12 月 26 日</time>
+              <span>聚焦离散掩码扩散模型（MDLM/dLLM）代码编辑</span>
+              <span>人工调研与单卡严控复现</span>
+            </div>
+            <p class="lead">
+              自 2025 年 <code>LLaDA</code> 与 <code>Dream-Coder 7B</code> 在从零代码生成上逼近同尺寸自回归（AR）模型以来，社区一直追问：在需要跨多处同步改写、改签名并对齐调用点的<strong>多点耦合代码编辑（Multi-Hunk Code Editing）</strong>里，双向并行去噪的扩散语言模型（dLLM）能否正面击败 AR 模型？把 <code>DreamOn</code>、<code>How Should Diffusion Language Models Edit Code?</code>、<code>Remask to Repair</code> 与 <code>When Does Blocking a Copy Repair Code?</code> 等核实文献，以及我们在 CompShare RTX 4090 上完成的 <strong>S08 · CRISP-Diff</strong> 严控复现（<code>eval_50</code>，8 组对照）摆在同一张桌面上后，因果边界异常清晰：<strong>定长画布缺失弹性原语</strong>与<strong>定位漏检锁死（50.75%）</strong>远比去噪期复制惯性（仅 2.23%–3.30%）更致命；免训练的 <code>Ripple KL</code> + <code>Anti-Inertia CFG</code> 壳子无法突破底座硬上限。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 等长与变长差多远？</span><span>70% vs 10%</span></div>
+                <p class="thesis-verdict">定长 dLLM 在等长替换上又快又准，一遇增删重构立刻撞穿画布上限。</p>
+                <p class="thesis-evidence"><code>D0_Oracle</code> 在行差 <code>0..+2</code> 的 <code>HumanEvalPack</code> 达 7/10（70%，全集均耗时 1.3s），而在行差中位 <code>+6</code> 的 <code>CanItEdit</code> 暴跌至 4/40（10%），缓冲槽 100% 饱和<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 组合断层到底多陡？</span><span>25.4% → 6.3%</span></div>
+                <p class="thesis-verdict">多点编辑同时惩罚“漏检”与“扩窗”，只保召回率反而会击穿保真度。</p>
+                <p class="thesis-evidence">Tao et al. 在 <code>CanItEdit</code> 多跨度子集上固定生成器：漏掉一个必需跨度令 Pass@1 从 25.4% 跌至 6.3%，把每处边界仅外扩 ±1 行同样跌至 7.7%<sup id="cite-4"><a href="#ref-4">[4]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 50.75% 锁死真是复制惯性？</span><span>2.2%–3.3%</span></div>
+                <p class="thesis-verdict">实测半数 Hunk 锁死源自定位漏掩，真正被掩码槽位的 Bug 复原率极低。</p>
+                <p class="thesis-evidence"><code>D2..D5</code> 四组的 <code>hunk_copy_lockin_rate</code> 精确锁定 50.75%（差值 0.0000），但被掩码槽位内原 Bug Token 复原率仅 2.23%–3.30%<sup id="cite-1-a"><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 免训练壳子能赢 7B AR 吗？</span><span>22% vs 54%</span></div>
+                <p class="thesis-verdict">即便白给人工 Oracle 掩码，定长 Dream-Coder-7B 仍落后 AR 32.0 个百分点。</p>
+                <p class="thesis-evidence"><code>D0_Oracle</code> 22.0% vs <code>Qwen2.5-Coder-7B</code> 全文件重写 54.0%；完整版 <code>D5</code> 仅 0.0%（加速 2.01× &lt; 2.5×），触发预注册硬 NO-GO<sup id="cite-1-b"><a href="#ref-1">[1]</a></sup><sup id="cite-8"><a href="#ref-8">[8]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研核实精读的核心文献与实验档案（共 9 组）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2502.09992</span>
+                  <strong>LLaDA (8B)</strong>
+                  Nie et al. 提出从零训练的大规模离散掩码扩散语言模型，以正向加掩与反向并行预测打破 AR 垄断。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2509.01142</span>
+                  <strong>Dream-Coder 7B</strong>
+                  Xie et al. 将 AR 权重适配为连续时间加权交叉熵扩散代码模型，HumanEval 达 82.9%。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2602.01326</span>
+                  <strong>DreamOn</strong>
+                  Wu et al. 引入 <code>[expand]</code> 与 <code>[delete]</code> 两种长度控制状态，多行补全超越 Qwen2.5-Coder-7B。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2609.38257</span>
+                  <strong>How Should DLMs Edit Code?</strong>
+                  Tao et al. 在 CanItEdit 上对比四类编辑接口，首次量化揭示多点编辑的“组合断层”。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2612.26721</span>
+                  <strong>Remask to Repair (RtR)</strong>
+                  Oved &amp; Wolf 提出原生掩码重构定位 + 自博弈无定长填充器 + 测试门控级联修复。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2612.37294</span>
+                  <strong>Blocking a Copy in MDLMs</strong>
+                  Wu et al. 给出复制惯性阻断的 <em>k+1</em> / <em>2<sup>k</sup></em> 紧界及免调参双位点回退策略。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2312.12450 / 2308.07124</span>
+                  <strong>CanItEdit &amp; HumanEvalPack</strong>
+                  Cassano et al. (COLM) 与 Muennighoff et al. 构建的指令代码编辑与多语言修复评测基准。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv:2409.12186</span>
+                  <strong>Qwen2.5-Coder-7B</strong>
+                  Hui et al. 5.5T Token 预训练开源 AR 代码强基线，本复现作为全文件重写与 Diff 对照锚点。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">S08 实证归档 · 2026-12-26</span>
+                  <strong>CRISP-Diff Post-Mortem</strong>
+                  RTX 4090 上 <code>eval_50</code>（40 CanItEdit + 10 HumanEvalPack）8 组严控评测与 14/15 防作弊审计。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+                <li><a href="#sec-2">02 主流技术路线与文献消融证据</a></li>
+                <li><a href="#sec-3">03 免训练假说：Ripple KL 与反惯性 CFG</a></li>
+                <li><a href="#sec-4">04 实证复现与试错分析（S08 证伪复盘）</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>核心概念与研究课题界定 <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>离散掩码扩散语言模型并非“更快版的自回归模型”，而是一种保留双向全文视野、但默认绑定<strong>定长画布</strong>的并行填空器。理解这一结构差异，才能明白它为何在代码生成上紧咬 AR，却在多点重构里频频失速。
+            </div>
+
+            <div class="prose">
+              <p><strong>什么是离散掩码扩散语言模型（MDLM / dLLM）？</strong>传统自回归模型（AR，如 <code>Qwen2.5-Coder</code><sup id="cite-8-a"><a href="#ref-8">[8]</a></sup>）必须遵循严格的从左到右因果顺序（Left-to-Right Causal Masking），哪怕只想修改第 15 行的一处运算符，也往往需要逐 Token 重新生成整份文件，或依赖脆弱的 Search-and-Replace 文本锚点。相比之下，以 <code>LLaDA</code><sup id="cite-2"><a href="#ref-2">[2]</a></sup> 和 <code>Dream-Coder 7B</code><sup id="cite-3"><a href="#ref-3">[3]</a></sup> 为代表的 MDLM 采用<strong>全双向注意力（Bidirectional Attention）</strong>：训练时随机把目标序列中的一部分 Token 替换为 <code>[MASK]</code> 并优化似然下界，推理时在 <em>T</em> 个离散步内同时预测所有 <code>[MASK]</code> 槽位，逐轮锁定置信度最高的 Token（任意顺序并行去噪）。</p>
+              <p><strong>为什么多点耦合代码编辑（Multi-Hunk Coordinated Code Editing）是核心战场？</strong>真实软件维护很少只改单行。例如在 <code>CanItEdit</code><sup id="cite-7"><a href="#ref-7">[7]</a></sup> 中，一次请求往往涉及 2–4 处强耦合修改块（Hunk）：修改第 15 行的函数签名或返回数据结构后，第 62、104、158 行的调用点必须双向同步对齐；其余上百行无关代码则必须保持逐字节无损（Edit-Locality）。直觉上，MDLM 似乎天生适合这类任务——把无关代码原地冻结、把耦合 Hunk 同时置为 <code>[MASK]</code>，双向注意力便能一眼看清前后文并并行收敛。</p>
+              <p>但在落地前，必须先厘清文献与工程中反复混淆的<strong>四个底层瓶颈概念</strong>：</p>
+              <ul>
+                <li><strong>定长画布瓶颈与弹性原语缺失（<code>&lt;PAD&gt;/&lt;DELETE&gt;</code>）：</strong>原生 MDLM 要求在去噪开始前预分配固定长度的 <code>[MASK]</code> 槽位。如果修一个 Bug 需要凭空新增 12 行逻辑（如 <code>CanItEdit</code> 中行差中位 <code>+6</code>、最大 <code>+39</code>），或者需要删除冗余分支，而模型没有经过 <code>[expand]</code>/<code>[delete]</code>（或 <code>&lt;PAD&gt;/&lt;DELETE&gt;</code>）等动态伸缩原语训练，多出的代码会被硬生生截断或挤压进有限槽位，直接触发语法崩溃。</li>
+                <li><strong>定位-生成组合断层（Composition Gap）：</strong>真实编辑指令不会附带人工掩码坐标。模型必须先决定<em>改哪些位置、每处开多大窗口</em>，再完成内容生成。漏掩一处会导致必需修改完全缺失；把窗口扩得过大又会迫使模型重生成原本正确的代码，导致准确率断崖式下滑<sup id="cite-4-a"><a href="#ref-4">[4]</a></sup>。</li>
+                <li><strong>复制惯性（Copy Inertia）vs 未掩码恒等捷径（Identity Shortcut）：</strong>复制惯性指模型在<strong>已经掩码</strong>的槽位去噪时，被周围旧代码构成的双向引力场吸回，高置信度把刚擦掉的 Bug 原封不动填回来<sup id="cite-6"><a href="#ref-6">[6]</a></sup>。而<strong>未掩码恒等捷径</strong>则是定位阶段的现象：当某个旧 Token 仍留在输入序列里未被掩码时，双向 Transformer 仅凭位置自复制即可给出超过 0.90 的自身概率，导致单遍打分很难暴露潜在的联动错误点。</li>
+                <li><strong>编辑基准的两类典型分布：</strong><code>HumanEvalPack</code>（HumanEvalFix）<sup id="cite-9"><a href="#ref-9">[9]</a></sup> 多为局部逻辑或符号 Bug，修改前后行数几乎不变（本文子集行差中位 <code>0</code>，范围 <code>0..+2</code>）；而 <code>CanItEdit</code><sup id="cite-7-a"><a href="#ref-7">[7]</a></sup> 涵盖纠错、完善与自适应新增特性三类指令，普遍伴随大跨度代码增删重构。</li>
+              </ul>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜AR 逐词重写 vs 定长 MDLM 掩码编辑 vs 弹性画布原语（DreamOn）</strong>
+                <span class="visual-badge">核心机制解剖图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 326" role="img" aria-label="自回归重写、定长掩码扩散编辑与弹性变长原语三种代码编辑范式机制对比图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-s08-1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                  </defs>
+
+                  <!-- Column 1: AR Whole-File Rewrite -->
+                  <rect x="20" y="18" width="258" height="288" rx="10" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.4"/>
+                  <rect x="20" y="18" width="258" height="36" rx="10" fill="#2e4f8a"/>
+                  <rect x="20" y="42" width="258" height="12" fill="#2e4f8a"/>
+                  <text x="149" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">1. AR 因果自回归全文件重写</text>
+
+                  <text x="36" y="76" font-size="11.5" font-weight="700" fill="#2e4f8a">Qwen2.5-Coder-7B（基准线）</text>
+                  <rect x="36" y="88" width="226" height="28" rx="5" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="48" y="106" font-size="11" fill="#182635">def f(x):  →  逐 Token 生成</text>
+                  <rect x="36" y="122" width="226" height="28" rx="5" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="48" y="140" font-size="11" fill="#182635">... 无关代码仍须重吐一遍 ...</text>
+                  <rect x="36" y="156" width="226" height="28" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="48" y="174" font-size="11" fill="#124e4a">+ 自由插入任意长度新逻辑</text>
+
+                  <path d="M 60 198 L 238 198" stroke="#2e4f8a" stroke-width="1.6" marker-end="url(#arr-s08-1)"/>
+                  <text x="149" y="216" text-anchor="middle" font-size="10.5" fill="#3d4f60">严格左到右 O(L) 串行步数</text>
+
+                  <rect x="36" y="232" width="226" height="58" rx="6" fill="#fcfbf8" stroke="#dfd9ce"/>
+                  <text x="48" y="252" font-size="11" font-weight="700" fill="#124e4a">强项：语法 0% 崩溃 · 任意变长</text>
+                  <text x="48" y="270" font-size="10.5" fill="#3d4f60">短板：重生成无关行，墙钟延迟高</text>
+                  <text x="48" y="284" font-size="10.5" fill="#3d4f60">（eval_50 均耗时 6,900 ms/题）</text>
+
+                  <!-- Column 2: Fixed-Length MDLM -->
+                  <rect x="301" y="18" width="258" height="288" rx="10" fill="#ffffff" stroke="#e7b877" stroke-width="1.5"/>
+                  <rect x="301" y="18" width="258" height="36" rx="10" fill="#b56517"/>
+                  <rect x="301" y="42" width="258" height="12" fill="#b56517"/>
+                  <text x="430" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">2. 定长 MDLM 原位掩码去噪</text>
+
+                  <text x="317" y="76" font-size="11.5" font-weight="700" fill="#b56517">Dream-Coder-7B（S08 实测底座）</text>
+                  <rect x="317" y="88" width="226" height="28" rx="5" fill="#f3efe6" stroke="#c5bdb0"/>
+                  <text x="329" y="106" font-size="11" fill="#3d4f60">冻结：def foo(a, b):   # 无损</text>
+                  <rect x="317" y="122" width="166" height="28" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="329" y="140" font-size="11" font-weight="700" fill="#b56517">[M][M][M][M][M][M]</text>
+                  <rect x="488" y="122" width="55" height="28" rx="5" fill="#fceceb" stroke="#d98c87"/>
+                  <text x="515" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">槽+4</text>
+                  <rect x="317" y="156" width="226" height="28" rx="5" fill="#f3efe6" stroke="#c5bdb0"/>
+                  <text x="329" y="174" font-size="11" fill="#3d4f60">冻结：return res       # 无损</text>
+
+                  <path d="M 340 198 L 520 198" stroke="#b56517" stroke-width="1.6" marker-end="url(#arr-s08-1)" marker-start="url(#arr-s08-1)"/>
+                  <text x="430" y="216" text-anchor="middle" font-size="10.5" fill="#3d4f60">双向注意力并行预测（T = 24 步）</text>
+
+                  <rect x="317" y="232" width="226" height="58" rx="6" fill="#fceceb" stroke="#e5b3af"/>
+                  <text x="329" y="252" font-size="11" font-weight="700" fill="#b23b35">瓶颈：缓冲槽 100% 饱和截断</text>
+                  <text x="329" y="270" font-size="10.5" fill="#3d4f60">无 &lt;PAD&gt;/&lt;DELETE&gt; 原生伸缩原语</text>
+                  <text x="329" y="284" font-size="10.5" fill="#3d4f60">变长重构易触发 22%–34% 语法错</text>
+
+                  <!-- Column 3: Elastic MDLM (DreamOn) -->
+                  <rect x="582" y="18" width="258" height="288" rx="10" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="582" y="18" width="258" height="36" rx="10" fill="#1b6b66"/>
+                  <rect x="582" y="42" width="258" height="12" fill="#1b6b66"/>
+                  <text x="711" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">3. 弹性状态扩散（DreamOn 路线）</text>
+
+                  <text x="598" y="76" font-size="11.5" font-weight="700" fill="#124e4a">扩展词表引入 [expand] / [delete]</text>
+                  <rect x="598" y="88" width="110" height="32" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="653" y="108" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">[expand]</text>
+                  <line x1="712" y1="104" x2="736" y2="104" stroke="#124e4a" stroke-width="1.5" marker-end="url(#arr-s08-1)"/>
+                  <rect x="740" y="88" width="84" height="32" rx="5" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="782" y="108" text-anchor="middle" font-size="11" font-weight="700" fill="#2e4f8a">[M] [M]</text>
+
+                  <rect x="598" y="130" width="110" height="32" rx="5" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="653" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="#b56517">[delete]</text>
+                  <line x1="712" y1="146" x2="736" y2="146" stroke="#b56517" stroke-width="1.5" marker-end="url(#arr-s08-1)"/>
+                  <rect x="740" y="130" width="84" height="32" rx="5" fill="#f3efe6" stroke="#c5bdb0"/>
+                  <text x="782" y="150" text-anchor="middle" font-size="10.5" fill="#667686">移除/广播删</text>
+
+                  <path d="M 622 198 L 800 198" stroke="#124e4a" stroke-width="1.6" marker-end="url(#arr-s08-1)"/>
+                  <text x="711" y="216" text-anchor="middle" font-size="10.5" fill="#3d4f60">无需预知目标行数，轻训即可自适应</text>
+
+                  <rect x="598" y="232" width="226" height="58" rx="6" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="610" y="252" font-size="11" font-weight="700" fill="#124e4a">突破：已知位置多行 FIM 63.8%</text>
+                  <text x="610" y="270" font-size="10.5" fill="#3d4f60">（反超 Qwen2.5-Coder 58.7%）</text>
+                  <text x="610" y="284" font-size="10.5" fill="#3d4f60">遗留：仍需解决“自主多点定位”</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>三种范式各自承担不同代价。定长 MDLM 只需少量并行步即可原位修补，但一旦代码跨度需要大幅伸缩便会因缺少 <code>[expand]</code>/<code>[delete]</code> 状态而崩溃；弹性状态补全虽解决了长度失配，却尚未解决自主多 Hunk 定位难题。
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>主流技术路线与文献消融证据 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>2025–2026 年的核实文献已给出清晰的分工图景——底座代码生成能力并不拖后腿（82.9% vs 88.4%），<code>DreamOn</code> 解决了已知位置的变长补全，<code>RtR</code> 跑通了测试门控的单点修复；真正卡住多点自主编辑的，是 <strong>Tao et al. 揭示的组合断层</strong>与<strong>持续存在的复制锁死</strong>。
+            </div>
+
+            <div class="prose">
+              <p><strong>第一条线：原生底座与弹性长度控制（<code>Dream-Coder 7B</code> → <code>DreamOn</code>）。</strong><code>Dream-Coder-7B-Instruct</code><sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 通过连续时间加权交叉熵将 AR 检查点适配为离散扩散模型，并结合随机截断与填充惩罚抑制 Padding 病理，在从零函数合成基准 <code>HumanEval</code> 上拿到 <strong>82.9%</strong>（<code>Qwen2.5-Coder-7B-Instruct</code> 为 88.4%），<code>MBPP</code> 79.6%（vs 83.5%），<code>EvalPlus</code> 73.1%（vs 77.9%），证明其基础编程能力已进入第一梯队。然而一旦切入中间填空（FIM），定长画布立刻露怯：<code>Dream-Coder-7B</code> 在 <code>HumanEval-Infilling</code> 单行与多行仅 55.5% / 43.2%。随后 <code>DreamOn</code><sup id="cite-5"><a href="#ref-5">[5]</a></sup> 仅在词表中加入 <code>[expand]</code>（分裂为两个 <code>[MASK]</code>）与 <code>[delete]</code>（移除自身，并支持向右广播删除连续 <code>[MASK]</code>），便将 <code>Dream-Coder-7B</code> 的单行补全拉升至 <strong>92.1%（+36.6 pp）</strong>、多行拉升至 <strong>63.8%（+20.6 pp，反超 <code>Qwen2.5-Coder-7B</code> 的 58.7%）</strong>，<code>SantaCoder-FIM</code> 精确匹配率亦从 59.3% 跃升至 79.0%。</p>
+              <p><strong>第二条线：编辑接口与组合断层（Tao et al., 2026.09）。</strong><code>How Should Diffusion Language Models Edit Code?</code><sup id="cite-4-b"><a href="#ref-4">[4]</a></sup> 在 <code>CanItEdit</code>（105 道手工 Python 编辑题 × 2 类指令 = 210 次评测）上横向对比了全文件重写、Search-and-Replace、Locate-then-Infill 与 Token 级编辑四类接口。结果揭示出极陡峭的<strong>组合断层（Composition Gap）</strong>：同样是 DiffuCoder 家族模型，给予人工 Gold 脚手架（且保留旧代码可见）时多跨度 Pass@1 为 <strong>25.4%</strong>（总体 27.1%，Token 级加 Oracle 甚至达 30.0%）；一旦改由模型自主定位，Locate-then-Infill 多跨度骤降至 <strong>5.6%</strong>，全文件重写仅 <strong>3.5%</strong>。更致命的是受控扰动实验（见表 1）：<strong>丢掉一个必需跨度</strong>（召回 100% → 66.0%）令多跨度 Pass@1 掉到 <strong>6.3%</strong>，而<strong>把每个金标跨度边界仅上下外扩 ±1 行</strong>（召回仍为 100%！）同样令准确率跌到 <strong>7.7%</strong>。</p>
+              <p><strong>第三条线：测试门控修复与复制阻断边界（<code>RtR</code> &amp; <code>Wu et al., 2026.12</code>）。</strong>在单函数 Bug 修复场景，<code>Remask to Repair (RtR)</code><sup id="cite-10"><a href="#ref-10">[10]</a></sup> 放弃一步到位的多点重写，转而利用 dLLM 原生掩码重构误差排序可疑行，配合由“自身正确代码重采样造错”自博弈练出的无定长填充器与可见单元测试门控：在 <code>HumanEvalFix</code> 隐藏测试上，LLaDA 代码模型达成 <strong>69.7%</strong>（9.9 次串行前向），显著高于测试门控重写的 58.5%（22.2 次前向）；把同一级联套在 <code>Qwen2.5-Coder-7B</code> FIM + 最多 5 次重写上更达 93.9%（5.7 s/题 vs 纯重写 14.9 s/题）。另一方面，Wu 等人<sup id="cite-6-a"><a href="#ref-6">[6]</a></sup> 专门剖析了<strong>复制惯性（Copy Inertia）</strong>，在“先选位置、再罚复制”假设下给出 <em>k</em> 个位点的紧界（并行 <code>k+1</code> 条轨迹、串行 <code>2<sup>k</sup></code> 条），并推出免调参双位点回退策略：在原始宽度下 32-call 回退比整段重试在指令模型上提高 <strong>+3.24 pp</strong>、在 Dream-Coder 上提高 <strong>+4.87 pp</strong>。但其对学习式重掩码（<code>RemeDi</code>）的审计同样显示，训练后重开修正幅度依然微弱（MBPP 仅 <code>+0.45 pp ~ +0.89 pp</code>），复制锁死极具韧性。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-lit" tabindex="0">
+                <table>
+                  <caption id="tbl-lit">
+                    表 1｜核实文献关键消融对照：弹性长度（DreamOn）与组合断层（Tao et al. CanItEdit）
+                    <span>数据分别核对自 arXiv:2602.01326 Table 1 与 arXiv:2609.38257 Table 1 &amp; Table 2。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">基准 / 设定</th>
+                      <th scope="col">模型或脚手架条件</th>
+                      <th scope="col" class="bar-cell">核心 Pass@1 (%)</th>
+                      <th scope="col">SynErr / 备注</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">HumanEval-Infilling (Multi-line)</th>
+                      <td>Dream-Coder-7B（定长默认）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">43.2</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:43%"></div></div>
+                        </div>
+                      </td>
+                      <td>Single-line 55.5% · SC-FIM 59.3%</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">HumanEval-Infilling (Multi-line)</th>
+                      <td>Dream-Coder-7B + DreamOn（弹性状态）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">63.8</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:64%"></div></div>
+                        </div>
+                        <span class="delta-tag">+20.6 pp</span>
+                      </td>
+                      <td><strong>超越 Qwen2.5-Coder-7B（58.7%）</strong></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">CanItEdit Multi (142 题)</th>
+                      <td>Clean gold scaffold（旧代码可见）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">25.4</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:51%"></div></div>
+                        </div>
+                      </td>
+                      <td>总体 27.1% · SynErr 27.1%</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">CanItEdit Multi（扰动）</th>
+                      <td>Drop one required span（召回 66.0%）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">6.3</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:13%"></div></div>
+                        </div>
+                        <span class="delta-tag">-19.1 pp</span>
+                      </td>
+                      <td>漏一处即整题失配</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">CanItEdit Multi（扰动）</th>
+                      <td>Expand each range ±1（召回 100%）</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">7.7</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:15%"></div></div>
+                        </div>
+                        <span class="delta-tag">-17.7 pp</span>
+                      </td>
+                      <td>扩窗迫使重生成正确代码</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">CanItEdit Multi（自主）</th>
+                      <td>Autonomous Locate-then-infill</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">5.6</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:11%"></div></div>
+                        </div>
+                      </td>
+                      <td>总体 12.9% · Rewrite Multi 3.5%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">CanItEdit Multi（自主）</th>
+                      <td>Autonomous str_replace</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">11.3</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:23%"></div></div>
+                        </div>
+                      </td>
+                      <td>总体 23.3% · SynErr 5.7%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>已知位置补全 / 测试门控单点修</span><span class="pill-good">dLLM 真正强场</span></h4>
+                <p>只要给定精确跨度并具备变长机制（<code>DreamOn</code>）或借助可见单测逐行排雷（<code>RtR</code>），dLLM 凭借双向视野与并行采样可逼近甚至反超 7B AR，同时把前向步数压减一半以上。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>无单测自主多点变长重构</span><span class="pill-bad">组合断层重灾区</span></h4>
+                <p>既要在 <code>CanItEdit</code> 级别的增删重构里一次性精准框定 2–4 个跨度（漏检崩、扩窗也崩），又要在没有弹性原语的定长画布上避免截断，当前免训练 dLLM 在此几乎失灵。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>免训练假说：Ripple KL 涟漪定位与反惯性 CFG 的形式化设计 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>为了验证“能否在不微调底座的前提下同时弥合组合断层与复制惯性”，我们在课题 <strong>S08 · CRISP-Diff</strong> 中预注册了一套完全免训练的三位一体推理方案，并提前锁定了可证伪的定量 Go/No-Go 生死线。
+            </div>
+
+            <div class="prose">
+              <p><strong>1. 反事实两波段涟漪掩码传播（IMWP / Ripple KL）。</strong>传统单遍打分（如 <code>RtR</code> 的局部可疑度）之所以容易漏掉联动调用点，是因为在主病灶 <em>A</em> 尚未擦除前，下游调用点 <em>B</em> 与旧病灶 <em>A</em> 之间依然保持局部语法自洽。因此，IMWP 设想先锁定种子主病灶集合 <em>ℳ</em><sup>(0)</sup> 并将其置为 <code>[MASK]</code>，随后执行一次带修改指令 <em>d</em><sub>err</sub> 的双向并行前向，度量全文件其余每个位置 <em>j</em> 的条件预测分布相对于原代码的 KL 散度坍塌程度：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mi>&#x1D4AE;</mi><mtext>ripple</mtext></msub>
+                  <mo>(</mo><mi>j</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <msub><mi>D</mi><mtext>KL</mtext></msub>
+                  <mo>&#x2061;</mo>
+                  <mrow>
+                    <mo>(</mo>
+                    <msub><mi>p</mi><mi>&#x03B8;</mi></msub>
+                    <mo>(</mo><msub><mi>X</mi><mi>j</mi></msub><mo>&#x2223;</mo><msub><mi>x</mi><mrow><mo>&#x2216;</mo><msup><mi>&#x2133;</mi><mrow><mo>(</mo><mn>0</mn><mo>)</mo></mrow></msup></mrow></msub><mo>,</mo><msub><mi>d</mi><mtext>err</mtext></msub><mo>)</mo>
+                    <mspace width="0.3em"/>
+                    <mo>&#x2016;</mo>
+                    <mspace width="0.3em"/>
+                    <msub><mi>p</mi><mi>&#x03B8;</mi></msub>
+                    <mo>(</mo><msub><mi>X</mi><mi>j</mi></msub><mo>&#x2223;</mo><msup><mi>x</mi><mtext>orig</mtext></msup><mo>)</mo>
+                    <mo>)</mo>
+                  </mrow>
+                </mrow>
+              </math>
+              <p class="equation-note">高涟漪响应区域被假定为与主病灶强耦合的次级联动 Hunk；并入多窗口画布后两端各附加固定缓冲槽（Phase 0 Dev 锁定 <code>buffer_slots = 4</code>）。</p>
+            </div>
+
+            <div class="prose">
+              <p><strong>2. 无分类器反惯性对比去噪引导（Anti-Inertia CFG）。</strong>在去噪每步跑 <code>Batch=2</code>：正分支输入报错/修改指令 <em>d</em><sub>err</sub>，负分支置空指令（<code>∅<sub>echo</sub></code>）专门激发旧代码的“原样回声先验”，同时对涟漪高敏位置叠加原 Token 抑制项：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msub><mover><mi>&#x2113;</mi><mo>&#x02DC;</mo></mover><mi>k</mi></msub>
+                  <mo>(</mo><mi>v</mi><mo>&#x2223;</mo><mi>i</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <mo>(</mo><mn>1</mn><mo>+</mo><msub><mi>&#x03BB;</mi><mi>k</mi></msub><mo>)</mo>
+                  <mi>log</mi><msub><mi>p</mi><mi>&#x03B8;</mi></msub><mo>(</mo><mi>v</mi><mo>&#x2223;</mo><msup><mi>x</mi><mrow><mo>(</mo><mi>k</mi><mo>)</mo></mrow></msup><mo>,</mo><msub><mi>d</mi><mtext>err</mtext></msub><mo>)</mo>
+                  <mo>&#x2212;</mo>
+                  <msub><mi>&#x03BB;</mi><mi>k</mi></msub>
+                  <mi>log</mi><msub><mi>p</mi><mi>&#x03B8;</mi></msub><mo>(</mo><mi>v</mi><mo>&#x2223;</mo><msup><mi>x</mi><mrow><mo>(</mo><mi>k</mi><mo>)</mo></mrow></msup><mo>,</mo><msub><mi>&#x2205;</mi><mtext>echo</mtext></msub><mo>)</mo>
+                  <mo>&#x2212;</mo>
+                  <msub><mi>&#x03BC;</mi><mi>k</mi></msub>
+                  <mi>&#x1D540;</mi><mo>[</mo><mi>v</mi><mo>=</mo><msubsup><mi>x</mi><mi>i</mi><mtext>orig</mtext></msubsup><mo>]</mo>
+                  <mi>&#x03C3;</mi><mo>(</mo><msub><mi>&#x1D4AE;</mi><mtext>ripple</mtext></msub><mo>(</mo><mi>i</mi><mo>)</mo><mo>&#x2212;</mo><msub><mi>&#x03C4;</mi><mn>0</mn></msub><mo>)</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">设计初衷：合法语法关键字（如 <code>def</code>、<code>:</code>、缩进）在正负两分支概率几乎相等，相减后仍居榜首；而原 Bug 惯性词则会被精准压低（<code>Phase 0 Dev</code> 锁定 <code>λ<sub>cfg</sub> = 0.8</code>，<code>μ<sub>copy</sub> = 0.5</code>）。</p>
+            </div>
+
+            <div class="prose">
+              <p><strong>3. 静态 AST 同步微重掩码与预注册生死线。</strong>去噪最后 4 步（总步数锁定 <code>T = 24</code>）仅运行零泄漏的静态 Python <code>ast.parse</code> 与函数参数个数（arity）核查，对语法破损跨度边界做轻量重掩码精修。在开跑 <code>eval_50</code> 之前，我们预先写死四条 Go/No-Go 生死线：<strong>(1)</strong> 定位突破：<code>IMWP</code> 相比 <code>RtR</code> 的次级 Hunk 召回增益 ≥ +20.0 pts；<strong>(2)</strong> 去惯性突破：复制锁死率相对压降 ≥ 40% 且语法崩率优于 Hard Copy-Blocking ≥ 10%；<strong>(3)</strong> 跨范式突破：完整版 Pass@1 较 <code>RtR</code> 提升 ≥ +12 pts 且相对 <code>Qwen2.5-Coder-7B</code> 全文件重写加速 ≥ 2.5×；<strong>(4)</strong> 底座硬 NO-GO 线：若人工 Oracle 定位下 <code>D0_Oracle</code> 仍落后 AR 超过 25.0 pts，立即剪枝证伪。</p>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>实证复现与试错分析：S08 · CRISP-Diff 全量证伪复盘 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>实验裁决（<code>NO_GO_BACKBONE_CEILING</code>）：</strong>在 CompShare RTX 4090 (24GB) 上以 <code>Dream-Coder-v0-Instruct-7B</code> 对比 <code>Qwen2.5-Coder-7B-Instruct</code> 完成 <code>eval_50</code>（40 题 <code>CanItEdit</code> + 10 题 <code>HumanEvalPack</code>）严控评测后，<strong>三条核心支柱全部未达预注册生死线，且触发底座硬 NO-GO（Oracle 落后 AR 32.0 pts）</strong>。
+            </div>
+
+            <div class="prose">
+              <p><strong>实验严格性与运行时对齐门禁。</strong>在汇报反面结果前，必须确认并非代码实现 Bug 导致误判。<code>runtime_gates.json</code> 全部通过：右移 Logits 与 <code>num_logits_to_keep</code> 严格对齐（<code>tail_logits_max_abs_diff = 0.0</code>）；<code>Batch=2</code> 左填充 CFG 与单样本前向完全等价（<code>cfg_batch2_top1_eq = 1.0</code>、<code>max_kl = 0.000768</code>、<code>max_abs_diff = 0.3359</code>）；掩码探针 <code>mask_probe_plus_prob = 0.9627</code>（Top-5 为 <code>[" +", " \\", " #", "2", " plus"]</code>）；非编辑冻结区零污染（<code>unmasked_frozen_corruptions_total = 0</code>）。切分亦做到零泄漏（ID 零重叠、13-gram 代码最大 Jaccard <code>0.0414 &lt; 0.60</code>），定位平均掩码行比例严格拉平至 <code>0.2572</code>，扩散步数锁定 <code>T = 24</code>，所有端到端计时均为 <code>bs=1</code> 下的 CUDA 同步墙钟时间。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-gonogo" tabindex="0">
+                <table>
+                  <caption id="tbl-gonogo">
+                    表 2｜预注册 Go / No-Go 生死线与 eval_50 实测判定对照
+                    <span>配置哈希 config_sha256: aec8dd60fb8921d5...（全部 4 项均未达标）。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">预注册判据</th>
+                      <th scope="col">生死线阈值</th>
+                      <th scope="col">实测结果（eval_50）</th>
+                      <th scope="col">判定</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">1. 定位突破（IMWP vs RtR）</th>
+                      <td>次级 Hunk 召回 ≥ +20.0 pts</td>
+                      <td><strong>-2.68 pts</strong>（micro: 38.39% vs 41.07%；95% CI [-0.1612, +0.0150]）</td>
+                      <td>未达标</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">2. 去惯性突破（Anti-Inertia CFG）</th>
+                      <td>锁死降 ≥ 40% 且语法崩优于 Hard ≥ 10%</td>
+                      <td>锁死相对降幅 <strong>0.0%</strong>（50.75% vs 50.75%）；D5 vs D3 语法差 -6.0%</td>
+                      <td>未达标</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">3. 跨范式突破（CRISP-Diff）</th>
+                      <td>较 RtR Pass@1 ≥ +12 pts 且加速 ≥ 2.5×</td>
+                      <td>增益 <strong>-2.0 pts</strong>（0.0% vs 2.0%，McNemar <em>p</em>=1.0）；加速 <strong>2.013×</strong></td>
+                      <td>未达标</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">4. 底座硬上限 NO-GO 线</th>
+                      <td>AR_WholeFile − D0_Oracle ≤ 25.0 pts</td>
+                      <td><strong>32.0 pts</strong>（54.0% − 22.0%）</td>
+                      <td><strong>触发硬 NO-GO</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="prose">
+              <h3>4.1 定位等预算消融：未掩码恒等捷径击穿 1-Pass 涟漪传播</h3>
+              <p>表 3 与图 1 展示了四种定位策略在完全相同掩码行比例（<code>0.2572</code>）下的真实表现。最初设想仅用 1 次额外并行前向即可捕获耦合点的 <code>L3_IMWP_1Pass_Unmasked</code>（耗时仅 165 ms），次级召回率只有 <strong>29.46%</strong>，甚至落后于最朴素的单遍基线 <code>L1</code>（34.82%）。原因在 <code>dev_12</code> 上被直接抓获：<code>unmasked_self_prob_mean_dev = 0.9215</code>——只要旧 Token 没有被真正掩掉，双向 Transformer 就会走“恒等自复制捷径”，KL 涟漪根本传播不开。即便升级为 8 组跨步反事实掩码的 <code>L4_IMWP_Counterfactual_Masked</code>（11.66 次前向、1225 ms），虽然行级 PR-AUC 升至全场最高的 <strong>0.4574</strong>，但次级 Hunk 召回（38.39% micro / 42.52% macro）和全覆盖率（10.0%）依然输给了 <code>L2_RtR_LineMasked</code> 基线（41.07% / 49.33%，全覆盖 12.0%）。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-loc" tabindex="0">
+                <table>
+                  <caption id="tbl-loc">
+                    表 3｜多 Hunk 定位策略等预算对照（eval_50，平均掩码行比例均为 0.2572）
+                    <span>数据逐项核对自 summary_metrics.json。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">定位策略</th>
+                      <th scope="col" class="bar-cell">次级 Recall (micro / macro)</th>
+                      <th scope="col">全 Hunk Recall</th>
+                      <th scope="col">全覆盖率</th>
+                      <th scope="col">行 F1</th>
+                      <th scope="col">PR-AUC</th>
+                      <th scope="col">均前向 / 延迟</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row"><code>L1_SinglePass_Unmasked</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">34.82% / 33.43%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:35%"></div></div>
+                        </div>
+                      </td>
+                      <td>37.76%</td>
+                      <td>4.0%</td>
+                      <td>0.2809</td>
+                      <td>0.3991</td>
+                      <td>1.0 / 593 ms</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row"><code>L2_RtR_LineMasked</code>（基线）</th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">41.07% / 49.33%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:49%"></div></div>
+                        </div>
+                      </td>
+                      <td><strong>47.96%</strong></td>
+                      <td><strong>12.0%</strong></td>
+                      <td><strong>0.3240</strong></td>
+                      <td>0.4300</td>
+                      <td>14.46 / 1904 ms</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row"><code>L3_IMWP_1Pass_Unmasked</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">29.46% / 28.77%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:29%"></div></div>
+                        </div>
+                      </td>
+                      <td>33.14%</td>
+                      <td>4.0%</td>
+                      <td>0.2533</td>
+                      <td>0.3861</td>
+                      <td>2.0 / <strong>165 ms</strong></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>L4_IMWP_Counterfactual_Masked</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">38.39% / 42.52%</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:43%"></div></div>
+                        </div>
+                        <span class="delta-tag">-2.68 pts</span>
+                      </td>
+                      <td>41.79%</td>
+                      <td>10.0%</td>
+                      <td>0.2838</td>
+                      <td><strong>0.4574</strong></td>
+                      <td>11.66 / 1225 ms</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>实测原图 1｜等掩码预算下四类多 Hunk 定位策略指标对比</strong>
+                <span class="visual-badge">来源：S08 eval_50 原始输出图 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/dllm-code-editing-copy-inertia/fig1_localization_recall_f1.png', 'S08 Fig 1: Matched-Budget Multi-Hunk Localization', '等掩码行比例 0.2572 下，L1..L4 四种定位策略在 eval_50 上的次级 Hunk 召回率、行级 F1 与行级 PR-AUC 柱状对照。')">
+                  <img src="/research/dllm-code-editing-copy-inertia/fig1_localization_recall_f1.png" alt="S08 Fig 1: Matched-Budget Multi-Hunk Localization">
+                  <span class="zoom-hint">点击放大查看原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. L3 为什么掉到 L1 以下？</strong>
+                    未掩码区域自身概率均值高达 0.9215，单遍涟漪分布几乎纹丝不动，反而把原本有用的单点先验稀释到 29.46%。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. L4 赢得排序，却输了离散截断</strong>
+                    L4 的行级 PR-AUC 升至全场最高（0.4574），说明多步反事实掩码确有排序信号；但在固定预算截断下仍落后 L2_RtR。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 主瓶颈仍是总体全覆盖极低</strong>
+                    哪怕是最强的 L2_RtR，能同时框中全部 2–4 个真实 Hunk 的题目也仅占 12.0%，为下游修复埋下致命漏检。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="prose">
+              <h3>4.2 八组修复主表：揭开“50.75% 锁死”与“定长饱和”的真相</h3>
+              <p>将定位与去噪合在一起观察表 4，两个完全颠覆原假说的反直觉事实浮出水面。第一，<code>D2_IMWP_Default</code>、<code>D3_IMWP_HardCopyBlock</code>、<code>D4_IMWP_AntiInertiaCFG</code> 与 <code>D5_CRISPDiff_Full</code> 四组的 <code>hunk_copy_lockin_rate</code> <strong>一字不差地锁定在 50.75%</strong>（Bootstrap 差值 0.0000，CI [0.0, 0.0]），而真正被掩码的槽位内，原 Bug Token 复原率其实只有 <strong>2.23%–3.30%</strong>。这直接说明：绝大部分 Hunk 锁死不是去噪期“复制惯性把 Bug 填回来”，而是<strong>定位阶段根本没把那些 Hunk 掩起来</strong>——<code>Anti-Inertia CFG</code> 只作用于已掩码槽位，根本触达不了未掩码区域，反而把平均延迟从 2615 ms 拖高至 3429–4171 ms。第二，一个意外但极有价值的对照信号是 <code>A2_Qwen25Coder_SearchReplace</code>：即便强如 AR 模型，改用显式锚点 Search-and-Replace 接口后 Pass@1 也从 54.0% 跌至 <strong>18.0%</strong>（68.75% 锁死、46.0% 整文件原样未动），再次印证“精确锚点定位”是跨范式共性难题。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-arms" tabindex="0">
+                <table>
+                  <caption id="tbl-arms">
+                    表 4｜八组修复主表（eval_50：40 CanItEdit + 10 HumanEvalPack，T=24，bs=1 CUDA 同步计时）
+                    <span>D0..D5 缓冲槽饱和率均为 100%；D5 vs D1 McNemar p=1.0，D5 vs A1 p=0.0。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">对比组</th>
+                      <th scope="col" class="bar-cell">Pass@1 (50)</th>
+                      <th scope="col">CanItEdit (40)</th>
+                      <th scope="col">HEPack (10)</th>
+                      <th scope="col">语法崩溃</th>
+                      <th scope="col">Hunk 锁死</th>
+                      <th scope="col">掩码复原</th>
+                      <th scope="col">均 / 中位延迟</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row"><code>D0_OracleCanvas_Default</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">22.0% (11)</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:41%"></div></div>
+                        </div>
+                      </td>
+                      <td>10.0% (4)</td>
+                      <td><strong>70.0% (7)</strong></td>
+                      <td>22.0%</td>
+                      <td>7.75%</td>
+                      <td>2.91%</td>
+                      <td>1301 / 1064 ms</td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>D1_RtR_Default</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">2.0% (1)</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:4%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.0% (0)</td>
+                      <td>10.0% (1)</td>
+                      <td>28.0%</td>
+                      <td>49.39%</td>
+                      <td>2.23%</td>
+                      <td>3318 / 2013 ms</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row"><code>D2_IMWP_Default</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0% (0)</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:1%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.0% (0)</td>
+                      <td>0.0% (0)</td>
+                      <td>32.0%</td>
+                      <td>50.75%</td>
+                      <td>3.15%</td>
+                      <td>2615 / 2322 ms</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row"><code>D3_IMWP_HardCopyBlock</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0% (0)</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:1%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.0% (0)</td>
+                      <td>0.0% (0)</td>
+                      <td>34.0%</td>
+                      <td>50.75%</td>
+                      <td>2.57%</td>
+                      <td>2625 / 2329 ms</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row"><code>D4_IMWP_AntiInertiaCFG</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0% (0)</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:1%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.0% (0)</td>
+                      <td>0.0% (0)</td>
+                      <td>28.0%</td>
+                      <td>50.75%</td>
+                      <td>3.26%</td>
+                      <td>4171 / 3691 ms</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row"><code>D5_CRISPDiff_Full</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0% (0)</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:1%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.0% (0)</td>
+                      <td>0.0% (0)</td>
+                      <td>28.0%</td>
+                      <td>50.75%</td>
+                      <td>3.30%</td>
+                      <td>3429 / 2920 ms</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row"><code>A1_Qwen25Coder_WholeFile</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">54.0% (27)</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+                        </div>
+                        <span class="delta-tag">基准锚点</span>
+                      </td>
+                      <td><strong>47.5% (19)</strong></td>
+                      <td><strong>80.0% (8)</strong></td>
+                      <td><strong>0.0%</strong></td>
+                      <td>32.06%</td>
+                      <td>—</td>
+                      <td>6900 / 5839 ms</td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>A2_Qwen25Coder_SearchReplace</code></th>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">18.0% (9)</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:33%"></div></div>
+                        </div>
+                      </td>
+                      <td>10.0% (4)</td>
+                      <td>50.0% (5)</td>
+                      <td>2.0%</td>
+                      <td>68.75%</td>
+                      <td>—</td>
+                      <td>6102 / 5645 ms</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>实测原图 2｜“Hunk 锁死”与“掩码内 Bug 复原率”的巨大落差（D1..D5）</strong>
+                <span class="visual-badge">来源：S08 eval_50 原始输出图 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/dllm-code-editing-copy-inertia/fig2_copy_lockin_vs_syntax_crash.png', 'S08 Fig 2: Copy Inertia & Syntax Stability Ablation', 'D1..D5 五组扩散方案的 Hunk 复制锁死率（红柱，49.39%–50.75%）、掩码槽位内原 Bug Token 复原率（橙柱，2.23%–3.30%）与语法崩溃率（深蓝柱，28%–34%）。')">
+                  <img src="/research/dllm-code-editing-copy-inertia/fig2_copy_lockin_vs_syntax_crash.png" alt="S08 Fig 2: Copy Inertia & Syntax Stability Ablation">
+                  <span class="zoom-hint">点击放大查看原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point" data-kind="warn">
+                    <strong>1. 红柱完全拉平（50.75%）</strong>
+                    D2/D3/D4/D5 共享同一套 L4 定位掩码，无论上硬阻断还是反惯性 CFG，红柱高度一丝未动（差值 0.0000）。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 橙柱其实微乎其微</strong>
+                    真正进入掩码槽位后，原 Bug Token 复原率仅 2.23%–3.30%；在多点自主修复里，复制惯性不是头号杀手。
+                  </div>
+                  <div class="note-point">
+                    <strong>3. 深蓝柱居高不下（28%–34%）</strong>
+                    即便 D5 启用静态 AST 微重掩码（32% 任务触发），定长画布截断导致的语法崩溃仍停留在 28%（仅优于 D3 的 34% 六个点）。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜D0_Oracle 分水岭与“漏检锁死 vs 掩码复原”双解耦图</strong>
+                <span class="visual-badge">S08 核心因果解剖图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 332" role="img" aria-label="D0 Oracle 在 HumanEvalPack 与 CanItEdit 上的分水岭表现及 50.75% 漏检锁死与 2.2%-3.3% 掩码复原解耦图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <!-- Left Panel: D0_Oracle Watershed -->
+                  <rect x="20" y="16" width="404" height="300" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.3"/>
+                  <text x="40" y="42" font-size="13.5" font-weight="700" fill="#182635">A. 定长画布分水岭：D0_Oracle vs AR (A1)</text>
+                  <text x="40" y="60" font-size="11" fill="#667686">D0..D5 全线缓冲槽饱和率 = 100%（缺少 &lt;PAD&gt;/&lt;DELETE&gt; 原语）</text>
+
+                  <!-- HumanEvalPack bars -->
+                  <text x="40" y="92" font-size="11.5" font-weight="700" fill="#124e4a">HumanEvalPack（10 题 · 等长：行差中位 0，范围 0..+2）</text>
+                  <text x="40" y="114" font-size="11" fill="#3d4f60">D0</text>
+                  <rect x="68" y="101" width="231" height="18" rx="4" fill="#1b6b66"/>
+                  <text x="307" y="114" font-size="11" font-weight="700" fill="#124e4a">70.0% (7/10)</text>
+                  <text x="40" y="138" font-size="11" fill="#3d4f60">A1</text>
+                  <rect x="68" y="125" width="264" height="18" rx="4" fill="#2e4f8a"/>
+                  <text x="340" y="138" font-size="11" font-weight="700" fill="#2e4f8a">80.0% (8/10)</text>
+
+                  <!-- CanItEdit bars -->
+                  <text x="40" y="174" font-size="11.5" font-weight="700" fill="#b23b35">CanItEdit（40 题 · 变长：均 3.50 Hunks，中位 +6 / 最大 +39）</text>
+                  <text x="40" y="196" font-size="11" fill="#3d4f60">D0</text>
+                  <rect x="68" y="183" width="33" height="18" rx="4" fill="#b23b35"/>
+                  <text x="109" y="196" font-size="11" font-weight="700" fill="#b23b35">10.0% (4/40) — 暴跌 60 pts</text>
+                  <text x="40" y="220" font-size="11" fill="#3d4f60">A1</text>
+                  <rect x="68" y="207" width="157" height="18" rx="4" fill="#2e4f8a"/>
+                  <text x="233" y="220" font-size="11" font-weight="700" fill="#2e4f8a">47.5% (19/40)</text>
+
+                  <!-- 11 passed tasks line delta strip -->
+                  <rect x="38" y="242" width="368" height="58" rx="6" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="52" y="261" font-size="11" font-weight="700" fill="#124e4a">D0 全场唯一通过的 11 题行差分布（8/11 严格等长）：</text>
+                  <g font-size="11" font-weight="700" text-anchor="middle">
+                    <rect x="52" y="269" width="28" height="22" rx="4" fill="#fdf3e4" stroke="#e7b877"/><text x="66" y="284" fill="#b56517">-4</text>
+                    <rect x="84" y="269" width="28" height="22" rx="4" fill="#fdf3e4" stroke="#e7b877"/><text x="98" y="284" fill="#b56517">-3</text>
+                    <rect x="116" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="128" y="284" fill="#fff">0</text>
+                    <rect x="143" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="155" y="284" fill="#fff">0</text>
+                    <rect x="170" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="182" y="284" fill="#fff">0</text>
+                    <rect x="197" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="209" y="284" fill="#fff">0</text>
+                    <rect x="224" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="236" y="284" fill="#fff">0</text>
+                    <rect x="251" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="263" y="284" fill="#fff">0</text>
+                    <rect x="278" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="290" y="284" fill="#fff">0</text>
+                    <rect x="305" y="269" width="24" height="22" rx="4" fill="#1b6b66"/><text x="317" y="284" fill="#fff">0</text>
+                    <rect x="333" y="269" width="28" height="22" rx="4" fill="#fdf3e4" stroke="#e7b877"/><text x="347" y="284" fill="#b56517">+6</text>
+                  </g>
+                  <text x="382" y="284" text-anchor="middle" font-size="10" fill="#124e4a">1.3s</text>
+
+                  <!-- Right Panel: Lock-in Decomposition -->
+                  <rect x="440" y="16" width="400" height="300" rx="10" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.3"/>
+                  <text x="460" y="42" font-size="13.5" font-weight="700" fill="#182635">B. 50.75% 锁死率的真实因果拆解</text>
+                  <text x="460" y="60" font-size="11" fill="#667686">为什么 Anti-Inertia CFG（D4/D5）对锁死率完全零改善？</text>
+
+                  <!-- Top bar: total hunk lock-in -->
+                  <text x="460" y="96" font-size="11.5" font-weight="700" fill="#b23b35">表观 Hunk 锁死率（D2 = D3 = D4 = D5）</text>
+                  <rect x="460" y="106" width="356" height="36" rx="6" fill="#ece8e0"/>
+                  <rect x="460" y="106" width="285" height="36" rx="6" fill="#b23b35"/>
+                  <text x="602" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">~47.5–48.5% 未被掩码漏检区</text>
+                  <rect x="745" y="106" width="18" height="36" fill="#e7b877"/>
+                  <text x="790" y="129" text-anchor="middle" font-size="11" font-weight="700" fill="#182635">50.75%</text>
+
+                  <!-- Annotation arrow -->
+                  <line x1="602" y1="146" x2="602" y2="176" stroke="#b23b35" stroke-width="1.5" stroke-dasharray="4 3"/>
+                  <rect x="460" y="178" width="356" height="44" rx="6" fill="#fceceb" stroke="#e5b3af"/>
+                  <text x="476" y="196" font-size="11" font-weight="700" fill="#b23b35">CFG 引导无法触达未掩码区域！</text>
+                  <text x="476" y="213" font-size="10.5" fill="#3d4f60">D2..D5 共享同一套 L4 掩码，漏检 Hunk 被冻结保护，导致锁死率恒等。</text>
+
+                  <!-- Bottom comparison: masked slot restoration -->
+                  <text x="460" y="250" font-size="11.5" font-weight="700" fill="#b56517">真正被掩码槽位内：原 Bug Token 复原率（eval_50）</text>
+                  <g font-size="10.5" fill="#3d4f60">
+                    <text x="460" y="272">D1_RtR</text>
+                    <rect x="520" y="261" width="13" height="14" rx="3" fill="#b56517"/><text x="540" y="272" font-weight="700">2.23%</text>
+                    <text x="615" y="272">D2_Def</text>
+                    <rect x="670" y="261" width="19" height="14" rx="3" fill="#b56517"/><text x="696" y="272" font-weight="700">3.15%</text>
+                    <text x="460" y="296">D3_Hard</text>
+                    <rect x="520" y="285" width="15" height="14" rx="3" fill="#b56517"/><text x="542" y="296" font-weight="700">2.57%</text>
+                    <text x="615" y="296">D4/D5</text>
+                    <rect x="670" y="285" width="20" height="14" rx="3" fill="#b56517"/><text x="697" y="296" font-weight="700">3.26% / 3.30%</text>
+                  </g>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>左图揭示 <code>D0_Oracle</code> 的唯一可用窗口在等长局部替换（8/11 通过题行差为 0）；右图把“表观复制锁死”与“掩码内复制惯性”彻底剥开——在未掩码 Hunk 漏检占比近半的前提下，继续在去噪期加反惯性 CFG 无异于隔靴搔痒。注：右侧色块按比例示意，实际未掩码漏检与槽位复原口径分母不同（Hunk 级 vs Token 级）。
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>实测原图 3｜Pass@1 与端到端墙钟延迟帕累托分布（dLLM vs AR）</strong>
+                <span class="visual-badge">来源：S08 eval_50 原始输出图 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/dllm-code-editing-copy-inertia/fig3_pass1_vs_wallclock_pareto.png', 'S08 Fig 3: Pass@1 vs Wall-Clock Latency (dLLM vs AR)', 'bs=1 CUDA 同步端到端墙钟延迟（ms/题）与 Pass@1 散点对照。D2/D3 在 (2615–2625 ms, 0%) 重叠，D4/D5 在 (3429–4171 ms, 0%) 附近接近零轴。')">
+                  <img src="/research/dllm-code-editing-copy-inertia/fig3_pass1_vs_wallclock_pareto.png" alt="S08 Fig 3: Pass@1 vs Wall-Clock Latency (dLLM vs AR)">
+                  <span class="zoom-hint">点击放大查看原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. D0 Oracle 是唯一“左上角亮点”</strong>
+                    人工给准掩码时 <code>D0</code> 仅需 1301 ms（快 AR 5.3×），但总 Pass@1 仅 22.0%——主要拖累来自变长 <code>CanItEdit</code>。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 底部重叠点读取提示</strong>
+                    因四组全部为 0% Pass@1，原图中 <code>D2</code>（2615 ms）与 <code>D3</code>（2625 ms）几乎完全重合，<code>D5</code>（3429 ms）与 <code>D4</code>（4171 ms）紧贴零轴；完整精确值见表 4。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 速度优势被定位+双分支 CFG 吞噬</strong>
+                    加上 <code>L4</code> 定位与 <code>Batch=2</code> CFG 后，<code>D5</code> 均耗时拉升至 3429 ms，相对 <code>A1</code>（6900 ms）仅加速 2.013×，未达 2.5× 生死线。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout" data-tone="caution">
+              <strong>透明审计披露与可复用工程经验：</strong>
+              (1) <strong>唯一未过的审计项（14/15 通过）：</strong>自动化反作弊脚本中 <code>#14 vram_24gb_budget_and_clean_model_handoff</code> 未通过——<code>dllm_peak_gib = 17.054</code>、<code>ar_peak_gib = 14.513</code>（均在 24GB 预算内），但函数内卸载 dLLM 后的残余显存统计读数为 <code>14.193 GiB</code>（超出 <code>0.5 GiB</code> 交接阈值）。该项仅属于进程内显存回收统计假象，不污染任何定位或修复评测结果。<br>
+              (2) <strong>典型错误画像（<code>canonical_diff_comparisons.md</code>）：</strong>在 <code>canitedit_111/115/12/16/24/28</code> 等代表题上，<code>A1</code> 全文件重写全部通过且 0.0% 语法错，而 <code>D1/D3/D5</code> 大量卡在 <code>SyntaxError</code>、<code>NameError</code>、<code>TypeError</code>、<code>AttributeError</code>。<br>
+              (3) <strong>止损结论：</strong>依据 <em>Fast Falsification First</em> 原则，S08 已正式封存归档，不再向免训练壳子上叠补丁；后续应将算力投向带弹性原语或轻训策略的路线。
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>扩散代码模型不是“全能 AR 替代品”，它的甜点区严格落在<strong>等长局部替换</strong>与<strong>已知跨度变长 FIM</strong>；面对无测试门控的多 Hunk 自主重构，AR 全文件重写依然稳压当前 7B 开源 dLLM。
+            </div>
+
+            <div class="prose">
+              <p>综合 <code>DreamOn</code>、<code>Tao et al.</code>、<code>RtR</code>、<code>Wu et al.</code> 与本次 <strong>S08</strong> 的正反双侧证据，研究社区的路线正在迅速收敛到三个务实方向：<strong>其一，先补弹性画布原语</strong>（<code>[expand]</code>/<code>[delete]</code> 或轻训变长 LoRA），告别定长缓冲槽截断；<strong>其二，用测试执行反馈代替纯静态定位</strong>（参照 <code>RtR</code> 的单测门控级联与自博弈造错填充），避免在无验证器前提下赌一次全量多点定位；<strong>其三，把 AR 与 dLLM 异构分工</strong>——让擅长长程结构规划的 AR 确定修改锚点或处理大幅增删重构，让双向并行快的 dLLM 接管局部等长/已知跨度精修。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 3｜任务变长幅度 × 定位可获性下的代码编辑选型相图</strong>
+                <span class="visual-badge">跨范式工程决策框架</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 278" role="img" aria-label="根据任务是否等长与是否已知编辑位置选择 AR 或 dLLM 代码编辑方案的二维相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <rect x="86" y="18" width="748" height="212" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <line x1="460" y1="18" x2="460" y2="230" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+                  <line x1="86" y1="124" x2="834" y2="124" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+                  <text x="72" y="66" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">已知跨度 /</text>
+                  <text x="72" y="82" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">有 Oracle 位置</text>
+                  <text x="72" y="172" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">模型自主 /</text>
+                  <text x="72" y="188" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">多 Hunk 定位</text>
+
+                  <text x="273" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">等长 / 微幅局部替换（ΔLines ≈ 0）</text>
+                  <text x="647" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">大跨度增删重构（ΔLines ≫ 0，如 CanItEdit）</text>
+
+                  <!-- Q1: Known + Equal -->
+                  <rect x="104" y="32" width="338" height="78" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="120" y="54" font-size="13" font-weight="700" fill="#124e4a">定长 dLLM 原位去噪（最佳甜点区）</text>
+                  <text x="120" y="74" font-size="11.5" fill="#3d4f60">HumanEvalPack 实测 70%（vs AR 80%），</text>
+                  <text x="120" y="92" font-size="11.5" fill="#3d4f60">均耗时仅 1.3s，无须微调即可享受并行速度。</text>
+
+                  <!-- Q2: Known + Variable -->
+                  <rect x="478" y="32" width="338" height="78" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="494" y="54" font-size="13" font-weight="700" fill="#2e4f8a">弹性画布 dLLM（DreamOn [expand]/[delete]）</text>
+                  <text x="494" y="74" font-size="11.5" fill="#3d4f60">多行 FIM 达 63.8% 反超 Qwen2.5-Coder 58.7%；</text>
+                  <text x="494" y="92" font-size="11.5" fill="#3d4f60">切忌继续用定长画布硬撑（CanItEdit 仅 10%）。</text>
+
+                  <!-- Q3: Auto + Equal -->
+                  <rect x="104" y="138" width="338" height="78" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="120" y="160" font-size="13" font-weight="700" fill="#b56517">测试门控级联（RtR）+ 双位点回退</text>
+                  <text x="120" y="180" font-size="11.5" fill="#3d4f60">单点 Bug 用重构误差逐行排雷并配单测闸门，</text>
+                  <text x="120" y="198" font-size="11.5" fill="#3d4f60">HumanEvalFix 可达 69.7%（9.9 次前向）。</text>
+
+                  <!-- Q4: Auto + Variable -->
+                  <rect x="478" y="138" width="338" height="78" rx="7" fill="#fceceb" stroke="#e5b3af"/>
+                  <text x="494" y="160" font-size="13" font-weight="700" fill="#b23b35">AR 全文件重写 / 弹性 LoRA + 执行验证</text>
+                  <text x="494" y="180" font-size="11.5" fill="#3d4f60">当前 7B 免训练 dLLM 在此为 0%–2%（组合断层）；</text>
+                  <text x="494" y="198" font-size="11.5" fill="#3d4f60">生产任务首选 Qwen2.5-Coder 全重写（54%，0% 语法错）。</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>先判定“是否具备精确位置”与“改动是否大幅增删行数”，再决定采用定长 dLLM、弹性 dLLM、测试门控级联还是 AR 全文件重写。
+              </div>
+            </div>
+
+            <div class="decision-widget" aria-label="不同场景工程与科研选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 等长局部替换 / 低延迟修补</strong>
+                  单行逻辑错、符号反转、已知行号区间
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 变长跨度代码补全（FIM）</strong>
+                  IDE 光标填空、已知跨度多行插入/删除
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 多 Hunk 重构与后续选题</strong>
+                  无 Oracle 跨度、伴随大段新增逻辑
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-equal" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>定长 dLLM 原位编辑 / RtR</strong><br>若无单测但已知位置直接用 <code>Dream-Coder-7B</code>；有单测时套用 <code>RtR</code> 逐行排雷，失败再回退整函数重写。</div>
+                <div class="dp-box"><span class="kicker">实测预期</span><strong>1.3s 级响应 · 逼近 AR</strong><br>在 <code>HumanEvalPack</code> 等长子集上 <code>D0</code> 达 70%（vs AR 80%）；<code>RtR</code> 在 HumanEvalFix 达 69.7%。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要盲目叠加 Batch=2 CFG</strong><br>CFG 令墙钟延迟翻倍却无法修复漏检区域，且硬阻断原 Token 反而推高语法崩溃率至 34%。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-elastic" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>DreamOn 弹性状态微调</strong><br>引入 <code>[expand]</code> 与 <code>[delete]</code> 两种扩散状态及广播删除推理加速，赋予模型原生伸缩长度能力。</div>
+                <div class="dp-box"><span class="kicker">实测预期</span><strong>多行 FIM 反超 7B AR</strong><br>在 <code>HumanEval-Infilling</code> 多行补全从 43.2% 跃升至 63.8%（<code>Qwen2.5-Coder-7B</code> 为 58.7%）。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>切忌只靠定长槽位+固定缓冲</strong><br>S08 实测 <code>buffer_slots = 4</code> 与 <code>8</code> 在 <code>dev_12</code> 上饱和率均为 100%，无法覆盖 +6 至 +39 行重构。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-multi" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">首选路线</span><strong>生产用 AR 重写 / 科研转轻训</strong><br>生产侧直接选用 <code>Qwen2.5-Coder-7B</code> 全文件重写（54.0%，0% 语法错）；科研侧转向带弹性原语的 RL / 双模协同。</div>
+                <div class="dp-box"><span class="kicker">关键启示</span><strong>先验底座 Oracle 天花板</strong><br>任何编辑算法开干前先跑一次 Oracle 跨度对照；若底座自身已落后 AR &gt; 25 pts，立即止损不堆免训练壳子。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>慎用未掩码 1-Pass 涟漪打分</strong><br>双向模型未掩码自身概率达 0.9215，会制造严重恒等捷径；也别把显式 <code>Search-Replace</code> 默认当作万能接口（AR 亦掉至 18%）。</div>
+              </div>
+            </div>
+          </section>
+
+          <details class="supplement">
+            <summary>补充说明：Phase 0 Dev 校准参数、统计检验与运行时对齐明细</summary>
+            <p><strong>1. Phase 0 Dev（<code>dev_12</code>，12 题多 Hunk 校准集）：</strong>锁定超参 <code>mask_ratio = 0.22</code>、<code>buffer_slots = 4</code>、<code>hard_copy_beta = 2.0</code>、<code>lambda_cfg = 0.8</code>、<code>mu_copy = 0.5</code>，以及变体 <code>L4_IMWP_Counterfactual_Masked</code>。在 <code>dev_12</code> 上实测 <code>unmasked_self_prob_mean_dev = 0.9215</code>；将缓冲槽从 4 扩大到 8 时，<code>pass_at_1</code> 仍持平于 0.0833、<code>buffer_saturation_rate</code> 仍为 1.0。</p>
+            <p><strong>2. 核心统计检验（<code>summary_metrics.json</code>）：</strong><code>mcnemar_D5_vs_D1</code>：0 vs 1（<em>p</em> = 1.0）；<code>mcnemar_D5_vs_D3</code>：0 vs 0（<em>p</em> = 1.0）；<code>mcnemar_D5_vs_A1</code>：0 vs 27（<em>p</em> = 0.0）；<code>bootstrap_loc_sec_recall_IMWP_vs_RtR</code>（macro diff）：均值 −0.0682，95% CI [−0.1612, +0.0150]；<code>bootstrap_lockin_D5_vs_D2</code>：均值 0.0，95% CI [0.0, 0.0]。</p>
+            <p><strong>3. 运行时门禁与显存遥测：</strong><code>right_shift_logits = true</code>、<code>tail_logits_max_abs_diff = 0.0</code>、<code>cfg_batch2_top1_eq = 1.0</code>、<code>cfg_batch2_max_kl = 0.0007678</code>、<code>cfg_batch2_max_abs_diff = 0.3359375</code>、<code>mask_probe_plus_prob = 0.96274</code>、<code>unmasked_frozen_corruptions_total = 0</code>；<code>dllm_peak_gib = 17.054</code>、<code>ar_peak_gib = 14.513</code>、卸载后残余统计 <code>14.193 GiB</code>（唯一未过审计项 <code>#14</code>，不污染任何评测结果）。</p>
+          </details>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>S08 · CRISP-Diff 严控证伪实验档案（内部一手材料，2026-12-26）。</cite> 核读 <code>POSTMORTEM_REPORT.md</code>、<code>summary_metrics.json</code>、<code>phase0_report.json</code>、<code>runtime_gates.json</code>、<code>anti_hacking_audit_report.json</code>、<code>canonical_diff_comparisons.md</code> 及 3 张原始结果图（<code>fig1</code>–<code>fig3</code>）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>Nie et al. (2025, arXiv:2502.09992).</cite> Large Language Diffusion Models (LLaDA). 核读 arXiv HTML 摘要与章节大纲（正向加掩、反向并行去噪及与 AR 基线的可扩展性对比）。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Xie et al. (2025, arXiv:2509.01142).</cite> Dream-Coder 7B: An Open Diffusion Language Model for Code. 核读 arXiv HTML 摘要、第 5.3 节与 Table 4（HumanEval 82.9%、MBPP 79.6%、EvalPlus 73.1%、LiveCodeBench 21.4%）。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Tao et al. (2026, arXiv:2609.38257).</cite> How Should Diffusion Language Models Edit Code? 核读 arXiv HTML 摘要、引言及 Table 1–2（CanItEdit 四类接口与 Clean gold 25.4% vs Drop 6.3% / Expand ±1 7.7% 脚手架扰动实验）。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Wu et al. (2026, arXiv:2602.01326).</cite> DreamOn: Diffusion Language Models For Code Infilling Beyond Fixed-size Canvas. 核读 arXiv HTML 摘要、第 3.1/3.4/4.3 节及 Table 1（<code>[expand]</code>/<code>[delete]</code> 状态、广播删除及 HumanEval-Infilling 92.1% / 63.8%）。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Wu et al. (2026, arXiv:2612.37294).</cite> When Does Blocking a Copy Repair Code in Masked Diffusion Language Models? 核读 arXiv HTML 摘要与 Table 22（并行 <code>k+1</code> / 串行 <code>2<sup>k</sup></code> 紧界、双位点回退 +3.24 / +4.87 pp 及 RemeDi 审计）。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Cassano et al. (COLM 2024, arXiv:2312.12450).</cite> Can It Edit? Evaluating the Ability of Large Language Models to Follow Code Editing Instructions. 核读 arXiv HTML 摘要与第 3 节（105 题三类编辑 × 双指令 = 210 次评测构造）。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Hui et al. (2024, arXiv:2409.12186).</cite> Qwen2.5-Coder Technical Report. 核读 arXiv HTML 摘要与第 7.3 节（5.5T Token 预训练及 Aider 代码编辑基准 Pass@1 51.9%）。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Muennighoff et al. (2023, arXiv:2308.07124).</cite> OctoPack: Instruction Tuning Code Large Language Models (HumanEvalPack). 核读 arXiv HTML 摘要与大纲（Code Repair/Explain/Synthesis 三任务基准背景）。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Oved &amp; Wolf (2026, arXiv:2612.26721).</cite> Remask to Repair: Efficient Test-Gated Edit-First Code Repair for Diffusion and Autoregressive Models. 核读 arXiv HTML 摘要与引言（HumanEvalFix 69.7% @ 9.9 前向 vs 58.5% @ 22.2 前向）。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点 · 含单卡严控证伪复盘与原图灯箱预览</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="实证图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

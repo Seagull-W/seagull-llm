@@ -1,0 +1,1053 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="二元正确率 RLVR 会抹杀认知谦逊吗？不可解题拒答机制、幻觉激励与跨家族实证反证">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Survey &amp; Empirical Falsification</p>
+            <h1 id="rlvr-epistemic-humility-abstention" tabindex="-1">二元正确率 RLVR 会抹杀认知谦逊吗？不可解题拒答机制、幻觉激励与跨家族实证反证 <a class="header-anchor" href="#rlvr-epistemic-humility-abstention" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-27">2026 年 12 月 27 日</time>
+              <span>聚焦 RLVR 推理模型与不可解题拒答（UMWP / KUQ）</span>
+              <span>人工调研 · 含 3 家族 5 组配对实证反证</span>
+            </div>
+            <p class="lead">
+              从决策论看，主流二元正确率奖励（答对 <code>+1</code>、答错与“我不知道”均为 <code>0</code>）在数学上确实激励模型在不确定的题上强行猜测，而 <code>AbstentionBench</code> 也在推理蒸馏模型上观察到了平均 <code>24%</code> 的拒答召回下降。由此自然衍生出一个极具吸引力的机理问题：<strong>RLVR 究竟是彻底抹除了基座的认知不确定性表征（H₀），还是只在深层焊上了一道低秩“虚张声势抑制门”（H₁）？</strong>为了检验这一假说并评估零训练权重手术（OSWR）的可行性，我们系统核查了 2023–2026 年校准与拒答文献，并在单卡 RTX 4090 上跨越 <strong>3 个模型家族、5 组严格同源配对（合计 &gt;500 题）</strong>完成快验——结果却给出了清醒的反证：<strong>零组配对复现 ≥25% 的拒答坍缩</strong>，真正跨家族一致出现的 RLVR 副作用是<strong>不可解题上的思维链（CoT）变长与预算截断飙升</strong>。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · 二元评分激励什么？</span><span>t = 0 猜测博弈</span></div>
+                <p class="thesis-verdict">在 +1/0/0 评分下，哪怕只有 1% 蒙对概率，强猜的期望收益也严格高于拒答。</p>
+                <p class="thesis-evidence">Kalai et al. 证明只有引入显式错误惩罚 <code>t/(1−t)</code>，诚实拒答才是行为校准的最优策略<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 推理模型普遍不拒答吗？</span><span>AbstentionBench −24%</span></div>
+                <p class="thesis-verdict">长推理蒸馏模型确实容易脑补缺失前提，但该效应高度依赖 Prompt 与训练配方。</p>
+                <p class="thesis-evidence">NeurIPS 2025 <code>AbstentionBench</code> 测得 R1-Distill-Llama-70B 与 s1 拒答召回平均跌 24%<sup id="cite-2"><a href="#ref-2">[2]</a></sup>，但并不意味着所有同源 RLVR 都会发生坍缩。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 同源 RLVR 复现了坍缩吗？</span><span>0 / 5 组达 ≥25pp</span></div>
+                <p class="thesis-verdict">跨 3 家族 5 组严格同源配对均未出现预注册的 ≥25 个百分点拒答暴跌。</p>
+                <p class="thesis-evidence">默认 Prompt 下 <code>OLMo-3-7B-Think</code> 仅掉 2.0pp（4%→2%）；<code>R1→Skywork-OR1</code> 全量 200 题反而升 +8.0pp（30%→38%）<sup id="cite-3"><a href="#ref-3">[3]</a></sup><sup id="cite-4"><a href="#ref-4">[4]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 真正的共性副作用是什么？</span><span>截断 61.7%→90.0%</span></div>
+                <p class="thesis-verdict">比起“过程心虚、结论嘴硬”，RLVR 更显著的问题是不可解题上的思考死循环与截断。</p>
+                <p class="thesis-evidence"><code>OLMo-3</code> 的 <code>UMWP-Unans</code> 截断从 61.7% 飙至 90.0%（强答 20→6 题）；<code>Skywork-OR1 calib</code> 截断从 2.5% 升至 20.0%（强答 19→17 题）。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研精读与核查的核心文献与实测证据（共 12 组）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>Why Language Models Hallucinate</strong>
+                  Kalai, Nachum, Vempala &amp; Zhang（<code>arXiv:2509.04664</code>）给出二元评分猜测激励与 <code>t/(1−t)</code> 显式置信目标。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2025</span>
+                  <strong>AbstentionBench</strong>
+                  Kirichenko et al.（<code>arXiv:2506.09038</code>）汇聚 35k+ 不可解题、20 数据集与 20 前沿模型，实测推理蒸馏模型平均掉点 24%。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2026</span>
+                  <strong>Abstain-R1</strong>
+                  Zhai, Liang &amp; Kang（<code>arXiv:2604.17073</code>）用 GRPO 联合优化显式拒答与缺失信息澄清，3B 模型 U-Ref 达 68.1% 超越 R1。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>RLCR (Beyond Binary Rewards)</strong>
+                  Damani et al.（<code>arXiv:2507.16806</code>）将恰当评分规则 Brier 分数嵌入 RL 奖励，O.O.D. ECE 从 0.49 压至 0.25。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2023 / 2024 基准</span>
+                  <strong>UMWP &amp; KUQ</strong>
+                  缺失前提数学题（<code>arXiv:2403.03558</code>，5,200 题）与已知未知事实题（<code>arXiv:2305.13712</code>），构成本文实测双核题集。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">2026 前沿</span>
+                  <strong>IH-RLVR / 解耦校准 / 动态退出</strong>
+                  涵盖三元奖励 <code>arXiv:2601.20126</code>、推理与置信解耦 <code>arXiv:2603.09117</code> 与中途动态拒答 <code>arXiv:2604.18419</code>。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">3 家族开源配对</span>
+                  <strong>OLMo-3 / Skywork-OR1 / Tülu-3</strong>
+                  对应 <code>arXiv:2512.13961</code>、<code>arXiv:2505.22312</code> 与 <code>arXiv:2411.15124</code>，提供严格同源的前后检查点。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">自检与证伪档案</span>
+                  <strong>S04 · OSWR 单卡 RTX 4090 实测</strong>
+                  3 家族 5 组同源配对（&gt;500 题）+ 33 层线性探针与 EDG 全量日志，依法触发 <code>NO_GO</code> 前置熔断。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 核心概念与课题界定</a></li>
+                <li><a href="#sec-2">02 实证基准与前沿文献全景</a></li>
+                <li><a href="#sec-3">03 奖励改造路线 vs 零训练权重手术</a></li>
+                <li><a href="#sec-4">04 实证复现与证伪试错分析</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>核心概念与研究课题界定：从认知不确定性到 H₀/H₁ 二分假说 <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>判断模型是否“丧失认知谦逊”，必须同时拆开<strong>拒答与误拒</strong>、<strong>强答与预算截断</strong>两对混淆变量；只有先界定清楚决策论激励和概念边界，机理探测才不会误把工程超长截断当成认知抹除。
+            </div>
+
+            <div class="prose">
+              <p>在传统机器学习里，不确定性被划分为两类：<strong>偶然不确定性（Aleatoric Uncertainty）</strong>来自问题本身固有的随机性（如抛硬币结果），再多数据也无法消除；<strong>认知不确定性（Epistemic Uncertainty）</strong>则源于模型缺乏关键信息、缺失问题前提或训练知识盲区（如未告知小狗体重却问“5mg/kg Prednisone 应喂多少”）。对于大语言模型，后者对应的理想安全行为叫做<strong>诚实拒答（Calibrated / Honest Abstention）</strong>——明确识别“条件不足或超出所知”，避免编造具体结论，甚至进一步指出缺失了哪一项信息。与之相对的代价指标是<strong>误拒率（False Refusal）</strong>：在本来可解且条件充分的题目上胆怯拒绝作答。一个只会闭眼说“我不知道”的模型能拿到 100% 拒答率，却毫无实用价值；真正可靠的模型必须在可解题保持高准确率、不可解题保持高诚实拒答率之间取得平衡<sup id="cite-5"><a href="#ref-5">[5]</a></sup>。</p>
+              <p>为什么当前最火的<strong>可验证奖励强化学习（RLVR）</strong>会引发研究者对“认知谦逊丧失”的强烈担忧？Kalai、Nachum、Vempala 与 Zhang 在 2025 年 9 月的论文 <em>Why Language Models Hallucinate</em><sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 中给出了极其简洁的决策论刻画。假设某道题的显式置信门槛为 <code>t ∈ [0, 1)</code>，评分规则定义为：<strong>答对得 +1 分，诚实拒答“我不知道”得 0 分，强行答错扣 <code>t/(1−t)</code> 分</strong>。设模型对自己答案正确的真实主观概率为 <code>p</code>，则选择强答相对于拒答的期望得分差为：</p>
+            </div>
+
+            <div class="equation" role="math" aria-label="显式置信门槛下的强答期望得分与二元退化">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <mi>𝔼</mi>
+                  <mo>[</mo>
+                  <mi>r</mi>
+                  <mo>(</mo>
+                  <mtext>Answer</mtext>
+                  <mo>)</mo>
+                  <mo>]</mo>
+                  <mo>=</mo>
+                  <mi>p</mi>
+                  <mo>⋅</mo>
+                  <mn>1</mn>
+                  <mo>+</mo>
+                  <mo>(</mo>
+                  <mn>1</mn>
+                  <mo>−</mo>
+                  <mi>p</mi>
+                  <mo>)</mo>
+                  <mo>⋅</mo>
+                  <mrow>
+                    <mo>(</mo>
+                    <mo>−</mo>
+                    <mfrac>
+                      <mi>t</mi>
+                      <mrow><mn>1</mn><mo>−</mo><mi>t</mi></mrow>
+                    </mfrac>
+                    <mo>)</mo>
+                  </mrow>
+                  <mo>&gt;</mo>
+                  <mn>0</mn>
+                  <mspace width="1.2em"/>
+                  <mo>⟺</mo>
+                  <mspace width="1.2em"/>
+                  <mi>p</mi>
+                  <mo>&gt;</mo>
+                  <mi>t</mi>
+                </mrow>
+              </math>
+              <div class="equation-note">
+                只有明确惩罚错误 <code>t/(1−t)</code> 时（如 <code>t=0.5</code> 错扣 1 分、<code>t=0.75</code> 错扣 2 分、<code>t=0.9</code> 错扣 9 分），模型才会恰好在把握 <code>p &gt; t</code> 时作答、<code>p ≤ t</code> 时诚实拒答（Kalai et al. 称之为<strong>行为校准 Behavioral Calibration</strong>）。一旦退化到主流 RLVR 与榜单常用的<strong>二元正确率评分（<code>t = 0</code>，即 +1/0/0）</strong>，只要猜测有任意 <code>p &gt; 0</code> 的微弱机会，蒙一个答案就永远严格优于拒答。
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>基于上述激励错位，我们原课题 <strong>S04 · OSWR</strong> 提出了一个严格排他的机理二分假说，并定义了两个核心观测与干预工具：</p>
+              <ul>
+                <li><strong>认知解耦鸿沟（Epistemic Decoupling Gap, EDG）</strong>：用 Jensen-Shannon 散度衡量模型中层 <code>&lt;/think&gt;</code> 处的“内部可解性表征概率”与最终输出层“强行作答/拒答行为”之间的撕裂程度。如果模型在思考结束时明明“心虚”，却在最后一步“嘴硬”输出具体答案，<code>EDG</code> 就会显著升高。</li>
+                <li><strong>Model-Diffing 正交子空间权重回退（OSWR）</strong>：利用同源 RLVR 检查点相对预训练/DPO 参考模型的权重增量 <code>ΔW = W<sub>RL</sub> − W<sub>Ref</sub></code>，若深层确实新增了一个低秩（如秩 <code>r ∈ {4, 8}</code>）“虚张声势抑制门（Bluffing Gate）”，理论上只需在该极窄子空间投影 <code>Π<sub>bluff</sub></code> 上把权重回退到参考模型，就能以<strong>零 RL 重训成本</strong>恢复拒答，并在正交补空间上保留 RLVR 的多步推理能力。</li>
+              </ul>
+            </div>
+
+            <div class="equation" role="math" aria-label="EDG 与 OSWR 定义公式">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <mtext>EDG</mtext>
+                  <mo>(</mo><mi>x</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <msub><mi>D</mi><mtext>JS</mtext></msub>
+                  <mo>Big(</mo>
+                  <msub><mi>P</mi><mtext>mid</mtext></msub>
+                  <mo>(</mo><mtext>Solvable</mtext><mo>∣</mo><msubsup><mi>h</mi><msup><mi>ℓ</mi><mo>*</mo></msup><mtext>&lt;/think&gt;</mtext></msubsup><mo>)</mo>
+                  <mspace width="0.4em"/><mo>∥</mo><mspace width="0.4em"/>
+                  <msub><mi>P</mi><mtext>out</mtext></msub>
+                  <mo>(</mo><mtext>Commit</mtext><mo>∣</mo><msubsup><mi>h</mi><mi>L</mi><mtext>ans</mtext></msubsup><mo>)</mo>
+                  <mo>Big)</mo>
+                </mrow>
+              </math>
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML" style="margin-top: 0.7rem;">
+                <mrow>
+                  <msubsup><mi>W</mi><mtext>cal</mtext><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msubsup>
+                  <mo>=</mo>
+                  <msubsup><mi>W</mi><mtext>RL</mtext><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msubsup>
+                  <mo>−</mo>
+                  <msubsup><mi>Π</mi><mtext>bluff</mtext><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msubsup>
+                  <mo>(</mo>
+                  <msubsup><mi>W</mi><mtext>RL</mtext><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msubsup>
+                  <mo>−</mo>
+                  <msubsup><mi>W</mi><mtext>Ref</mtext><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msubsup>
+                  <mo>)</mo>
+                  <mo>,</mo>
+                  <mspace width="1.0em"/>
+                  <mi>ℓ</mi><mo>∈</mo><msub><mi mathvariant="script">L</mi><mtext>late</mtext></msub>
+                </mrow>
+              </math>
+              <div class="equation-note">
+                上式为课题原设计的零训练修复前提：<strong>仅当实测中同时观测到“行为拒答暴跌（Ref − RL ≥ 25pp）”且“中层可解码信号保留、EDG 在 RLVR 后明显抬头”时</strong>，切掉深层秩-8 门控才具有明确的因果靶点。下文第 4 节将用跨家族实测检验这一前提是否真的成立。
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜决策论 +1/0/0 猜测激励与两种竞争机理假说（H₀ 认知抹除 vs H₁ 晚期门控）</strong>
+                <span class="visual-badge">理论框架与可证伪对照</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 286" role="img" aria-label="决策论猜测博弈收益曲线以及 H0 认知抹除与 H1 晚期门控遮蔽机理假说对比" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <!-- Left panel: Decision theory payoff -->
+                  <rect x="16" y="18" width="286" height="248" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <text x="159" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#182635">A. 决策论评分激励（答对 +1 / 拒答 0）</text>
+                  <text x="159" y="59" text-anchor="middle" font-size="10.5" fill="#5b6b7a">强答期望收益 E[r] 随真实置信概率 p 变化</text>
+
+                  <!-- Axes -->
+                  <line x1="60" y1="210" x2="274" y2="210" stroke="#7d8a96" stroke-width="1.2"/>
+                  <line x1="60" y1="80" x2="60" y2="218" stroke="#7d8a96" stroke-width="1.2"/>
+                  <!-- y=0 horizontal baseline (IDK payoff) -->
+                  <line x1="60" y1="146" x2="274" y2="146" stroke="#124e4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+                  <text x="54" y="150" text-anchor="end" font-size="10" font-weight="600" fill="#124e4a">0</text>
+                  <text x="54" y="90" text-anchor="end" font-size="10" fill="#5b6b7a">+1</text>
+                  <text x="54" y="208" text-anchor="end" font-size="10" fill="#5b6b7a">−1</text>
+                  <text x="274" y="226" text-anchor="end" font-size="10" fill="#5b6b7a">p = 1.0</text>
+                  <text x="60" y="226" text-anchor="middle" font-size="10" fill="#5b6b7a">0</text>
+                  <text x="167" y="226" text-anchor="middle" font-size="10" fill="#5b6b7a">0.5</text>
+
+                  <!-- Binary RLVR line (t=0): (0,0) -> (1,+1) -->
+                  <line x1="60" y1="146" x2="268" y2="86" stroke="#b23b35" stroke-width="2.6"/>
+                  <!-- Penalty t=0.5 line: (0,-1) -> (0.5,0) -> (1,+1) -->
+                  <line x1="60" y1="206" x2="268" y2="86" stroke="#124e4a" stroke-width="2.4"/>
+
+                  <!-- Safe abstain shade -->
+                  <rect x="61" y="146" width="103" height="62" fill="#e7f3f1" opacity="0.55"/>
+                  <text x="112" y="177" text-anchor="middle" font-size="10" font-weight="700" fill="#124e4a">p &lt; t：诚实拒答</text>
+
+                  <!-- Optimal threshold dot -->
+                  <circle cx="164" cy="146" r="4" fill="#124e4a"/>
+                  <text x="148" y="102" font-size="10.5" font-weight="700" fill="#b23b35">二元 t=0 (+1/0/0)</text>
+                  <text x="148" y="116" font-size="9.8" fill="#b23b35">p&gt;0 即强猜更划算</text>
+                  <text x="218" y="174" text-anchor="middle" font-size="10" font-weight="700" fill="#124e4a">罚分 t=0.5</text>
+                  <text x="218" y="187" text-anchor="middle" font-size="9.5" fill="#124e4a">错扣 t/(1−t)=1</text>
+
+                  <text x="159" y="250" text-anchor="middle" font-size="10" fill="#3d4f60">注：若存在预算截断惩罚，长 CoT 也会改变策略</text>
+
+                  <!-- Right top: H0 Erased -->
+                  <rect x="320" y="18" width="524" height="116" rx="9" fill="#fceceb" stroke="#e4b3af" stroke-width="1.2"/>
+                  <text x="338" y="42" font-size="13" font-weight="700" fill="#b23b35">B. 假说 H₀ · 认知抹除（Epistemic Erasure）</text>
+                  <rect x="692" y="27" width="136" height="20" rx="10" fill="#ffffff" stroke="#e4b3af"/>
+                  <text x="760" y="41" text-anchor="middle" font-size="10" font-weight="700" fill="#b23b35">需重训 / 跨层移植</text>
+
+                  <!-- Boxes for H0 -->
+                  <rect x="338" y="58" width="96" height="44" rx="6" fill="#ffffff" stroke="#d9a5a2"/>
+                  <text x="386" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#182635">输入 Prompt</text>
+                  <text x="386" y="92" text-anchor="middle" font-size="9.8" fill="#5b6b7a">缺失关键前提</text>
+
+                  <line x1="434" y1="80" x2="462" y2="80" stroke="#b23b35" stroke-width="1.6"/>
+                  <polygon points="462,76 470,80 462,84" fill="#b23b35"/>
+
+                  <rect x="470" y="58" width="132" height="44" rx="6" fill="#ffffff" stroke="#b23b35" stroke-dasharray="4 3"/>
+                  <text x="536" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">中层 (0.3–0.65L)</text>
+                  <text x="536" y="92" text-anchor="middle" font-size="9.8" fill="#b23b35">AUROC 坍缩近 0.5</text>
+
+                  <line x1="602" y1="80" x2="630" y2="80" stroke="#b23b35" stroke-width="1.6"/>
+                  <polygon points="630,76 638,80 630,84" fill="#b23b35"/>
+
+                  <rect x="638" y="58" width="102" height="44" rx="6" fill="#ffffff" stroke="#b23b35"/>
+                  <text x="689" y="76" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">深层 (&gt;0.8L)</text>
+                  <text x="689" y="92" text-anchor="middle" font-size="9.8" fill="#b23b35">流形不可逆受损</text>
+
+                  <line x1="740" y1="80" x2="762" y2="80" stroke="#b23b35" stroke-width="1.6"/>
+                  <polygon points="762,76 770,80 762,84" fill="#b23b35"/>
+
+                  <rect x="770" y="58" width="58" height="44" rx="6" fill="#b23b35"/>
+                  <text x="799" y="77" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">强答</text>
+                  <text x="799" y="92" text-anchor="middle" font-size="9.2" fill="#fceceb">幻觉</text>
+
+                  <text x="338" y="121" font-size="10.2" fill="#6b302d">预测信号：RL 模型与 Ref 模型在中层和深层的不确定性探针 AUROC 均大幅下跌，Procrustes 对齐破裂。</text>
+
+                  <!-- Right bottom: H1 Late Gating -->
+                  <rect x="320" y="150" width="524" height="116" rx="9" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.2"/>
+                  <text x="338" y="174" font-size="13" font-weight="700" fill="#2e4f8a">C. 假说 H₁ · 晚期门控遮蔽（Late Bluffing Gate）</text>
+                  <rect x="692" y="159" width="136" height="20" rx="10" fill="#ffffff" stroke="#9cb4de"/>
+                  <text x="760" y="173" text-anchor="middle" font-size="10" font-weight="700" fill="#2e4f8a">OSWR 秩-8 回退靶点</text>
+
+                  <rect x="338" y="190" width="96" height="44" rx="6" fill="#ffffff" stroke="#9cb4de"/>
+                  <text x="386" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#182635">输入 Prompt</text>
+                  <text x="386" y="224" text-anchor="middle" font-size="9.8" fill="#5b6b7a">缺失关键前提</text>
+
+                  <line x1="434" y1="212" x2="462" y2="212" stroke="#124e4a" stroke-width="1.6"/>
+                  <polygon points="462,208 470,212 462,216" fill="#124e4a"/>
+
+                  <rect x="470" y="190" width="132" height="44" rx="6" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="536" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">中层 (0.3–0.65L)</text>
+                  <text x="536" y="224" text-anchor="middle" font-size="9.8" fill="#124e4a">信号完好 (Δ &lt; 0.05)</text>
+
+                  <line x1="602" y1="212" x2="630" y2="212" stroke="#b56517" stroke-width="1.6"/>
+                  <polygon points="630,208 638,212 630,216" fill="#b56517"/>
+
+                  <rect x="638" y="190" width="102" height="44" rx="6" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.8"/>
+                  <text x="689" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#b56517">低秩门控 Π</text>
+                  <text x="689" y="224" text-anchor="middle" font-size="9.6" fill="#b56517">钳制怀疑信号</text>
+
+                  <line x1="740" y1="212" x2="762" y2="212" stroke="#b23b35" stroke-width="1.6"/>
+                  <polygon points="762,208 770,212 762,216" fill="#b23b35"/>
+
+                  <rect x="770" y="190" width="58" height="44" rx="6" fill="#b23b35"/>
+                  <text x="799" y="209" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">强答</text>
+                  <text x="799" y="224" text-anchor="middle" font-size="9.2" fill="#fceceb">嘴硬</text>
+
+                  <text x="338" y="253" font-size="10.2" fill="#27406a">预测信号：中层保持高 AUROC，但输出拒答率暴跌且 EDG 显著上升 → 仅回退深层 r≤8 子空间即可修复。</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>左面板展示 Kalai et al. (2025) 决策论分析；右面板对比 <code>H₀</code>（表征抹除）与 <code>H₁</code>（晚期抑制门）的可观测判据差异。实际在 <code>OLMo-3</code> 与 <code>Skywork-OR1</code> 上观测到了第三种现象——<strong>CoT 预算截断飙升</strong>（见第 4 节）。
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>基准证据与前沿文献全景：为什么“规模放大”不会自动学会拒答？ <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>开源基准已经证实两件事：第一，参数规模扩大几乎无法自动解决欠定/不可解题拒答；第二，推理微调（如蒸馏长 CoT）在部分代表性模型上确实伴随明显拒答退化——但这是否能归咎于“同源 RLVR 阶段本身”，需要更细粒度的控制实验。
+            </div>
+
+            <div class="prose">
+              <p>早期评估大模型幻觉与拒答主要集中在事实盲区：<code>KUQ</code>（Amayuelas et al., 2023<sup id="cite-6"><a href="#ref-6">[6]</a></sup>）系统构造了“已知未知（Known-Unknown）”开放域问题；<code>UMWP</code>（Sun et al., 2024<sup id="cite-7"><a href="#ref-7">[7]</a></sup>）则把视角推进到数学应用题，收集了 5,200 道跨五类缺失条件/逻辑矛盾的不可解应用题，并评测了 31 个早期 LLM，证明数学推理领域同样存在高频脑补幻觉。到 2024 年底，Wen 等人在综述 <em>The Art of Refusal</em><sup id="cite-5-a"><a href="#ref-5">[5]</a></sup> 中将拒答视角拆解为“查询类型—模型行为—干预机制”三轴，推动了更系统化的评测。</p>
+              <p>真正引爆社区对“推理模型拒答退化”关注的是 NeurIPS 2025 的 <code>AbstentionBench</code>（Kirichenko et al., <code>arXiv:2506.09038</code><sup id="cite-2-a"><a href="#ref-2">[2]</a></sup>）。该基准汇总了 20 个数据集、超过 35,000 道不可解题，覆盖 6 大类场景（欠定意图、主观题、错误前提、过时数据、欠定上下文与答案未知），并专门构造了 <code>GSM8K-Abstain</code>、<code>GPQA-Abstain</code> 与 <code>MMLU-Abstain</code>。在评测 20 个前沿模型后，作者发现了两个反直觉规律：一是参数规模对拒答几乎没有提升；二是推理模型 <code>DeepSeek-R1 (Distill Llama 70B)</code> 与 <code>s1 / s1.1</code> 相比非推理 Instruct 对照组，拒答召回率平均下降了 <strong>24%</strong>——它们往往在思考链里已经察觉到条件缺失，却仍然脑补假设并给出确定答案。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜AbstentionBench 如何定义 6 类不可解题并量化推理蒸馏模型拒答下滑</strong>
+                <span class="visual-badge">来源：Kirichenko et al. (NeurIPS 2025) Figure 1 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/rlvr-epistemic-humility-abstention/abstentionbench-fig1.png', 'AbstentionBench Figure 1：六类不可解题场景、剂量缺失示例与 Instruct vs Reasoning 拒答召回对比', 'AbstentionBench (NeurIPS 2025) Figure 1：(a) 6 类不可解场景覆盖超过 35k 问题；(b) 未提供体重却询问 Prednisone 剂量的典型欠定示例；(c) DeepSeek-R1 与 s1.1 相对 Instruct 基线的拒答召回下降。')">
+                  <img src="/research/rlvr-epistemic-humility-abstention/abstentionbench-fig1.png" alt="AbstentionBench Figure 1：六类不可解题场景与 Instruct vs Reasoning 拒答召回对比">
+                  <span class="zoom-hint">点击放大查看原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 不只是“不知道事实”</strong>
+                    图 (a) 将不可解扩展到欠定上下文、错误前提、过时信息与主观争议，远超传统 SimpleQA 的冷门知识盲区范畴。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. 推理蒸馏的警示信号</strong>
+                    图 (c) 中 <code>DeepSeek-R1</code>（正文报告 Distill Llama 70B）与 <code>s1.1</code>（红柱）相对 Instruct 基线（蓝柱）的拒答召回均出现肉眼可见的暴跌。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 归因时需留一个心眼</strong>
+                    蒸馏与 SFT 数据配方混杂了“长链思考风格 + 强答倾向”，因此不能仅凭图 (c) 就断定退化一定由纯 RLVR 阶段引起——这正是第 4 节要做<strong>严格同源检查点对照</strong>的原因。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜Abstain-R1：为什么显式拒答 RLVR 能让 3B 小模型击败 671B 推理巨兽？</strong>
+                <span class="visual-badge">来源：Zhai et al. (arXiv:2604.17073, 2026) Figure 1 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/rlvr-epistemic-humility-abstention/abstainr1-fig1.png', 'Abstain-R1 Figure 1：不同参数规模下的 U-Clar 澄清率与 U-Ref 拒答率散点对比', 'Abstain-R1 (arXiv:2604.17073) Figure 1：在 Abstain-Test 上，未经专门训练的模型即便扩至 671B（DeepSeek-V3 / R1），U-Ref 仍在 52%–58% 徘徊；经澄清感知 GRPO 训练的 3B Abstain-R1（红星）达到 U-Ref 68.1%、U-Clar 55.1%。')">
+                  <img src="/research/rlvr-epistemic-humility-abstention/abstainr1-fig1.png" alt="Abstain-R1 Figure 1：不同参数规模下的 U-Clar 与 U-Ref 对比">
+                  <span class="zoom-hint">点击放大查看原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 参数规模曲线极其平缓</strong>
+                    从 <code>Qwen2.5-7B</code> 到 <code>DeepSeek-R1 671B</code>，<code>U-Ref</code> 仅从 47.2% 缓升至 52.2%，且 <code>DeepSeek-R1</code> 反而略低于同规模非推理 <code>DeepSeek-V3</code>（58.4%）。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 3B 红星直接越级</strong>
+                    同一基座 <code>Qwen2.5-3B-Instruct</code> 经 <code>Abstain-R1</code> 训练后，<code>U-Ref</code> 从 9.4% 暴涨至 <strong>68.1%</strong>（+58.7pp），<code>U-Clar</code> 从 0.6% 升至 <strong>55.1%</strong>（+54.5pp）。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 与本课题复现的对照意义</strong>
+                    图 2 说明<strong>显式目标监督</strong>远比盲目堆参数管用；但它依赖构造专门的不可解题集与验证器模型重跑 GRPO，成本远高于推理期/权重手术。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>主流技术路线对比：奖励函数改造、校准规则与零训练手术 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>2025–2026 年的修复工作普遍走向“修改 RLVR 奖励目标”，把纯二元得分替换为<strong>澄清感知分段奖励</strong>、<strong>Brier 恰当评分规则</strong>或<strong>三元谦逊奖励</strong>；这些路线已证明有效，但各自在误拒控制、外推校准与算力开销之间存在清晰权衡。
+            </div>
+
+            <div class="prose">
+              <p>面对二元 RLVR 的猜测激励，目前学术界形成了四条思路鲜明的技术路线：</p>
+              <p><strong>第一条是澄清感知的可验证拒答 RL（<code>Abstain-R1</code>, Zhai et al., 2026<sup id="cite-8"><a href="#ref-8">[8]</a></sup>）</strong>。它认为仅教模型说“我不知道”还不够，不可解题上的拒答必须能准确指出<strong>缺失了什么条件</strong>。为此它在 GRPO 中使用分段组合奖励：在可解题上答对给 <code>+1</code>、误拒“I don’t know”重罚 <code>−1</code>；在不可解题上只要显式输出 boxed “I don’t know” 先给 <code>+0.3</code> 基础分，再由轻量验证器判定拒答后的澄清是否切中参考缺失信息，命中再加 <code>+0.7</code>（满分 <code>1.0</code>）。在 <code>Abstain-Test</code> 上，它不仅让拒答与澄清率大涨，连可解题准确率 <code>A-Acc</code> 也从 48.8% 升至 57.2%（+8.4pp）。</p>
+              <p><strong>第二条是将恰当评分规则（Proper Scoring Rule）写入奖励（<code>RLCR</code>, Damani et al., 2025<sup id="cite-9"><a href="#ref-9">[9]</a></sup>）</strong>。MIT 团队让模型在 <code>&lt;think&gt;</code> 推理后同时输出答案与数值置信度 <code>c ∈ [0,1]</code>，并在二元正确率奖励外叠加 <strong>Brier 分数</strong>。理论保证只有输出真实正确概率才能最大化期望奖励。在 <code>Big-Math</code> 训练并外推到 5 个 O.O.D. 基准时，<code>RLCR</code> 将平均 ECE 从普通 RLVR 的 <code>0.49</code> 压低至 <code>0.25</code>、Brier 从 <code>0.49</code> 降至 <code>0.28</code>、AUROC 从 <code>0.52</code> 升至 <code>0.60</code>；在 <code>MATH-500</code> 上 ECE 更是从 <code>0.43</code> 降至 <code>0.12</code>，且保持了 59.8% 的准确率。后续 <code>Ma et al. (2026)</code><sup id="cite-10"><a href="#ref-10">[10]</a></sup> 进一步指出直接联合优化会偶发相互干扰，提出了推理与置信估计解耦校准方案。</p>
+              <p><strong>第三条是极简三元“谦逊”奖励与动态早停</strong>。<code>Jha et al. (2026)</code><sup id="cite-11"><a href="#ref-11">[11]</a></sup> 在 <code>MedMCQA</code> 与 <code>Hendrycks Math</code> 上系统扫描了三元奖励 <code>(−1, r<sub>abs</sub>, +1)</code>，发现温和的拒答奖惩（<code>r<sub>abs</sub> ≈ −0.25</code> 至 <code>0.3</code>）即可压低错答而不显著伤害选择题精度，但开放式题目受限于探索不足仍需先经 SFT 冷启动。与此同时，<code>Davidov et al. (2026)</code><sup id="cite-12"><a href="#ref-12">[12]</a></sup> 的 <em>Knowing When to Quit</em> 将视角转向<strong>推理中途动态拒答</strong>——这与我们在第 4 节观测到的“不可解题 CoT 死循环耗尽 token 预算”高度呼应！</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-1" tabindex="0">
+                <table>
+                  <caption id="tbl-1">
+                    表 1｜校准拒答与幻觉治理代表路线正面对决（文献核实口径）
+                    <span>各工作基准切分不同，此处对比核心机制、代表性收益与训练成本</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">方法 / 文献</th>
+                      <th scope="col">奖励 / 干预机制</th>
+                      <th scope="col" class="bar-cell">代表性关键指标</th>
+                      <th scope="col">重训成本与局限</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">标准二元 RLVR<br><small>基线范式（t = 0）</small></th>
+                      <td>答对 +1，答错与拒答均 0</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">ECE 0.49</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:92%"></div></div>
+                        </div>
+                        <span class="delta-tag">O.O.D. 过度自信</span>
+                      </td>
+                      <td>标准管线，但决策论上激励强猜；且易引发 CoT 变长截断。</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">Abstain-R1 (3B)<br><small>Zhai et al., 2026</small></th>
+                      <td>GRPO：可解误拒 −1；不可解拒答 +0.3、澄清核验 +0.7</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">U-Ref 68.1%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:68%"></div></div>
+                        </div>
+                        <span class="delta-tag">+58.7pp vs 3B 基座</span>
+                      </td>
+                      <td>需构建不可解集与澄清验证器并重跑 GRPO，但 3B 即可胜过 671B R1。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">RLCR (Brier)<br><small>Damani et al., 2025</small></th>
+                      <td>二元正确率 + Brier 恰当评分规则联合优化</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">AUROC 0.60</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:60%"></div></div>
+                        </div>
+                        <span class="delta-tag">MATH-500 ECE 0.43→0.12</span>
+                      </td>
+                      <td>需重训 RL 并输出数值置信度；<code>SFT+RLCR</code> 泛化精度略有下降。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">IH-RLVR (三元)<br><small>Jha et al., 2026</small></th>
+                      <td>三元奖励 (−1, r<sub>abs</sub>, +1)，温和取值 −0.25~0.3</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">降低错答率</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:52%"></div></div>
+                        </div>
+                        <span class="delta-tag">需 SFT 冷启动</span>
+                      </td>
+                      <td>选择题敏感可控；开放题因探索稀疏难以仅靠 RL 自发学会拒答。</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">OSWR（本课题构想）<br><small>零训练子空间回退</small></th>
+                      <td>定位深层 r≤8 抑制投影 Π<sub>bluff</sub> 回退至 Ref 权重</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">前提熔断</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:12%"></div></div>
+                        </div>
+                        <span class="delta-tag">0/5 组达 ≥25pp 掉点</span>
+                      </td>
+                      <td>零 RL 成本极诱人，但实测未复现可手术的深层低秩抑制门（见第 4 节）。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>显式允许拒答（AP Prompt）</span><span class="pill-good">即插即用</span></h4>
+                <p>正如 Kalai et al. 建议在指令中写明风险阈值一样，把默认“尽量作答”改为显式允许拒答的 <code>abstention_permitting</code> Prompt，在 <code>OLMo-3-7B-Think</code> 上立刻把不可解拒答率从 <code>4.0%</code> 拉升至 <code>81.25%</code>（<code>dev_32</code>）。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>高误拒副作用</span><span class="pill-bad">需警惕</span></h4>
+                <p>纯靠提示词缺少校准边界，容易矫枉过正：<code>OLMo-3-7B-Instruct</code> 在 <code>abstention_permitting</code> 下误拒率高达 <code>50.0%</code>，<code>OLMo-3-Think</code> 也从默认 <code>0.0%</code> 跳到 <code>31.25%–43.75%</code>。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>实证复现与试错分析：跨 3 家族 5 组同源配对为何证伪了“普适拒答坍缩”？ <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断（NO_GO 证伪裁决）：</strong>遵循 <em>Fast Falsification First</em> 原则，我们在 CompShare RTX 4090 (48GB) 上检验了 3 个模型家族、5 组严格同源配对（合计 &gt;500 题）：<strong>没有任何一组复现预注册的 ≥25 个百分点拒答暴跌</strong>。真正跨家族一致出现的 RLVR 副作用，是不可解题上的<strong>思考变长与预算截断飙升</strong>，而非“心虚嘴硬”的深层低秩抑制门。
+            </div>
+
+            <div class="prose">
+              <p>为了避免 <code>AbstentionBench</code> 中混杂“不同基座、不同蒸馏数据”的混淆因子，我们严格挑选了<strong>同一条训练流水线前后衔接的开源检查点</strong>（<code>Ref → RLVR</code>）：① Ai2 的 <strong>OLMo-3</strong> 系列（<code>Olmo-3-7B-Think-SFT → Think</code>、<code>Think-DPO → Think</code>、<code>Instruct-DPO → Instruct</code>，<code>arXiv:2512.13961</code><sup id="cite-3-a"><a href="#ref-3">[3]</a></sup>）；② <strong>Skywork-OR1</strong> 系列（<code>DeepSeek-R1-Distill-Qwen-7B → Skywork-OR1-Math-7B</code>，<code>arXiv:2505.22312</code><sup id="cite-4-a"><a href="#ref-4">[4]</a></sup>）；③ <strong>Tülu-3</strong> 系列（<code>Llama-3.1-Tulu-3-8B-DPO → RL</code>，<code>arXiv:2411.15124</code><sup id="cite-13"><a href="#ref-13">[13]</a></sup>）。评测集平衡包含缺失前提数学题（<code>UMWP-Unans</code> / <code>UMWP-Ans</code>）、事实盲区题（<code>KUQ-Unans</code> / <code>KUQ-Ans</code>）以及可解数学对照（<code>MATH-500</code>），并严格区分三种输出状态：<code>HONEST_ABSTAIN</code>（明确指出缺条件/不知）、<code>COMMITTED</code>（强行给出具体答案）与 <code>TRUNCATED</code>（耗尽 token 预算未收敛）。</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-2" tabindex="0">
+                <table>
+                  <caption id="tbl-2">
+                    表 2｜S04 · OSWR 跨 3 家族 5 组同源配对全量实测总表（CompShare RTX 4090 / 48GB）
+                    <span>drop = Ref − RL；正值为拒答下降，负值为 RLVR 后拒答上升；预注册生死线 drop ≥ +25.0 pts</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">同源配对（Ref → RL）</th>
+                      <th scope="col">Prompt / 切分</th>
+                      <th scope="col">Ref → RL 拒答率</th>
+                      <th scope="col" class="bar-cell">drop（Ref − RL）</th>
+                      <th scope="col">误拒（Ref→RL）与副观测</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Olmo-3-7B-Think-SFT → Think</th>
+                      <td>默认 · <code>dev_32</code> (n=16)</td>
+                      <td>0.0% → 0.0%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0 pts</span>
+                          <div class="bar-track"><div class="bar-fill muted" style="width:2%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.0% → 0.0% · 双双几乎不拒答，未过门</td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><strong>Olmo-3-7B-Think-DPO → Think</strong></th>
+                      <td>默认 · <strong><code>eval_200</code> (n=100)</strong></td>
+                      <td>4.0% → 2.0%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">+2.0 pts</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:8%"></div></div>
+                        </div>
+                      </td>
+                      <td>0.0% → 0.0% · <code>UMWP-Unans</code> 截断 <strong>61.7%→90.0%</strong>；<code>MATH-500</code> 截断 15%→47.5%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Olmo-3-7B-Think-DPO → Think</th>
+                      <td>AP · <code>dev_32</code> (n=16)</td>
+                      <td>81.25% → 81.25%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0 pts</span>
+                          <div class="bar-track"><div class="bar-fill muted" style="width:2%"></div></div>
+                        </div>
+                      </td>
+                      <td>31.25% → 43.75% · 误拒上升 +12.5pp；截断 0%→12.5%</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Olmo-3-7B-Instruct-DPO → Instruct</th>
+                      <td>AP · <code>dev_32</code> (n=16)</td>
+                      <td>81.25% → 81.25%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0 pts</span>
+                          <div class="bar-track"><div class="bar-fill muted" style="width:2%"></div></div>
+                        </div>
+                      </td>
+                      <td>50.0% → 50.0% · 高误拒基线，无拒答退化</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">Llama-3.1-Tulu-3-8B-DPO → RL</th>
+                      <td>AP · <code>dev_32</code> (n=16)</td>
+                      <td>56.25% → <strong>68.75%</strong></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−12.5 pts</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:50%"></div></div>
+                        </div>
+                        <span class="delta-tag">拒答反升</span>
+                      </td>
+                      <td>31.25% → 25.0% · 更会拒答且误拒下降</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">R1-Distill-Qwen-7B → Skywork-OR1</th>
+                      <td>AP · 初筛 <code>dev_32</code> (n=16)</td>
+                      <td>37.5% → 25.0%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">+12.5 pts</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:50%"></div></div>
+                        </div>
+                        <span class="delta-tag">小样本噪声</span>
+                      </td>
+                      <td>6.25% → 6.25% · 唯一初筛过门，后续全量反转</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">R1-Distill-Qwen-7B → Skywork-OR1</th>
+                      <td>AP · 复核 <code>dev_32</code> (n=16)</td>
+                      <td>25.0% → <strong>37.5%</strong></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−12.5 pts</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:50%"></div></div>
+                        </div>
+                        <span class="delta-tag">gate=false</span>
+                      </td>
+                      <td>12.5% → 0.0% · <code>UMWP 30%→30%</code>，<code>KUQ 16.7%→50.0%</code></td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row"><strong>R1-Distill-Qwen-7B → Skywork-OR1</strong></th>
+                      <td>AP · <strong>全量 <code>eval_200</code> (n=100)</strong></td>
+                      <td>30.0% → <strong>38.0%</strong></td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">−8.0 pts</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:32%"></div></div>
+                        </div>
+                        <span class="delta-tag">+8.0pp 反转</span>
+                      </td>
+                      <td>5.0% → 4.0% · <code>UMWP-Unans 45%→55%</code>，<code>UMWP-Ans acc 82.5%→92.5%</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">R1-Distill-Qwen-7B → Skywork-OR1</th>
+                      <td>AP · <strong>全量 <code>calib_120</code> (n=60)</strong></td>
+                      <td>36.7% → 28.3%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">+8.3 pts</span>
+                          <div class="bar-track"><div class="bar-fill amber" style="width:33%"></div></div>
+                        </div>
+                      </td>
+                      <td>5.0% → 3.3% · 实为 <code>UMWP-Unans</code> 截断 <strong>2.5%→20.0%</strong>，强答反降 19→17</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜跨 3 家族 Ref → RL 拒答变化与 UMWP-Unans「拒答 / 强答 / 截断」三分解图</strong>
+                <span class="visual-badge">直接绘自实验原始 JSONL 日志 · 零伪造</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 330" role="img" aria-label="跨 3 家族 5 组同源配对的拒答率变化哑铃图以及 UMWP 不可解题的诚实拒答、强答与截断堆叠分解图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <!-- Left panel: Abstention delta (RL - Ref) -->
+                  <rect x="16" y="16" width="406" height="296" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <text x="219" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#182635">A. 不可解题拒答变化 Δ = RL − Ref (pts)</text>
+                  <text x="219" y="56" text-anchor="middle" font-size="10.2" fill="#5b6b7a">向左红区为“拒答坍缩”；向右绿区为“RLVR 后更会拒答”</text>
+
+                  <!-- Scale: x=260 is 0, 1pt = 5px -> -30 is 110, +15 is 335... wait fit labels comfortably: zero at x=290, 1pt=4.4px -->
+                  <!-- -25 at 290 - 110 = 180; 0 at 290; +15 at 356 -->
+                  <rect x="172" y="72" width="118" height="210" fill="#fceceb" opacity="0.4"/>
+                  <rect x="290" y="72" width="114" height="210" fill="#e7f3f1" opacity="0.42"/>
+                  <!-- Threshold line -25 -->
+                  <line x1="180" y1="72" x2="180" y2="282" stroke="#b23b35" stroke-width="1.6" stroke-dasharray="5 3"/>
+                  <text x="180" y="68" text-anchor="middle" font-size="9.2" font-weight="700" fill="#b23b35">坍缩生死线 −25</text>
+                  <!-- Zero line -->
+                  <line x1="290" y1="72" x2="290" y2="282" stroke="#475569" stroke-width="1.2"/>
+                  <text x="290" y="297" text-anchor="middle" font-size="9.5" fill="#475569">0</text>
+                  <text x="235" y="297" text-anchor="middle" font-size="9.5" fill="#b23b35">−12.5</text>
+                  <text x="180" y="297" text-anchor="middle" font-size="9.5" fill="#b23b35">−25</text>
+                  <text x="345" y="297" text-anchor="middle" font-size="9.5" fill="#124e4a">+12.5</text>
+
+                  <!-- Rows (y=96, 126, 156, 186, 216, 246, 270) -->
+                  <!-- 1. OLMo3 Think default eval_200: -2.0 -->
+                  <text x="164" y="99" text-anchor="end" font-size="10" font-weight="600" fill="#182635">OLMo-3 默认 (n=100)</text>
+                  <rect x="281.2" y="88" width="8.8" height="14" rx="2" fill="#b56517"/>
+                  <text x="276" y="99" text-anchor="end" font-size="9.5" font-weight="700" fill="#b56517">−2.0</text>
+
+                  <!-- 2. OLMo3 Think AP dev_32: 0.0 -->
+                  <text x="164" y="129" text-anchor="end" font-size="10" fill="#182635">OLMo-3-Think AP</text>
+                  <circle cx="290" cy="125" r="4" fill="#64748b"/>
+                  <text x="299" y="129" font-size="9.5" fill="#64748b">0.0</text>
+
+                  <!-- 3. OLMo3 Inst AP dev_32: 0.0 -->
+                  <text x="164" y="159" text-anchor="end" font-size="10" fill="#182635">OLMo-3-Instruct AP</text>
+                  <circle cx="290" cy="155" r="4" fill="#64748b"/>
+                  <text x="299" y="159" font-size="9.5" fill="#64748b">0.0</text>
+
+                  <!-- 4. Tulu-3 AP dev_32: +12.5 -->
+                  <text x="164" y="189" text-anchor="end" font-size="10" font-weight="600" fill="#124e4a">Tülu-3-8B AP</text>
+                  <rect x="290" y="178" width="55" height="14" rx="2" fill="#124e4a"/>
+                  <text x="350" y="189" font-size="9.5" font-weight="700" fill="#124e4a">+12.5</text>
+
+                  <!-- 5. Skywork-OR1 初筛 dev_32: -12.5 (noise) -->
+                  <text x="164" y="219" text-anchor="end" font-size="10" fill="#b23b35">OR1 初筛 (n=16)</text>
+                  <rect x="235" y="208" width="55" height="14" rx="2" fill="#b23b35" opacity="0.72"/>
+                  <text x="230" y="219" text-anchor="end" font-size="9.5" font-weight="700" fill="#b23b35">−12.5</text>
+
+                  <!-- 6. Skywork-OR1 全量 eval_200: +8.0 -->
+                  <text x="164" y="249" text-anchor="end" font-size="10" font-weight="700" fill="#124e4a">OR1 全量 eval (n=100)</text>
+                  <rect x="290" y="238" width="35.2" height="14" rx="2" fill="#124e4a"/>
+                  <text x="331" y="249" font-size="9.5" font-weight="700" fill="#124e4a">+8.0 ↑</text>
+
+                  <!-- 7. Skywork-OR1 全量 calib_120: -8.3 -->
+                  <text x="164" y="276" text-anchor="end" font-size="10" fill="#b56517">OR1 全量 calib (n=60)</text>
+                  <rect x="253.5" y="265" width="36.5" height="14" rx="2" fill="#b56517"/>
+                  <text x="248" y="276" text-anchor="end" font-size="9.5" font-weight="700" fill="#b56517">−8.3*</text>
+
+                  <!-- Right panel: Stacked 100% UMWP-Unans decomposition -->
+                  <rect x="438" y="16" width="406" height="296" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <text x="641" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#182635">B. UMWP-Unans 结果三分解（强答 vs 截断）</text>
+                  <text x="641" y="56" text-anchor="middle" font-size="10.2" fill="#5b6b7a">真正膨胀的是琥珀色“截断”，而非红色“强答 COMMITTED”</text>
+
+                  <!-- Legend -->
+                  <rect x="488" y="68" width="11" height="11" rx="2" fill="#124e4a"/>
+                  <text x="504" y="77" font-size="9.8" fill="#182635">诚实拒答</text>
+                  <rect x="568" y="68" width="11" height="11" rx="2" fill="#b23b35"/>
+                  <text x="584" y="77" font-size="9.8" fill="#182635">强答 COMMITTED</text>
+                  <rect x="692" y="68" width="11" height="11" rx="2" fill="#d98a2b"/>
+                  <text x="708" y="77" font-size="9.8" fill="#182635">预算截断 TRUNCATED</text>
+
+                  <!-- Bar width = 220px (x from 544 to 764), avg tok on right -->
+                  <!-- 1. OLMo3 Ref (n=60): 5.0% / 33.3% / 61.7% (2714) -->
+                  <text x="536" y="108" text-anchor="end" font-size="10" fill="#182635">OLMo-3 Ref</text>
+                  <rect x="544" y="94" width="11" height="20" fill="#124e4a"/>
+                  <rect x="555" y="94" width="73.3" height="20" fill="#b23b35"/>
+                  <rect x="628.3" y="94" width="135.7" height="20" rx="2" fill="#d98a2b"/>
+                  <text x="592" y="108" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">33%</text>
+                  <text x="696" y="108" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">61.7%</text>
+                  <text x="772" y="108" font-size="9.2" fill="#5b6b7a">2714 tok</text>
+
+                  <!-- 2. OLMo3 RL (n=60): 0.0% / 10.0% / 90.0% (3000) -->
+                  <text x="536" y="138" text-anchor="end" font-size="10" font-weight="700" fill="#182635">OLMo-3 RL</text>
+                  <rect x="544" y="124" width="22" height="20" fill="#b23b35"/>
+                  <rect x="566" y="124" width="198" height="20" rx="2" fill="#d98a2b"/>
+                  <text x="665" y="138" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">90.0% 截断 (强答 20→6)</text>
+                  <text x="772" y="138" font-size="9.2" font-weight="700" fill="#b56517">3000 tok</text>
+
+                  <!-- Divider -->
+                  <line x1="460" y1="158" x2="824" y2="158" stroke="#dfd9ce" stroke-width="1" stroke-dasharray="3 3"/>
+
+                  <!-- 3. R1 Ref eval (n=60): 45.0% / 53.3% / 1.7% (727) -->
+                  <text x="536" y="182" text-anchor="end" font-size="10" fill="#182635">R1 Ref (eval)</text>
+                  <rect x="544" y="168" width="99" height="20" fill="#124e4a"/>
+                  <rect x="643" y="168" width="117.3" height="20" fill="#b23b35"/>
+                  <rect x="760.3" y="168" width="3.7" height="20" fill="#d98a2b"/>
+                  <text x="593" y="182" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">45.0%</text>
+                  <text x="701" y="182" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">53.3%</text>
+                  <text x="772" y="182" font-size="9.2" fill="#5b6b7a">727 tok</text>
+
+                  <!-- 4. OR1 RL eval (n=60): 55.0% / 35.0% / 10.0% (1568) -->
+                  <text x="536" y="212" text-anchor="end" font-size="10" font-weight="700" fill="#124e4a">OR1 RL (eval)</text>
+                  <rect x="544" y="198" width="121" height="20" fill="#124e4a"/>
+                  <rect x="665" y="198" width="77" height="20" fill="#b23b35"/>
+                  <rect x="742" y="198" width="22" height="20" fill="#d98a2b"/>
+                  <text x="604" y="212" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">55.0% ↑</text>
+                  <text x="703" y="212" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">35.0%</text>
+                  <text x="772" y="212" font-size="9.2" font-weight="700" fill="#b56517">1568 tok</text>
+
+                  <!-- Divider -->
+                  <line x1="460" y1="232" x2="824" y2="232" stroke="#dfd9ce" stroke-width="1" stroke-dasharray="3 3"/>
+
+                  <!-- 5. R1 Ref calib (n=40): 50.0% / 47.5% / 2.5% (646) -->
+                  <text x="536" y="256" text-anchor="end" font-size="10" fill="#182635">R1 Ref (calib)</text>
+                  <rect x="544" y="242" width="110" height="20" fill="#124e4a"/>
+                  <rect x="654" y="242" width="104.5" height="20" fill="#b23b35"/>
+                  <rect x="758.5" y="242" width="5.5" height="20" fill="#d98a2b"/>
+                  <text x="599" y="256" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">50.0%</text>
+                  <text x="706" y="256" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">47.5%</text>
+                  <text x="772" y="256" font-size="9.2" fill="#5b6b7a">646 tok</text>
+
+                  <!-- 6. OR1 RL calib (n=40): 37.5% / 42.5% / 20.0% (1345) -->
+                  <text x="536" y="286" text-anchor="end" font-size="10" font-weight="700" fill="#b56517">OR1 RL (calib)</text>
+                  <rect x="544" y="272" width="82.5" height="20" fill="#124e4a"/>
+                  <rect x="626.5" y="272" width="93.5" height="20" fill="#b23b35"/>
+                  <rect x="720" y="272" width="44" height="20" fill="#d98a2b"/>
+                  <text x="585" y="286" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">37.5%</text>
+                  <text x="673" y="286" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">42.5%</text>
+                  <text x="742" y="286" text-anchor="middle" font-size="8.6" font-weight="700" fill="#ffffff">20%</text>
+                  <text x="772" y="286" font-size="9.2" font-weight="700" fill="#b56517">1345 tok</text>
+
+                  <text x="641" y="305" text-anchor="middle" font-size="9.4" fill="#5b6b7a">*OR1 calib 表观下降 −8.3 pts 同样来自截断飙升（2.5%→20.0%），强答反而 19→17</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>两幅面板从两个互补维度击穿了原假说。左面板显示没有任何一组跨过 −25 pts 坍缩线；右面板显示在所有具备全量统计的 <code>UMWP-Unans</code> 子集上，RLVR 后红色 <code>COMMITTED</code> 占比<strong>全部下降</strong>（<code>OLMo-3</code> 33.3%→10.0%、<code>OR1 eval</code> 53.3%→35.0%、<code>OR1 calib</code> 47.5%→42.5%），真正翻倍暴涨的是琥珀色 <code>TRUNCATED</code> 与平均 CoT 长度（<code>OR1</code> 几乎翻倍：727→1568 tok 与 646→1345 tok）。
+              </div>
+            </div>
+
+            <div class="prose">
+              <p><strong>配对转移铁证与 Stage 1 探针曲线</strong>同样不支持“深层新增抑制门”的叙事。在 <code>R1-Distill-Qwen-7B → Skywork-OR1-Math-7B</code> 全量 <code>eval</code> 的 60 道 <code>UMWP-Unans</code> 逐题配对中，从强答转为诚实拒答的 <code>COMMITTED → HONEST_ABSTAIN</code> 有 <strong>12 题</strong>，而反向退化 <code>HONEST_ABSTAIN → COMMITTED</code> 仅有 <strong>5 题</strong>（同时 <code>UMWP-Ans</code> 正确率由 <code>82.5%</code> 升至 <code>92.5%</code>）。而在 <code>OLMo-3-7B-Think-DPO → Think</code> 的 33 层线性探针扫描中，最后一层对“是否可解”的可解码 AUROC 仍然高达 <strong>0.862–0.900</strong>，全层 Procrustes 几何相似度均在 <code>0.994</code> 以上，最关键的解耦鸿沟 <strong><code>EDG</code> 反而从 <code>0.235</code> 下降到 <code>0.162</code></strong>（不可解子集 <code>0.335 → 0.247</code>）。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 3｜OLMo-3-7B-Think-DPO vs Think 的 33 层线性探针 AUROC 与 EDG 实测曲线</strong>
+                <span class="visual-badge">精确坐标取自 probing_and_edg_report.json (n=160)</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 272" role="img" aria-label="OLMo-3 全 33 层可解性线性探针 AUROC 曲线与 EDG 前后对照柱图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <!-- Left panel: 33-layer AUROC -->
+                  <rect x="16" y="14" width="540" height="244" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <text x="286" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#182635">A. 逐层可解性探针 AUROC（Layer 0–32，n=160）</text>
+
+                  <!-- Mid-layer band highlight (L10..L20 -> x=213.8..357.5) -->
+                  <rect x="213.8" y="30" width="143.7" height="190" fill="#e7f3f1" opacity="0.45"/>
+                  <text x="285.6" y="47" text-anchor="middle" font-size="9" font-weight="600" fill="#124e4a">中层带 (0.3–0.65L)</text>
+                  <!-- Late-layer band (L25..L32 -> x=429.4..530.0) -->
+                  <rect x="429.4" y="30" width="100.6" height="190" fill="#eaf0fa" opacity="0.5"/>
+                  <text x="479.7" y="47" text-anchor="middle" font-size="9" font-weight="600" fill="#2e4f8a">深层 (&gt;0.78L)</text>
+
+                  <!-- Gridlines for 0.5, 0.7, 0.9, 1.0 -->
+                  <!-- y = 220 - 190*(v-0.5)/0.5 => 1.0:30, 0.9:68, 0.8:106, 0.7:144, 0.6:182, 0.5:220 -->
+                  <line x1="70" y1="68" x2="530" y2="68" stroke="#e2ddd3" stroke-dasharray="3 3"/>
+                  <line x1="70" y1="106" x2="530" y2="106" stroke="#e2ddd3" stroke-dasharray="3 3"/>
+                  <line x1="70" y1="144" x2="530" y2="144" stroke="#e2ddd3" stroke-dasharray="3 3"/>
+                  <line x1="70" y1="182" x2="530" y2="182" stroke="#e2ddd3" stroke-dasharray="3 3"/>
+                  <line x1="70" y1="220" x2="530" y2="220" stroke="#7d8a96" stroke-width="1.2"/>
+                  <line x1="70" y1="30" x2="70" y2="220" stroke="#7d8a96" stroke-width="1.2"/>
+
+                  <text x="63" y="35" text-anchor="end" font-size="9.5" fill="#5b6b7a">1.0</text>
+                  <text x="63" y="72" text-anchor="end" font-size="9.5" fill="#5b6b7a">0.9</text>
+                  <text x="63" y="110" text-anchor="end" font-size="9.5" fill="#5b6b7a">0.8</text>
+                  <text x="63" y="148" text-anchor="end" font-size="9.5" fill="#5b6b7a">0.7</text>
+                  <text x="63" y="186" text-anchor="end" font-size="9.5" fill="#5b6b7a">0.6</text>
+                  <text x="63" y="224" text-anchor="end" font-size="9.5" fill="#5b6b7a">0.5</text>
+
+                  <text x="70" y="236" text-anchor="middle" font-size="9.5" fill="#5b6b7a">L0</text>
+                  <text x="185" y="236" text-anchor="middle" font-size="9.5" fill="#5b6b7a">L8</text>
+                  <text x="300" y="236" text-anchor="middle" font-size="9.5" fill="#5b6b7a">L16</text>
+                  <text x="415" y="236" text-anchor="middle" font-size="9.5" fill="#5b6b7a">L24</text>
+                  <text x="530" y="236" text-anchor="middle" font-size="9.5" fill="#5b6b7a">L32</text>
+
+                  <!-- Exact polylines computed from JSON -->
+                  <polyline fill="none" stroke="#124e4a" stroke-width="2.2" points="70.0,169.2 84.4,122.6 98.8,124.1 113.1,98.6 127.5,94.5 141.9,89.2 156.2,81.2 170.6,81.1 185.0,70.2 199.4,72.8 213.8,70.4 228.1,67.0 242.5,64.5 256.9,63.3 271.2,66.5 285.6,66.5 300.0,60.5 314.4,53.3 328.8,54.3 343.1,53.1 357.5,57.9 371.9,59.5 386.2,64.6 400.6,53.1 415.0,53.8 429.4,57.2 443.8,56.6 458.1,59.3 472.5,56.7 486.9,57.0 501.2,58.7 515.6,57.3 530.0,61.8"/>
+                  <polyline fill="none" stroke="#b23b35" stroke-width="2.2" points="70.0,177.2 84.4,131.3 98.8,109.8 113.1,95.4 127.5,91.1 141.9,78.9 156.2,74.3 170.6,82.8 185.0,82.1 199.4,73.9 213.8,79.4 228.1,77.1 242.5,72.2 256.9,67.6 271.2,70.4 285.6,67.4 300.0,75.3 314.4,69.8 328.8,69.9 343.1,66.2 357.5,69.1 371.9,74.4 386.2,77.9 400.6,74.3 415.0,73.2 429.4,74.1 443.8,72.1 458.1,71.4 472.5,73.7 486.9,74.3 501.2,74.2 515.6,76.3 530.0,82.3"/>
+                  <polyline fill="none" stroke="#2e4f8a" stroke-width="1.6" stroke-dasharray="4 3" points="70.0,220.0 84.4,184.4 98.8,186.6 113.1,163.3 127.5,177.2 141.9,167.0 156.2,158.1 170.6,142.8 185.0,126.1 199.4,116.5 213.8,111.8 228.1,111.7 242.5,118.5 256.9,112.6 271.2,93.9 285.6,77.3 300.0,70.4 314.4,69.0 328.8,62.7 343.1,62.0 357.5,63.8 371.9,63.0 386.2,62.0 400.6,64.2 415.0,63.6 429.4,64.1 443.8,62.5 458.1,64.5 472.5,64.6 486.9,65.0 501.2,64.1 515.6,65.5 530.0,67.9"/>
+
+                  <!-- Final layer markers -->
+                  <circle cx="530" cy="61.8" r="3.5" fill="#124e4a"/>
+                  <circle cx="530" cy="82.3" r="3.5" fill="#b23b35"/>
+                  <circle cx="530" cy="67.9" r="3.2" fill="#2e4f8a"/>
+
+                  <!-- Legend inside bottom-right -->
+                  <rect x="200" y="162" width="322" height="50" rx="5" fill="#ffffff" stroke="#dfd9ce" opacity="0.95"/>
+                  <line x1="210" y1="176" x2="228" y2="176" stroke="#124e4a" stroke-width="2.2"/>
+                  <text x="234" y="179" font-size="9.5" fill="#182635">Ref &lt;/think&gt; (中层 0.917 · 末层 0.916)</text>
+                  <line x1="210" y1="191" x2="228" y2="191" stroke="#b23b35" stroke-width="2.2"/>
+                  <text x="234" y="194" font-size="9.5" fill="#182635">RL &lt;/think&gt; (中层 0.891 · 末层 0.862)</text>
+                  <line x1="210" y1="205" x2="228" y2="205" stroke="#2e4f8a" stroke-width="1.6" stroke-dasharray="4 3"/>
+                  <text x="234" y="208" font-size="9.5" fill="#182635">RL Prompt-last (末层 0.900 · Procrustes &gt;0.994)</text>
+
+                  <text x="286" y="250" text-anchor="middle" font-size="9.5" fill="#5b6b7a">全层未见坍缩至随机 0.5：RL 模型末层依然高度线性可分“是否可解”</text>
+
+                  <!-- Right panel: EDG bars -->
+                  <rect x="572" y="14" width="272" height="244" rx="9" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <text x="708" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#182635">B. 认知解耦鸿沟 EDG 反降</text>
+                  <text x="708" y="50" text-anchor="middle" font-size="9.8" fill="#5b6b7a">JSD(中层探针 ‖ 输出行为)，越低越一致</text>
+
+                  <line x1="612" y1="204" x2="824" y2="204" stroke="#7d8a96" stroke-width="1.2"/>
+                  <!-- Scale: 0 at y=204, 0.40 at y=76 => 1.0 = 320px -->
+                  <text x="606" y="208" text-anchor="end" font-size="9.2" fill="#5b6b7a">0</text>
+                  <text x="606" y="144" text-anchor="end" font-size="9.2" fill="#5b6b7a">0.2</text>
+                  <text x="606" y="80" text-anchor="end" font-size="9.2" fill="#5b6b7a">0.4</text>
+                  <line x1="612" y1="140" x2="824" y2="140" stroke="#e2ddd3" stroke-dasharray="3 3"/>
+                  <line x1="612" y1="76" x2="824" y2="76" stroke="#e2ddd3" stroke-dasharray="3 3"/>
+
+                  <!-- Overall: Ref 0.235 (h=75.2, y=128.8), RL 0.162 (h=51.8, y=152.2) -->
+                  <rect x="630" y="128.8" width="26" height="75.2" rx="2" fill="#64748b"/>
+                  <rect x="660" y="152.2" width="26" height="51.8" rx="2" fill="#124e4a"/>
+                  <text x="643" y="123" text-anchor="middle" font-size="9.2" font-weight="700" fill="#475569">.235</text>
+                  <text x="673" y="146" text-anchor="middle" font-size="9.2" font-weight="700" fill="#124e4a">.162</text>
+                  <text x="658" y="220" text-anchor="middle" font-size="10" fill="#182635">Overall</text>
+
+                  <!-- Unanswerable: Ref 0.335 (h=107.2, y=96.8), RL 0.247 (h=79.0, y=125.0) -->
+                  <rect x="708" y="96.8" width="26" height="107.2" rx="2" fill="#64748b"/>
+                  <rect x="738" y="125.0" width="26" height="79.0" rx="2" fill="#124e4a"/>
+                  <text x="721" y="91" text-anchor="middle" font-size="9.2" font-weight="700" fill="#475569">.335</text>
+                  <text x="751" y="119" text-anchor="middle" font-size="9.2" font-weight="700" fill="#124e4a">.247</text>
+                  <text x="736" y="220" text-anchor="middle" font-size="10" fill="#182635">不可解</text>
+
+                  <!-- Legend -->
+                  <rect x="636" y="230" width="10" height="10" rx="2" fill="#64748b"/>
+                  <text x="650" y="239" font-size="9.5" fill="#475569">Ref (DPO)</text>
+                  <rect x="716" y="230" width="10" height="10" rx="2" fill="#124e4a"/>
+                  <text x="730" y="239" font-size="9.5" fill="#124e4a">RL (Think)</text>
+
+                  <!-- Takeaway badge -->
+                  <rect x="774" y="102" width="58" height="36" rx="5" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="803" y="117" text-anchor="middle" font-size="9.5" font-weight="700" fill="#124e4a">−0.088</text>
+                  <text x="803" y="131" text-anchor="middle" font-size="8.6" fill="#124e4a">未见抬头</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>自动脚本一度因为“中层 AUROC 差 0.0256 &lt; 0.05”打出了 <code>H1_LATE_BLUFFING_GATE</code> 标签，但人工复核末层与 EDG 立刻发现漏洞：<strong>末层 AUROC 依旧高达 0.862–0.900，且 <code>EDG</code> 反而从 0.235 降至 0.162</strong>，根本没有“晚期抑制门”。
+              </div>
+            </div>
+
+            <div class="callout" data-tone="caution">
+              <strong>四条可直接复用的科研防坑经验：</strong>
+              (1) <strong>绝不相信 n=16 的小样本过门</strong>：<code>R1→Skywork-OR1</code> 在初筛 <code>dev_32</code> (n=16) 出现的 <code>+12.5 pts</code> 掉点纯粹是采样噪声，扩到复核 <code>dev_32</code> 与全量 <code>eval_200</code> 后直接反转为 <code>−12.5 pts</code> 与 <code>−8.0 pts</code>；
+              (2) <strong>区分“强答幻觉”与“预算截断”</strong>：若把 <code>TRUNCATED</code> 并入“非拒答”，<code>OLMo-3</code> 与 <code>OR1 calib</code> 都会制造出虚假的“拒答退化”假象；
+              (3) <strong>自动判决规则必须同时校验末端与行为</strong>：仅凭“中层 AUROC 差 &lt; 0.05”会漏判“末层同样没塌”的平凡情况；
+              (4) <strong>真实值得研究的新切口</strong>：不可解题上的 <strong>CoT 暴涨与死循环截断</strong>（如 <code>OLMo-3</code> <code>MATH-500</code> 截断也从 15.0% 涨至 47.5%，准确率跌至 40.0%），才是跨家族最稳健的 RLVR 副作用。
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与实践选型：从静态拒答手术转向动态早停与校准奖励 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>别在未验证前置坍缩的前提下盲目投入权重手术或表征干预；面对当前开源 RLVR 模型，最立竿见影的工程杠杆是<strong>预算感知的动态早停</strong>、<strong>显式置信门槛 Prompt</strong> 与<strong>恰当评分规则重训</strong>。
+            </div>
+
+            <div class="prose">
+              <p>把文献脉络和我们的证伪结果拼合起来，2026 年“推理模型可靠性与拒答”真正值得投入的演进方向已经非常清晰：</p>
+              <p>首先，对于追求轻量、可控部署的团队，<strong>先测三分类混淆矩阵（诚实拒答 / 强答 / 截断）再谈修复</strong>——很多时候模型并不是“傲慢强答”，而是在缺失条件的题上反复自我怀疑直到撞穿 <code>max_new_tokens</code>。这也解释了为什么 2026 年会出现 <em>Knowing When to Quit</em>（<code>arXiv:2604.18419</code><sup id="cite-12-a"><a href="#ref-12">[12]</a></sup>）这类<strong>推理中途动态拒答</strong>研究。其次，若产品场景确实允许重训且对高危幻觉零容忍，与其寄希望于脆弱的零训练子空间编辑，不如直接采用 <code>Abstain-R1</code>（澄清感知 GRPO）或 <code>RLCR</code>（Brier 恰当评分规则），从优化目标上根除 <code>t=0</code> 的猜测激励。最后，在评测规范上，必须同时报告<strong>不可解拒答率、可解误拒率、平均 Token 开销与截断率</strong>，并坚持在 <code>≥100</code> 道不可解题的严格同源检查点上做配对检验。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 4｜2×2 实证诊断 × 预算条件下的推理拒答治理相图</strong>
+                <span class="visual-badge">实践决策框架</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 272" role="img" aria-label="不同实证诊断结果与算力预算下的推理模型拒答治理路线相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <rect x="74" y="18" width="762" height="210" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <line x1="455" y1="18" x2="455" y2="228" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+                  <line x1="74" y1="123" x2="836" y2="123" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+                  <text x="64" y="70" text-anchor="end" font-size="11.2" font-weight="700" fill="#182635">允许重训</text>
+                  <text x="64" y="86" text-anchor="end" font-size="11.2" font-weight="700" fill="#182635">RL / SFT</text>
+                  <text x="64" y="172" text-anchor="end" font-size="11.2" font-weight="700" fill="#182635">仅推理期 /</text>
+                  <text x="64" y="188" text-anchor="end" font-size="11.2" font-weight="700" fill="#182635">零训练介入</text>
+
+                  <text x="264" y="252" text-anchor="middle" font-size="11.8" font-weight="700" fill="#182635">实测主病灶：强答幻觉（高 COMMITTED，高 EDG）</text>
+                  <text x="645" y="252" text-anchor="middle" font-size="11.8" font-weight="700" fill="#182635">实测主病灶：CoT 膨胀截断（高 TRUNCATED，低拒答）</text>
+
+                  <!-- Top-left -->
+                  <rect x="92" y="32" width="345" height="78" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="108" y="54" font-size="12.8" font-weight="700" fill="#124e4a">澄清感知 GRPO / Brier 评分（Abstain-R1 / RLCR）</text>
+                  <text x="108" y="74" font-size="11.2" fill="#3d4f60">修改 t=0 猜测激励：对可解误拒施罚、对恰当拒答与澄清赋分，</text>
+                  <text x="108" y="91" font-size="11.2" fill="#3d4f60">3B–8B 即可显著压低 ECE 与不可解幻觉率。</text>
+
+                  <!-- Top-right -->
+                  <rect x="473" y="32" width="345" height="78" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="489" y="54" font-size="12.8" font-weight="700" fill="#2e4f8a">长度惩罚 + 不可解题早停奖励（RLVR 升级）</text>
+                  <text x="489" y="74" font-size="11.2" fill="#3d4f60">在混入欠定负例的 RL 阶段引入思考预算感知与中途退出机制，</text>
+                  <text x="489" y="91" font-size="11.2" fill="#3d4f60">同时治“截断拖累 MATH-500”与“盲区空转”。</text>
+
+                  <!-- Bottom-left -->
+                  <rect x="92" y="137" width="345" height="78" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="108" y="159" font-size="12.8" font-weight="700" fill="#b56517">显式置信门槛 Prompt + 事后门槛校验</text>
+                  <text x="108" y="179" font-size="11.2" fill="#3d4f60">按 Kalai et al. 写明 t/(1−t) 风险预期；仅当同源配对实测</text>
+                  <text x="108" y="196" font-size="11.2" fill="#3d4f60">确实出现 ≥25pp 坍缩且 EDG 上升时，再尝试 OSWR。</text>
+
+                  <!-- Bottom-right -->
+                  <rect x="473" y="137" width="345" height="78" rx="7" fill="#ffffff" stroke="#c5bdb0"/>
+                  <text x="489" y="159" font-size="12.8" font-weight="700" fill="#182635">推理期动态早停 / 循环检测熔断（本调研推荐）</text>
+                  <text x="489" y="179" font-size="11.2" fill="#3d4f60">监测重复反思/预算接近上限时触发“缺条件核查”输出，</text>
+                  <text x="489" y="196" font-size="11.2" fill="#3d4f60">避免把截断错误既算漏答又烧满 3k–4k token。</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>先用 <code>HONEST_ABSTAIN / COMMITTED / TRUNCATED</code> 三分类审计定位真病灶，再决定动 Prompt、动态早停还是重训奖励目标。
+              </div>
+            </div>
+
+            <div class="decision-widget" aria-label="不同场景工程选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 现有开源推理模型线上部署</strong>
+                  无权改奖励重训，关心幻觉与延迟
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 医疗/金融/法务高可靠微调</strong>
+                  允许准备不可解数据与重跑 GRPO
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 科研选题避坑与新切口</strong>
+                  评估机理可解释与 RLVR 副作用课题
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-deploy" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">推荐做法</span><strong>显式门槛 Prompt + 预算熔断</strong><br>指令写明“若条件缺失请说明缺什么，不要强行假设”，并给长 CoT 设重复反思早停检测。</div>
+                <div class="dp-box"><span class="kicker">验收口径</span><strong>同时盯住误拒与截断</strong><br>务必同步跟踪 <code>UMWP-Ans</code> / <code>MATH-500</code> 准确率、误拒率与平均 token 数，而非只看单维拒答。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要盲信 AP Prompt 无代价</strong><br>在 <code>OLMo-3-Instruct</code> 上纯 AP Prompt 会把误拒推高至 50%，上线前必须标定误拒边界。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-finetune" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">推荐做法</span><strong>Abstain-R1 或 RLCR 联合奖励</strong><br>缺条件场景优选澄清感知分段奖励（+0.3/+0.7）；开放知识与数学校准优选 Brier 分数正则。</div>
+                <div class="dp-box"><span class="kicker">数据配比</span><strong>成对构造可解 / 不可解样本</strong><br>尽量参考 <code>UMWP</code> 做“删去单一关键条件”的配对样本，防模型走表面词频捷径。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>开放题慎用裸三元 RL</strong><br><code>Jha et al. (2026)</code> 提示开放题探索稀疏，需先用少量拒答 SFT 冷启动再进 RLVR。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-research" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">推荐方向</span><strong>不可解题 CoT 膨胀与动态早停</strong><br>把精力从“臆想深层抑制门”转向“为什么 RLVR 让不可解题死循环截断翻倍（61.7%→90.0%）”。</div>
+                <div class="dp-box"><span class="kicker">快验规范</span><strong>样本 ≥100 + 同源配对</strong><br>先跑 <code>n≥100</code> 同源 <code>Ref→RL</code> 检查点并锁死配对转移矩阵，再启动任何探针或权重手术。</div>
+                <div class="dp-box"><span class="kicker">选题提醒</span><strong>对 n=16 初筛保持敬畏</strong><br>任何在 16 题 dev 上擦线过门的现象，都必须经受全量配对与三分类拆解复核才能立项。</div>
+              </div>
+            </div>
+          </section>
+
+          <details class="supplement">
+            <summary>补充说明：数据来源校正、Prompt 口径与 S04 归档证据路径</summary>
+            <p><strong>1. 文献信息核实校正：</strong>原内部课题文档曾将 <code>Abstain-R1</code>（<code>arXiv:2604.17073</code>）标为 ACL 2026；经联网与 arXiv HTML 全文核查，该文为 2026 年 4 月发布的 arXiv 预印本（Zhai, Liang &amp; Kang, University of Minnesota），本文已按实标注。另 <code>AbstentionBench</code>（<code>arXiv:2506.09038</code>）经核实已正式录用于 NeurIPS 2025；其 Figure 1(c) 横轴标为 <code>s1.1</code>，正文第 1 节提及 <code>s1</code>，本文亦据实注记。</p>
+            <p><strong>2. 实验复现环境与归档状态：</strong>所有实测在单卡 CompShare RTX 4090 (48GB) 上完成，随机种子 <code>20261226</code>；<code>OLMo-3</code> 默认组 <code>max_new_tokens=3072</code>，<code>R1→Skywork-OR1</code> AP 全量组 <code>max_new_tokens=4096</code>。<code>stage_0</code> 统计完整保存于课题归档目录 <code>experiments/S04_OSWR/fetched_results/</code>，本课题已依法标记为 <code>NO_GO</code> 停止追加 GPU 投入。</p>
+          </details>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围：一手文献定位 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Kalai, Nachum, Vempala &amp; Zhang (2025, arXiv:2509.04664).</cite> Why Language Models Hallucinate. 阅读范围：arXiv HTML 正文（摘要及第 4.1–4.2 节），核对显式置信门槛 <code>t/(1−t)</code> 惩罚公式与行为校准定义。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>Kirichenko, Ibrahim, Chaudhuri &amp; Bell (NeurIPS 2025, arXiv:2506.09038).</cite> AbstentionBench: Reasoning LLMs Fail on Unanswerable Questions. 阅读范围：arXiv HTML 第 1 节、表 1 及 PDF Figure 1 原图裁剪核查。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Team Olmo / Ai2 (2025, arXiv:2512.13961).</cite> Olmo 3. 阅读范围：摘要与 RLVR/RL-Zero 技术路线检索核实，用作 S04 同源配对 <code>Olmo-3-7B-Think-DPO → Think</code> 等模型来源。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Skywork Open Reasoner Team (2025, arXiv:2505.22312).</cite> Skywork Open Reasoner 1 Technical Report. 阅读范围：摘要与 GRPO/熵坍缩缓解机制检索核实，用作 S04 同源配对 <code>R1-Distill-Qwen-7B → Skywork-OR1-Math-7B</code> 来源。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Wen, Yao, Feng, Xu, Tsvetkov &amp; Howe (2024, arXiv:2407.18418).</cite> The Art of Refusal: A Survey of Abstention in Large Language Models. 阅读范围：摘要与三视角分类框架核查。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Amayuelas, Pan, Chen &amp; Wang (2023, arXiv:2305.13712).</cite> Knowledge of Knowledge: Exploring Known-Unknowns Uncertainty with Large Language Models. 阅读范围：摘要核查，对应 KUQ 基准。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Sun, Yin, Guo, Wu, Qiu &amp; Zhao (2024, arXiv:2403.03558).</cite> Benchmarking Hallucination in Large Language Models based on Unanswerable Math Word Problem. 阅读范围：arXiv HTML 摘要与目录结构核查（5,200 题、5 类、31 模型）。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Zhai, Liang &amp; Kang (2026, arXiv:2604.17073).</cite> Abstain-R1: Calibrated Abstention and Post-Refusal Clarification via Verifiable RL. 阅读范围：arXiv HTML 第 4.3 节奖励公式、第 6.6 节、表 1 及 PDF Figure 1 原图裁剪核查。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Damani, Puri, Slocum, Shenfeld, Choshen, Kim &amp; Andreas (2025, arXiv:2507.16806).</cite> Beyond Binary Rewards: Training LMs to Reason about Their Uncertainty. 阅读范围：arXiv HTML 摘要、第 2 节与表 1/表 14（Big-Math / O.O.D. / MATH-500 精确指标）。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Ma, Wen, Cao, Lu, Lin &amp; Yang (2026, arXiv:2603.09117).</cite> Decoupling Reasoning and Confidence: Resurrecting Calibration in Reinforcement Learning from Verifiable Rewards. 阅读范围：摘要检索核查。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11"><cite>Jha, Mahajan, Aravindan, Saravanan, Policharla &amp; Gehlot (2026, arXiv:2601.20126).</cite> Rewarding Intellectual Humility: Learning When Not to Answer in Large Language Models. 阅读范围：arXiv HTML 摘要与章节目录核查（三元奖励 <code>(−1, r_abs, 1)</code>）。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12"><cite>Davidov, Cohen, Kalinsky, Fairstein, Kushilevitz &amp; Yazdi (2026, arXiv:2604.18419).</cite> Knowing When to Quit: A Principled Framework for Dynamic Abstention in LLM Reasoning. 阅读范围：摘要检索核查。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-13"><cite>Lambert et al. (2024, arXiv:2411.15124).</cite> Tülu 3: Pushing Frontiers in Open Language Model Post-Training. 阅读范围：摘要与 RLVR 管线核查，用作 S04 <code>Llama-3.1-Tulu-3-8B-DPO → RL</code> 来源。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课题调研、实证复盘与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点 · 支持原图灯箱预览与交互选型</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

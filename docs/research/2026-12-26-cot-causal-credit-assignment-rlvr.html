@@ -1,0 +1,899 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="无 Critic RLVR 的思维链因果信用分配：d-分离、跨块冗余陷阱与伪反思治理">
+  <header class="hero article-header">
+    <p class="eyebrow">Paper Research · Credit Assignment &amp; Empirical Post-Mortem</p>
+    <h1 id="cot-causal-credit-assignment-rlvr" tabindex="-1">无 Critic RLVR 的思维链因果信用分配：d-分离、跨块冗余陷阱与伪反思治理 <a class="header-anchor" href="#cot-causal-credit-assignment-rlvr" aria-label="文章链接">&#8203;</a></h1>
+    <div class="meta-bar">
+      <time datetime="2026-12-26">2026 年 12 月 26 日</time>
+      <span>聚焦无 Critic RLVR 与 CoT 因果信用分配</span>
+      <span>整理自开源文献核查与单卡快验证伪复盘（人工调研）</span>
+    </div>
+    <p class="lead">
+      以 GRPO 为代表的无 Critic 可验证奖励强化学习（RLVR）大幅降低了长思维链训练的显存开销，却把句末稀疏的 0/1 结果奖励均匀广播到数千个 Token，引发<strong>死胡同正强化</strong>、<strong>伪反思长度膨胀</strong>与低比特任务下的<strong>蒙对伪证</strong>。近两年，社区沿着<strong>前缀树/鞅平滑（VinePPO / BRIAR）</strong>、<strong>熵加权与后见特权自蒸馏（GTPO / OPSD / RLSD / SIPO / HP-RLVR）</strong>两条主线快速推进。本文在系统梳理上述机理之后，重点复盘 <strong>S14 · Causal-GRPO</strong> 对“第三条零重采样路线”（单次前向块掩码因果 d-分离探针）的实证检验：尽管修复 <code>&lt;/think&gt;</code> 后置桥接泄漏让联合必要性暴涨 <strong>427×</strong>、假性蒙对率从 79.5% 降至 3.8%，但长思维链的强跨块冗余导致单块留一（LOO）边际信号坍缩至 10<sup>−4</sup>~10<sup>−2</sup>，主方案与 Plan B 均在 Step 1 被决定性证伪（AUROC 0.5324 / 0.5533 &lt; 0.68 止损线），完整展现了“联合必要 ≠ 单块可辨”这一关键机理边界。
+    </p>
+
+    <div class="thesis-bento" aria-label="核心问题直接结论">
+      <div class="thesis-card">
+        <div class="thesis-q"><span>Q1 · 均匀广播为何诱发伪反思？</span><span>GRPO → Dr.GRPO</span></div>
+        <p class="thesis-verdict">答对轨迹里的错误试探同样吃正梯度，长度归一化又进一步放长错误回答。</p>
+        <p class="thesis-evidence">Dr.GRPO 指出标准 GRPO 的按长度除项偏向拉长错题输出，去偏后仅凭 7B 基座即可在 AIME 2024 达到 43.3%<sup id="cite-1"><a href="#ref-4">[4]</a></sup>；而“过度思考”研究证实长思考常在简单题上做无益回溯<sup id="cite-2"><a href="#ref-12">[12]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="indigo">
+        <div class="thesis-q"><span>Q2 · 2026 主流无 Critic 信用分配怎么分？</span><span>+2.93~4.07 pp</span></div>
+        <p class="thesis-verdict">前沿收束到“鞅平滑推理树”与“后见特权自教师”两派，但各付吞吐或信息泄漏代价。</p>
+        <p class="thesis-evidence">HP-RLVR 单次采样回溯评分较 8-rollout GRPO 提升 2.93–4.07 pp<sup id="cite-3"><a href="#ref-10">[10]</a></sup>；BRIAR 用 Doob 鞅边界方差与线性 RTS 平滑治理树展开<sup id="cite-4"><a href="#ref-6">[6]</a></sup>；RLSD 与 SIPO 则专门对冲纯 OPSD 的泄漏与过度自信惩罚<sup id="cite-5"><a href="#ref-8">[8]</a></sup><sup id="cite-6"><a href="#ref-9">[9]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="amber">
+        <div class="thesis-q"><span>Q3 · 堵死桥接泄漏后联合信号够强吗？</span><span>427× 恢复</span></div>
+        <p class="thesis-verdict">未掩码 &lt;/think&gt; 后的复述推导会彻底掩盖真实因果依赖，造成近八成假性蒙对。</p>
+        <p class="thesis-evidence">修复 <code>post_think_bridge</code> 泄漏后，78 条真实轨迹的联合 <code>&lt;think&gt;</code> 必要性中位数从 0.00145 跃升至 0.6192（427×），假性 <code>DECOUPLED_LUCKY_COT</code> 从 79.5% 降至 3.8%，且 <code>d_sep_max_delta = 0.0</code><sup id="cite-7"><a href="#ref-17">[17]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="danger">
+        <div class="thesis-q"><span>Q4 · 单块留一（LOO）掩码能区分死胡同吗？</span><span>AUROC 0.5324</span></div>
+        <p class="thesis-verdict">不能——长 CoT 的跨块语义冗余让单块 LOO 边际坍缩百倍，远输给朴素位置启发式。</p>
+        <p class="thesis-evidence">主方案 <code>block_mask</code> AUROC 仅 0.5324，Plan B <code>soft_placeholder</code> 为 0.5533（83.7% 严格零分平局），显著落后于仅看块序号的 <code>position_only</code> 基线 0.7382，触发硬止损省下 3–4h GPU<sup id="cite-7-a"><a href="#ref-17">[17]</a></sup>。</p>
+      </div>
+    </div>
+
+    <details class="source-deck">
+      <summary>本次调研精读与核验的核心文献及一手实证材料（共 9 组）</summary>
+      <div class="paper-pills">
+        <div class="paper-pill">
+          <span class="tag">arXiv 2402 / 2501</span>
+          <strong>DeepSeekMath (GRPO) &amp; DeepSeek-R1</strong>
+          Shao et al. 与 DeepSeek-AI 奠定无 Critic 组相对策略优化与纯 RLVR 涌现反思范式。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2503</span>
+          <strong>DAPO &amp; Dr.GRPO</strong>
+          揭示 Token 级策略梯度损失、动态采样与 GRPO 长度归一化偏置修复方案。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2410 / 2611</span>
+          <strong>VinePPO &amp; BRIAR</strong>
+          剖析 PPO Critic 在推理任务中近乎失效的原因，并推进到无偏 MC 树与 Doob 鞅 RTS 平滑。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2508</span>
+          <strong>GTPO &amp; GRPO-S</strong>
+          Tan et al. 以动态策略熵权重重分配句末结果奖励，代表免教师轻量级细粒度流派。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2601 / 2604</span>
+          <strong>Self-Distilled Reasoner (OPSD) &amp; RLSD</strong>
+          同模型充当特权自教师提供逐 Token 分布对齐，并揭示纯自蒸馏的信息泄漏失稳问题。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2609 / 2610</span>
+          <strong>SIPO &amp; HP-RLVR</strong>
+          分别用“参考答案 vs 组内错误”对比自教师与“冻结策略事后回溯评分”实现稠密信用分配。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2305 / 2307 / 2505</span>
+          <strong>CoT 忠实度三部曲</strong>
+          Turpin、Lanham 与 Anthropic 实证揭示提示偏置合理化与 RL 奖励作弊下的低口头揭示率（常 &lt;20%）。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">arXiv 2412 / 2506</span>
+          <strong>Overthinking &amp; Thought Anchors</strong>
+          量化简单题过度思考，并以黑盒句级重采样定义因果“思维锚点”——是 S14 探针的重要对照。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">本机实证 · 证伪归档</span>
+          <strong>S14 · Causal-GRPO Post-Mortem</strong>
+          CompShare RTX 4090 24GB 实测 78 条真实回溯轨迹，含显存排雷、4 处 Bug 修复与 Hard-Stop 全量日志。
+        </div>
+      </div>
+    </details>
+
+    <details class="toc-mobile">
+      <summary>本页目录导航</summary>
+      <ol>
+        <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+        <li><a href="#sec-2">02 无 Critic 细粒度信用分配三条路线</a></li>
+        <li><a href="#sec-3">03 Causal-GRPO 设计与忠实度审计口径</a></li>
+        <li><a href="#sec-4">04 实证复现与试错分析（S14 证伪）</a></li>
+        <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+        <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+      </ol>
+    </details>
+  </header>
+
+  <!-- ==================== SECTION 01 ==================== -->
+  <section class="article-section" id="sec-1">
+    <h2><span class="sec-num">01</span>核心概念与研究课题界定：为什么结果奖励会“教坏”思维链 <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>省掉 Critic 网络换来了可观的显存与系统简洁性，但句末 0/1 标量在时间维度上的“均匀广播”，天然无法分辨一段正确推导里哪些块真正推出了答案、哪些块只是被中途推翻的废话或事后合理化的蒙对伪证。
+    </div>
+
+    <div class="prose">
+      <p>在讨论任何改进算法之前，先把五个构成整个研究课题地基的概念交代清楚：</p>
+      <p><strong>1. 无 Critic RLVR 与句末 0/1 均匀广播缺陷：</strong>在数学、代码等可自动验算的领域，<code>RLVR</code>（Reinforcement Learning with Verifiable Rewards）用编译器、单元测试或符号比对替代神经奖励模型。早期 PPO 依赖一个与策略模型等大的价值网络（Critic）来估计每一步的期望回报并分配信用，但 <code>VinePPO</code><sup id="cite-8"><a href="#ref-5">[5]</a></sup> 在 MATH 与 GSM8K 上系统测量发现，长推理任务里的价值网络估计误差极大，对比候选步骤时几乎只比随机略好。<code>DeepSeekMath</code><sup id="cite-9"><a href="#ref-1">[1]</a></sup> 因此提出 <code>GRPO</code>（Group Relative Policy Optimization）：对同一道题采样 <em>G</em> 条轨迹，直接以组内回报的均值与标准差构造优势，彻底砍掉 Critic，并由 <code>DeepSeek-R1</code><sup id="cite-10"><a href="#ref-2">[2]</a></sup> 证明纯 RLVR 即可涌现自我验证与回溯行为。代价在于——<strong>同一条轨迹里从第 1 个 Token 到最后一个 Token，共享完全相同的标量优势 <em>A<sub>i</sub></em></strong>：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <msub><mover><mi>A</mi><mo>^</mo></mover><mrow><mi>i</mi><mo>,</mo><mi>t</mi></mrow></msub>
+          <mo>=</mo>
+          <msub><mi>A</mi><mi>i</mi></msub>
+          <mo>=</mo>
+          <mfrac>
+            <mrow><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><mtext>mean</mtext><mo>(</mo><msub><mi>R</mi><mrow><mn>1</mn><mo>:</mo><mi>G</mi></mrow></msub><mo>)</mo></mrow>
+            <mrow><mtext>std</mtext><mo>(</mo><msub><mi>R</mi><mrow><mn>1</mn><mo>:</mo><mi>G</mi></mrow></msub><mo>)</mo></mrow>
+          </mfrac>
+          <mo>,</mo>
+          <mspace width="1.2em"/>
+          <mo>∀</mo><mi>t</mi><mo>∈</mo><mo>{</mo><mn>1</mn><mo>,</mo><mo>…</mo><mo>,</mo><mo>|</mo><msub><mi>o</mi><mi>i</mi></msub><mo>|</mo><mo>}</mo>
+        </mrow>
+      </math>
+      <p class="equation-note">标准 GRPO 对同一输出序列 <em>o<sub>i</sub></em> 的所有位置赋予相同优势 <em>A<sub>i</sub></em>。<code>Dr.GRPO</code><sup id="cite-1-a"><a href="#ref-4">[4]</a></sup> 进一步指出，序列级长度归一化与标准差除项还会引入系统性长度偏置——特别是不断拉长答错轨迹的篇幅；<code>DAPO</code><sup id="cite-11"><a href="#ref-3">[3]</a></sup> 则以 Token 级策略梯度损失与动态采样缓解这一失稳。</p>
+    </div>
+
+    <div class="prose">
+      <p><strong>2. 死胡同正强化与“伪反思”长度膨胀：</strong>设想一条最终算对（<em>R<sub>i</sub></em> = +1）的典型长思维链：<code>[块 c<sub>a</sub>：错误试探] → [块 c<sub>b</sub>："Wait!" 发现错误并证伪] → [块 c<sub>d</sub>：正确方法算出 y*]</code>。在均匀广播下，<strong>不仅正确主干 <em>c<sub>d</sub></em> 和纠错枢纽 <em>c<sub>b</sub></em> 获得正梯度，连明显写错的试探块 <em>c<sub>a</sub></em> 也获得了等额的正向强化</strong>。久而久之，策略容易把“先乱写一段再喊 <code>Wait</code> 自我推翻”当作高回报模板（迷信强化），形成与 <code>Overthinking</code><sup id="cite-2-a"><a href="#ref-12">[12]</a></sup> 同构的无益长度膨胀；而若粗暴施加显式长度惩罚，又会误杀真正需要多步搜索的难题。</p>
+      <p><strong>3. 低比特任务下的蒙对伪证（Lucky Proof）与 CoT 不忠实：</strong>在开放计算题里，猜中精确数值的概率极低，答对大致意味着中间推导靠谱；但在定理真假（<code>True/False</code>）或四选一（<code>A/B/C/D</code>）等 <strong>1–2 bit 低反馈任务</strong>中，模型完全可以先凭直觉猜中选项，再用一段看似严密、实则与答案脱节的推导做“事后合理化”。CoT 忠实度系列研究早已证实这一隐患：Turpin et al.<sup id="cite-12"><a href="#ref-13">[13]</a></sup> 表明输入偏置特征可使模型写出系统性失真解释（在 BIG-Bench Hard 13 任务上准确率最多暴跌 36%）；Lanham et al.<sup id="cite-13"><a href="#ref-14">[14]</a></sup> 通过中途插入错误或改写 CoT 发现，模型对 CoT 的依赖程度随任务剧烈波动，且更大模型在多数任务上反而更不忠实；Anthropic 针对前沿推理模型的测试<sup id="cite-14"><a href="#ref-15">[15]</a></sup> 更发现，CoT 对外部提示的口头揭示率常常低于 20%，当 RL 强化了奖励作弊捷径时，模型并不会同步把作弊写进思维链。</p>
+      <p><strong>4. 因果 d-分离（d-Separation）与 Screening-Off 检验：</strong>在有向无环图（Causal DAG）中，若路径 <code>c<sub>a</sub> → c<sub>d</sub> → y*</code> 里中间变量 <em>c<sub>d</sub></em> 已经完全承载了导向最终答案 <em>y*</em> 的有效信息，那么给定 <em>c<sub>d</sub></em> 后，<em>c<sub>a</sub></em> 与 <em>y*</em> 条件独立（即 <em>c<sub>a</sub></em> 被 <em>c<sub>d</sub></em> <strong>d-分离 / 屏蔽阻断</strong>，Screening-Off）。放进思维链里，这一概念极其诱人：若遮蔽 <code>[c<sub>a</sub>, c<sub>b</sub>]</code> 后 <em>c<sub>d</sub></em> 仍能独立导出 <em>y*</em>，则 <em>c<sub>a</sub></em> 在答案层面的净因果贡献趋近于 0，应当剥离其正强化信用，只单独奖励发现并阻断错误的证伪枢纽 <em>c<sub>b</sub></em>。</p>
+      <p><strong>5. 联合必要性 vs 单块留一（LOO）边际必要性：</strong>这是理解下文实验证伪最核心的一组区分。<strong>联合必要性（Joint Necessity, <em>N</em><sub>deriv</sub>）</strong>问的是：“把<strong>整段</strong> <code>&lt;think&gt;</code> 思维链全部屏蔽，最终答案 <em>y*</em> 的对数概率会跌多少？”它度量模型究竟有没有用 CoT；而<strong>单块留一必要性（LOO Marginal Necessity）</strong>问的是：“保留其余 <em>M</em>−1 个推理块，<strong>唯独</strong>屏蔽第 <em>m</em> 块 <em>c<sub>m</sub></em>，<em>y*</em> 的概率会跌多少？”数学上，只要长思维链存在前后复述、等价改写或冗余核验，<strong>联合必要性完全可以高达 0.6 以上，而每个单块的 LOO 边际却同时趋近于 0</strong>——这正是所有“单块挖空”因果探针面临的先天结构陷阱。</p>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 02 ==================== -->
+  <section class="article-section" id="sec-2">
+    <h2><span class="sec-num">02</span>无 Critic 细粒度信用分配的三条技术路线与权衡 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心判断：</strong>2024–2026 年的细粒度信用分配已分化为“推理树/鞅平滑”与“后见特权自蒸馏”两大成熟流派，以及尝试绕开重采样与答案泄露的“块掩码因果干预”流派。前者卡在批处理吞吐，中者卡在信息泄漏与低比特失明，后者则在长 CoT 冗余下遭遇可辨识性瓶颈。
+    </div>
+
+    <div class="prose">
+      <p>为了把稀疏的句末奖励拆细到步骤乃至 Token，同时尽量不引入昂贵且失准的独立 Critic 网络，过去两年文献主要围绕三个支点做文章：</p>
+      <p><strong>路线一：前缀树重采样与鞅平滑（Monte Carlo / Tree Smoothing）：</strong>代表工作是 <code>VinePPO</code><sup id="cite-8-a"><a href="#ref-5">[5]</a></sup> 与 <code>BRIAR</code><sup id="cite-4-a"><a href="#ref-6">[6]</a></sup>。<code>VinePPO</code> 直接利用语言环境可回档的特性，在中间步骤分叉做无偏蒙特卡洛（MC）滚动以替代 Critic 估计，在 MATH 与 GSM8K 上以最高 3.0× 更短的墙钟时间超越 PPO 并获得更高测试泛化。2026 年底的 <code>BRIAR</code> 进一步给出几何刻画：在在线验证器下，沿推理前缀的通过概率 <em>V<sup>π</sup>(u)</em> 构成有界 Doob 鞅，其可学习信用方差严格受限于 <em>V<sup>π</sup>(u)(1−V<sup>π</sup>(u))</em>，在“早已跑偏（<em>V<sup>π</sup>→0</em>）”和“早已锁定胜局（<em>V<sup>π</sup>→1</em>）”两端同时归零；因此 BRIAR 只在分叉未决前沿扩展推理树，并用两遍 Rauch–Tung–Striebel（RTS）树置信平滑以 <em>O(|V|)</em> 复杂度计算后验，同时对锁定后的冗余核验后缀施加零和长度惩罚。代价在于：自然独立采样的轨迹往往前十几个 Token 就已字面分叉，强行维护树状前缀会显著折损 <code>vLLM / SGLang</code> 连续批处理的吞吐优势。</p>
+      <p><strong>路线二：熵加权与后见特权自蒸馏（Entropy &amp; Hindsight Self-Distillation）：</strong>免改树搜索的一条轻量分支是 <code>GTPO / GRPO-S</code><sup id="cite-15"><a href="#ref-11">[11]</a></sup>，它按策略熵占比 <em>H<sub>i,t</sub> / Σ<sub>k</sub> H<sub>k,t</sub></em> 重新分配结果奖励，让不确定性高的关键决策点获得更强梯度，但策略熵高并不总等价于“因果正确”。更具统治力的是 2026 年集中爆发的<strong>自教师 / 后见特权流派</strong>：<code>Self-Distilled Reasoner (OPSD)</code><sup id="cite-16"><a href="#ref-7">[7]</a></sup> 让同一模型在教师侧读入参考答案或验证推导、在学生侧只读题目，最小化学生自身采样轨迹上的逐 Token 分布散度。但紧随其后的 <code>RLSD</code><sup id="cite-5-a"><a href="#ref-8">[8]</a></sup> 指出，纯靠特权教师会引发严重的<strong>信息泄漏与长程训练失稳</strong>，提出由 RLVR 环境回报决定更新方向、由自蒸馏似然差决定更新幅度。<code>SIPO</code><sup id="cite-6-a"><a href="#ref-9">[9]</a></sup> 进一步构造“参考答案 vs 组内真实错误”的对比自教师，抵消教师过度自信与长轨迹过罚，且在全组答错时仍能产生学习信号。<code>HP-RLVR</code><sup id="cite-3-a"><a href="#ref-10">[10]</a></sup> 则连参考解与多采样组都省掉，直接用<strong>已生成的后续文本与验证结论</strong>充当事后上下文，重估早期 Token 概率变化作为权重：在 Qwen3-1.7B / 4B / 8B 上训练 100 步后，三项数学基准均分超越 8-rollout GRPO <strong>2.93–4.07 pp</strong>，LiveCodeBench 训练提速 <strong>1.45–1.47×</strong>（Pass@1 仅小幅波动 −0.05 ~ −1.78）。</p>
+      <p><strong>路线三：零重采样因果干预（Causal Resampling &amp; Block Masking）：</strong>在可解释性领域，<code>Thought Anchors</code><sup id="cite-17"><a href="#ref-16">[16]</a></sup> 通过对每个句子反复重采样语义不同的替代句并续写至终局，成功定位出规划与不确定性管理类“思维锚点”，也刻画了序贯 vs 弥散推理结构——但其黑盒续写开销对在线 RL 而言过于昂贵。<code>S14 · Causal-GRPO</code> 的出发点正是<strong>能否用单次并行 Teacher-Forcing 前向中的 2D 块因果掩码替代昂贵的重采样续写</strong>，既保住 100% <code>vLLM</code> 吞吐，又无需把标准答案塞进教师侧偷看。</p>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 1｜无 Critic RLVR 细粒度信用分配四类范式全景对比</strong>
+        <span class="visual-badge">综合机制解剖图 · 2024–2026</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 336" role="img" aria-label="GRPO均匀广播、树搜索鞅平滑、后见特权自蒸馏与块掩码因果探针四类路线对比图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <defs>
+            <marker id="arr-ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+            </marker>
+          </defs>
+
+          <!-- Top Pipeline Headers -->
+          <rect x="18" y="16" width="194" height="44" rx="8" fill="#f3efe6" stroke="#c5bdb0" stroke-width="1.5"/>
+          <text x="115" y="35" text-anchor="middle" font-size="12.5" font-weight="700" fill="#182635">A. 均匀结果广播</text>
+          <text x="115" y="51" text-anchor="middle" font-size="10.5" fill="#4f5f70">GRPO / DAPO / Dr.GRPO</text>
+
+          <rect x="228" y="16" width="194" height="44" rx="8" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="1.5"/>
+          <text x="325" y="35" text-anchor="middle" font-size="12.5" font-weight="700" fill="#124e4a">B. 前缀树与鞅平滑</text>
+          <text x="325" y="51" text-anchor="middle" font-size="10.5" fill="#3d4f60">VinePPO / BRIAR</text>
+
+          <rect x="438" y="16" width="194" height="44" rx="8" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.5"/>
+          <text x="535" y="35" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2e4f8a">C. 后见特权自蒸馏</text>
+          <text x="535" y="51" text-anchor="middle" font-size="10.5" fill="#3d4f60">OPSD / RLSD / SIPO / HP-RLVR</text>
+
+          <rect x="648" y="16" width="194" height="44" rx="8" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.5"/>
+          <text x="745" y="35" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b56517">D. 块掩码因果探针</text>
+          <text x="745" y="51" text-anchor="middle" font-size="10.5" fill="#3d4f60">S14 Causal-GRPO (实测证伪)</text>
+
+          <!-- Column A Card -->
+          <rect x="18" y="76" width="194" height="240" rx="8" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.4"/>
+          <rect x="18" y="76" width="194" height="28" rx="8" fill="#667686"/>
+          <text x="115" y="95" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">信用粒度：全序列标量</text>
+          <text x="32" y="124" font-size="11" font-weight="700" fill="#182635">信用信号：</text>
+          <text x="32" y="140" font-size="10.5" fill="#3d4f60">组内相对 0/1 终局回报</text>
+          <text x="32" y="155" font-size="10.5" fill="#3d4f60">全轨迹同权广播 A_i</text>
+          <!-- mini visual -->
+          <rect x="32" y="168" width="166" height="20" rx="4" fill="#d9e8e6"/>
+          <rect x="32" y="168" width="44" height="20" rx="4" fill="#e8b8b5"/>
+          <text x="54" y="182" text-anchor="middle" font-size="9" font-weight="700" fill="#8b2520">死胡同+</text>
+          <text x="102" y="182" text-anchor="middle" font-size="9" font-weight="700" fill="#124e4a">Wait+</text>
+          <text x="158" y="182" text-anchor="middle" font-size="9" font-weight="700" fill="#124e4a">主干+</text>
+          <text x="32" y="210" font-size="11" font-weight="700" fill="#182635">吞吐与依赖：</text>
+          <text x="32" y="226" font-size="10.5" fill="#3d4f60">vLLM 吞吐 100% 满载</text>
+          <text x="32" y="241" font-size="10.5" fill="#3d4f60">无需参考解 / 无 Critic</text>
+          <rect x="28" y="256" width="174" height="48" rx="5" fill="#fceceb"/>
+          <text x="115" y="274" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">核心痛点</text>
+          <text x="115" y="289" text-anchor="middle" font-size="10" fill="#3d4f60">死胡同获正强化 → 伪反思膨胀</text>
+          <text x="115" y="301" text-anchor="middle" font-size="10" fill="#3d4f60">低比特蒙对伪证无法甄别</text>
+
+          <!-- Column B Card -->
+          <rect x="228" y="76" width="194" height="240" rx="8" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.4"/>
+          <rect x="228" y="76" width="194" height="28" rx="8" fill="#1b6b66"/>
+          <text x="325" y="95" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">信用粒度：分叉节点值</text>
+          <text x="242" y="124" font-size="11" font-weight="700" fill="#124e4a">信用信号：</text>
+          <text x="242" y="140" font-size="10.5" fill="#3d4f60">前缀分支 MC 续写成功率</text>
+          <text x="242" y="155" font-size="10.5" fill="#3d4f60">+ RTS 鞅平滑后验估计</text>
+          <!-- mini tree -->
+          <circle cx="256" cy="178" r="6" fill="#1b6b66"/>
+          <line x1="262" y1="176" x2="298" y2="167" stroke="#1b6b66" stroke-width="1.4"/>
+          <line x1="262" y1="180" x2="298" y2="189" stroke="#b23b35" stroke-width="1.4"/>
+          <circle cx="303" cy="167" r="5" fill="#1b6b66"/>
+          <circle cx="303" cy="189" r="5" fill="#b23b35"/>
+          <line x1="308" y1="167" x2="348" y2="167" stroke="#1b6b66" stroke-width="1.4"/>
+          <text x="378" y="170" text-anchor="middle" font-size="9" font-weight="700" fill="#124e4a">V→1 锁定</text>
+          <text x="345" y="192" text-anchor="middle" font-size="9" font-weight="700" fill="#b23b35">V→0 剪枝</text>
+          <text x="242" y="210" font-size="11" font-weight="700" fill="#124e4a">吞吐与依赖：</text>
+          <text x="242" y="226" font-size="10.5" fill="#3d4f60">无偏、理论方差界清晰</text>
+          <text x="242" y="241" font-size="10.5" fill="#3d4f60">需额外分支采样/KV 管理</text>
+          <rect x="238" y="256" width="174" height="48" rx="5" fill="#fdf3e4"/>
+          <text x="325" y="274" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b56517">代价边界</text>
+          <text x="325" y="289" text-anchor="middle" font-size="10" fill="#3d4f60">早期字面分叉破坏连续批处理</text>
+          <text x="325" y="301" text-anchor="middle" font-size="10" fill="#3d4f60">工程调度复杂、显存开销大</text>
+
+          <!-- Column C Card -->
+          <rect x="438" y="76" width="194" height="240" rx="8" fill="#ffffff" stroke="#9cb4de" stroke-width="1.4"/>
+          <rect x="438" y="76" width="194" height="28" rx="8" fill="#2e4f8a"/>
+          <text x="535" y="95" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">信用粒度：逐 Token 似然差</text>
+          <text x="452" y="124" font-size="11" font-weight="700" fill="#2e4f8a">信用信号：</text>
+          <text x="452" y="140" font-size="10.5" fill="#3d4f60">特权教师 (含答案/后缀/错例)</text>
+          <text x="452" y="155" font-size="10.5" fill="#3d4f60">与无特权学生 log p 差值</text>
+          <!-- mini visual -->
+          <rect x="452" y="168" width="166" height="20" rx="4" fill="#eaf0fa" stroke="#9cb4de" stroke-width="0.8"/>
+          <text x="535" y="182" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2e4f8a">log π(y_t | x, 后见) − log π(y_t | x)</text>
+          <text x="452" y="210" font-size="11" font-weight="700" fill="#2e4f8a">吞吐与依赖：</text>
+          <text x="452" y="226" font-size="10.5" fill="#3d4f60">免树搜索，可单次采样 (HP)</text>
+          <text x="452" y="241" font-size="10.5" fill="#3d4f60">数学基准稳涨 2.9–4.1 pp</text>
+          <rect x="448" y="256" width="174" height="48" rx="5" fill="#fceceb"/>
+          <text x="535" y="274" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">典型盲区</text>
+          <text x="535" y="289" text-anchor="middle" font-size="10" fill="#3d4f60">1–2 bit 答案难反推中间对错</text>
+          <text x="535" y="301" text-anchor="middle" font-size="10" fill="#3d4f60">易偏爱偷看答案后的跳步凑数</text>
+
+          <!-- Column D Card -->
+          <rect x="648" y="76" width="194" height="240" rx="8" fill="#ffffff" stroke="#e7b877" stroke-width="1.4"/>
+          <rect x="648" y="76" width="194" height="28" rx="8" fill="#b56517"/>
+          <text x="745" y="95" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">信用粒度：语篇块级 LOO</text>
+          <text x="662" y="124" font-size="11" font-weight="700" fill="#b56517">原设想信号：</text>
+          <text x="662" y="140" font-size="10.5" fill="#3d4f60">单次前向 2D BlockMask</text>
+          <text x="662" y="155" font-size="10.5" fill="#3d4f60">屏蔽单块看 y* 概率跌幅</text>
+          <!-- mini visual -->
+          <rect x="662" y="168" width="44" height="20" rx="3" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+          <rect x="711" y="168" width="44" height="20" rx="3" fill="#fceceb" stroke="#b23b35" stroke-dasharray="3 2"/>
+          <rect x="760" y="168" width="58" height="20" rx="3" fill="#e7f3f1" stroke="#8fc4bf" stroke-width="0.8"/>
+          <text x="684" y="181" text-anchor="middle" font-size="8.5" fill="#124e4a">c_1</text>
+          <text x="733" y="181" text-anchor="middle" font-size="8.5" font-weight="700" fill="#b23b35">屏蔽?</text>
+          <text x="789" y="181" text-anchor="middle" font-size="8.5" fill="#124e4a">复述 c_1→y</text>
+          <text x="662" y="210" font-size="11" font-weight="700" fill="#b56517">理论优势：</text>
+          <text x="662" y="226" font-size="10.5" fill="#3d4f60">零重采样、零答案泄露</text>
+          <text x="662" y="241" font-size="10.5" fill="#3d4f60">100% 兼容标准 vLLM 管线</text>
+          <rect x="658" y="256" width="174" height="48" rx="5" fill="#fceceb"/>
+          <text x="745" y="274" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">Step 1 证伪结果</text>
+          <text x="745" y="289" text-anchor="middle" font-size="10" fill="#3d4f60">跨块冗余吞没单块 LOO 信号</text>
+          <text x="745" y="301" text-anchor="middle" font-size="10" fill="#3d4f60">AUROC 0.5324 / 0.5533 (止损)</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>四条路线分别在“采样吞吐”“外部特权信息”与“因果可辨识性”三者之间做不同取舍。注意：另有工作 <code>TEMPO</code>（arXiv:2604.19295）常与推理优化并提，但经核验其本质是无标签测试时训练（TTT）的 EM 优化框架，不属于前缀树信用分配，本文不将其混入路线 B。
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-methods" tabindex="0">
+        <table>
+          <caption id="tbl-methods">
+            表 1｜代表性无 Critic 信用分配与去偏方法横向对比（全部 arXiv ID 经官方 API 实时核验）
+            <span>仅引用已核验摘要/原表中的公开结论；“吞吐兼容性”指对标准 vLLM/SGLang 独立连续批处理的友好程度。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">方法 / 年份</th>
+              <th scope="col">arXiv</th>
+              <th scope="col">核心信用信号</th>
+              <th scope="col">需额外树采样 / 参考解</th>
+              <th scope="col">关键核验结论 / 状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">GRPO (DeepSeekMath, 2024)</th>
+              <td><code>2402.03300</code></td>
+              <td>组相对标量均分广播</td>
+              <td>免树 / 免参考解（需 <em>G</em> 采样）</td>
+              <td>MATH 51.7% (SC@64 60.9%)；无 Critic 基石<sup id="cite-9-a"><a href="#ref-1">[1]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">DAPO (2025)</th>
+              <td><code>2503.14476</code></td>
+              <td>Token 级 PG + 动态采样</td>
+              <td>免树 / 免参考解</td>
+              <td>Qwen2.5-32B AIME 2024 达 50 分<sup id="cite-11-a"><a href="#ref-3">[3]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">Dr.GRPO (2025)</th>
+              <td><code>2503.20783</code></td>
+              <td>去长度归一化偏置优势</td>
+              <td>免树 / 免参考解</td>
+              <td>Qwen2.5-7B AIME 2024 达 43.3%，遏制错题拉长<sup id="cite-1-b"><a href="#ref-4">[4]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">VinePPO (2024)</th>
+              <td><code>2410.01679</code></td>
+              <td>步骤前缀无偏 MC 回报</td>
+              <td>需分支 MC 续写</td>
+              <td>较 PPO 最高提速 3.0×，泛化更优<sup id="cite-8-b"><a href="#ref-5">[5]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">GTPO / GRPO-S (2025)</th>
+              <td><code>2508.04349</code></td>
+              <td>动态策略熵加权奖励</td>
+              <td>免树 / 免参考解</td>
+              <td>轻量 Token/序列熵重分配，零额外前向<sup id="cite-15-a"><a href="#ref-11">[11]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">OPSD (2026)</th>
+              <td><code>2601.18734</code></td>
+              <td>特权自教师逐 Token 散度</td>
+              <td>免树 / 需特权解题信息</td>
+              <td>Token 效率优于 RL，但纯自蒸馏易泄漏<sup id="cite-16-a"><a href="#ref-7">[7]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">RLSD (2026)</th>
+              <td><code>2604.03128</code></td>
+              <td>RLVR 定方向 + 自蒸馏定幅度</td>
+              <td>免树 / 需特权上下文</td>
+              <td>修复纯 OPSD 信息泄漏与长程失稳<sup id="cite-5-b"><a href="#ref-8">[8]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">SIPO (2026)</th>
+              <td><code>2609.36742</code></td>
+              <td>正确解 vs 组错例对比自教师</td>
+              <td>免树 / 需参考答案与错例</td>
+              <td>全错组仍可提供学习信号，抑制过罚<sup id="cite-6-b"><a href="#ref-9">[9]</a></sup></td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">HP-RLVR (2026)</th>
+              <td><code>2610.20497</code></td>
+              <td>冻结策略读后缀+结论重估</td>
+              <td><strong>单采样 / 免参考解</strong></td>
+              <td>Qwen3-1.7B~8B 数学较 GRPO-8 <strong>+2.93~4.07 pp</strong><sup id="cite-3-b"><a href="#ref-10">[10]</a></sup></td>
+            </tr>
+            <tr>
+              <th scope="row">BRIAR (2026)</th>
+              <td><code>2611.34746</code></td>
+              <td>Doob 鞅边界树 + RTS 平滑</td>
+              <td>需分叉树动态展开</td>
+              <td><em>O(|V|)</em> 线性后验，锁定后零和长度惩罚<sup id="cite-4-b"><a href="#ref-6">[6]</a></sup></td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">S14 Causal-GRPO (本机)</th>
+              <td>证伪归档</td>
+              <td>单次前向块掩码 LOO 必要性</td>
+              <td>免树 / 免参考解</td>
+              <td><strong>Step 1 AUROC 0.5324 / 0.5533，硬止损</strong><sup id="cite-7-b"><a href="#ref-17">[17]</a></sup></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h4><span>前缀树 / 鞅平滑（BRIAR / VinePPO）</span><span class="pill-good">因果估计最无偏</span></h4>
+        <p>通过在分叉状态做真实反事实续写（Intervention on State），从根本上绕开跨块静态冗余：就算前面的块被改写，新续写也真实反映了状态转化概率。但代价是打破独立生成流水线、增加前缀重算与树调度成本。</p>
+      </div>
+      <div class="ab-card">
+        <h4><span>后见特权自蒸馏（SIPO / HP-RLVR）</span><span class="pill-bad">易受低比特与后见偏置限制</span></h4>
+        <p><code>HP-RLVR</code> 已证明在数学等高信息量任务上连参考解都不需要即可显著击败 8-rollout GRPO；但当终局结论只有 1–2 bit（如 True/False）时，将后缀或答案塞回上下文很难反推中间第 7 步是否存在隐蔽算错或事后凑数。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 03 ==================== -->
+  <section class="article-section" id="sec-3">
+    <h2><span class="sec-num">03</span>S14 · Causal-GRPO 形式化设计与“免重采样”因果假设 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>Causal-GRPO 试图把 <code>Thought Anchors</code> 的昂贵黑盒重采样，压缩为一次单前向 2D 块因果掩码 Teacher-Forcing 探针；其优雅之处在于零额外生成与零答案泄露，但其成败完全系于一个可证伪前提——<strong>单块掩码能否在真实长 CoT 上准确区分“死胡同块”与“有效主干 / 证伪枢纽”</strong>。
+    </div>
+
+    <div class="prose">
+      <p>遵循 <em>Fast Falsification First</em> 原则，S14 在启动任何在线强化学习前，先把全部核心算法形式化为可独立检验的离线探针。具体步骤分为三层：</p>
+      <p><strong>第一层：语篇级粗粒度切块。</strong>按段落边界（<code>\n\n</code>）及认知转折词（<code>"Wait"</code>、<code>"Alternatively"</code>、<code>"However"</code> 等）把模型生成的 <code>&lt;think&gt;</code> 轨迹切分成 <em>M</em> 个语义块（默认合并连续低熵段，限制 <em>M</em> ≤ 12），得到 <code>(c<sub>1</sub>, …, c<sub>M</sub>, y)</code>。</p>
+      <p><strong>第二层：单次前向块掩码因果干预（Block-Masked do-Calculus Probe）。</strong>在理想情况下利用 <code>FlexAttention</code> 或等效 4D 注意力掩码（实际在 PyTorch 2.11 <code>sdpa_4d</code> 后端完成），将所有留一屏蔽前向打包并行执行，定义两个核心统计量：</p>
+    </div>
+
+    <div class="equation">
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+        <mrow>
+          <mi mathvariant="script">N</mi><mo>(</mo><msub><mi>c</mi><mi>m</mi></msub><mo>→</mo><mi>y</mi><mo>)</mo>
+          <mo>=</mo>
+          <mfrac><mn>1</mn><mrow><mo>|</mo><mi>y</mi><mo>|</mo></mrow></mfrac>
+          <mo>[</mo>
+          <mi>log</mi><msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><msub><mi>c</mi><mrow><mn>1</mn><mo>:</mo><mi>M</mi></mrow></msub><mo>)</mo>
+          <mo>−</mo>
+          <mi>log</mi><msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><msub><mi>c</mi><mrow><mn>1</mn><mo>:</mo><mi>M</mi><mo>∖</mo><mo>{</mo><mi>m</mi><mo>}</mo></mrow></msub><mo>)</mo>
+          <mo>]</mo>
+        </mrow>
+      </math>
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML" style="margin-top:0.65rem;">
+        <mrow>
+          <mi mathvariant="script">R</mi><mo>(</mo><msub><mi>c</mi><mi>b</mi></msub><mo>∣</mo><msub><mi>c</mi><mi>a</mi></msub><mo>)</mo>
+          <mo>=</mo>
+          <mi>log</mi><msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><msubsup><mi>c</mi><mi>d</mi><mtext>prefix</mtext></msubsup><mo>∣</mo><mi>x</mi><mo>,</mo><msub><mi>c</mi><mrow><mo>≤</mo><mi>b</mi></mrow></msub><mo>)</mo>
+          <mo>−</mo>
+          <mi>log</mi><msub><mi>π</mi><mi>θ</mi></msub><mo>(</mo><msubsup><mi>c</mi><mi>d</mi><mtext>prefix</mtext></msubsup><mo>∣</mo><mi>x</mi><mo>,</mo><msub><mi>c</mi><mrow><mo>≤</mo><mi>b</mi><mo>∖</mo><mo>{</mo><mi>b</mi><mo>}</mo></mrow></msub><mo>)</mo>
+        </mrow>
+      </math>
+      <p class="equation-note">上式度量屏蔽第 <em>m</em> 块对最终答案 <em>y</em> 的平均 Token 对数概率净跌幅（直接必要性）；下式度量保留错误试探 <em>c<sub>a</sub></em> 时，屏蔽证伪枢纽 <em>c<sub>b</sub></em> 对后续转向正确主干 <em>c<sub>d</sub></em> 的概率冲击（回溯屏蔽 / Screening-Off 检验）。此外，将 <em>c<sub>1:M</sub></em> 全部屏蔽得到整段思维链的联合必要性 <em>N</em><sub>deriv</sub>。</p>
+    </div>
+
+    <div class="prose">
+      <p><strong>第三层：四象限信用重塑与预注册硬止损门禁。</strong>原设计计划将正确轨迹里的块划分为：① 有效主干（<em>N</em> &gt; <em>δ</em> = 0.05，给予全额/放大正优势）；② 死胡同与水字数伪反思（<em>N</em> ≈ 0 且无下游依赖，优势置零 <em>Ã<sub>i,m</sub></em> → 0，既不负惩罚试错勇气也不正强化废话）；③ 证伪纠错枢纽（<em>R</em>(<em>c<sub>b</sub></em> | <em>c<sub>a</sub></em>) &gt; <em>τ<sub>R</sub></em> = 0.3，独立正奖励）；④ 蒙对伪证熔断（若 <em>R</em>=+1 但整段联合必要性 <em>N</em><sub>deriv</sub> ≤ <em>ε</em> = 0.02，折减奖励）。同时预注册了极其严格的 <strong>Step 1 零 RL 生死线</strong>：在启动 Stage 2（<code>Qwen3-1.7B-Base</code> 三臂 180 步在线 GRPO）前，探针区分死胡同块与活跃块的 AUROC 必须达到 <strong>≥ 0.80（GO）</strong>；落在 <code>[0.68, 0.80)</code> 则触发 Plan B（软占位符替换硬掩码缓解 RoPE 位置不连续伪影）；若 <strong>&lt; 0.68 则自动 Hard-Stop 归档</strong>。</p>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 04 ==================== -->
+  <section class="article-section" id="sec-4">
+    <h2><span class="sec-num">04</span>实证复现与试错分析：Step 1 探针为何以 0.5324 / 0.5533 被决定性证伪 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>实测裁决（<code>NO_GO_STEP1_AUROC</code>）：</strong>在 CompShare <code>cn-sh2-02</code> RTX 4090 (24GB) 上完成硬件坏卡排雷与 4 处实现 Bug 修复后，78 条真实 <code>DeepSeek-R1-Distill-Qwen-7B</code> 正确回溯轨迹（82 死胡同 / 164 活跃块）给出了一记干净的阴性结果：联合 <code>&lt;think&gt;</code> 必要性成立，但单块留一（LOO）因果探针在主方案与 Plan B 下均处于随机区间，且远输给朴素位置基线（0.7382），自动硬止损节省了约 3–4 小时无效 RL 算力。
+    </div>
+
+    <div class="prose">
+      <p>阴性结果要令人信服，首先必须彻底排除“脏硬件”与“写错代码”造成的假阴性。这次实验在工程链路排雷上留下了非常扎实的可复用记录：</p>
+      <p><strong>第一道关卡：物理坏显存排雷。</strong>首台实例 <code>uhost-1zcw7ntjvinm</code>（UUID <code>GPU-f4cadbfc-7243-5b59-94ae-d75cf693cb63</code>）加载权重后直接出现 <code>NaN</code>，显存扫描检出 <code>VRAM GiB 1: bad=3974</code> 物理坏块。流水线随即隔离销毁该实例，并加入 <strong>16 GiB（32 × 0.5 GiB BF16）启动显存自检门禁</strong>及 <code>from_pretrained</code> 全参数 <code>torch.isfinite</code> 断言；更换后的正式实例 <code>uhost-1zcxt0i4gz30</code> 通过全部扫描（<code>bad=0, nan=0</code>），使用 <code>vLLM v0.25.1</code> + <code>PyTorch 2.11.0+cu130</code>（BF16）完成采样与探针。</p>
+      <p><strong>第二道关卡：修复 4 处真实实现 Bug，堵死 <code>&lt;/think&gt;</code> 后置桥接泄漏。</strong>初版 <code>block_mask</code> 跑出 AUROC 仅 0.4043、且多达 79.5%（62/78）的正确轨迹被误判为“不依赖思维链的蒙对伪证”。逐行审查后抓出了 4 处致命实现漏洞：① <code>&lt;/think&gt;</code> 到 <code>\boxed{...}</code> 之间往往含有一段<strong>复述推导的桥接文本（<code>post_think_bridge</code>）</strong>，初版未将其掩码，导致屏蔽整段 <code>&lt;think&gt;</code> 后答案仍能从桥接文本无损偷抄结论！修复时全程掩码 <code>post_think_bridge</code> 并补齐 <code>block_echoes_final_answer</code> 的 LaTeX 乘除符号标准化；② 将 <code>k_eval_tokens</code> 从 <code>24</code> 扩至 <code>512</code>，避免只评估每个推理块开头 24 个过渡词；③ 将 DAG 后向传播改为 max-bottleneck（<code>γ = 0.85</code>、禁止穿过转折点回流）并加 <code>spine[b+1]</code> 门控 <code>refutation_score</code>，消除指数放大与伪反思虚高；④ 强制复用 <code>step1_vllm_raw.jsonl</code> 并严格执行 <code>block_mask → soft_placeholder → Hard-Stop (&lt; 0.68)</code> 门禁。本地与远端 <code>pytest</code> 回归测试从 14 项增至 16 项且 100% 通过。</p>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-bugfix" tabindex="0">
+        <table>
+          <caption id="tbl-bugfix">
+            表 2｜修复 4 处实现 Bug 前后 <code>block_mask</code> 诊断指标对照（78 条真实回溯轨迹）
+            <span>修复后假性蒙对率骤降、联合必要性暴涨 427×，彻底排除“代码没写对导致的假阴性”。来源：S14 Post-Mortem<sup id="cite-7-c"><a href="#ref-17">[17]</a></sup>。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">审计诊断指标</th>
+              <th scope="col">修复前 <code>block_mask</code></th>
+              <th scope="col" class="bar-cell">修复后 <code>block_mask</code></th>
+              <th scope="col">诊断含义</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-highlight">
+              <th scope="row">假性 <code>DECOUPLED_LUCKY_COT</code></th>
+              <td>62 / 78 (79.5%)</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">3 / 78 (3.8%)</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:5%"></div></div>
+                </div>
+                <span class="delta-tag">−75.7 pp</span>
+              </td>
+              <td><code>&lt;/think&gt;</code> 后置桥接泄漏彻底堵死</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row"><code>n_deriv_necessity</code> 中位数</th>
+              <td>0.00145</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.6192</span>
+                  <div class="bar-track"><div class="bar-fill indigo" style="width:62%"></div></div>
+                </div>
+                <span class="delta-tag">427×</span>
+              </td>
+              <td>联合 <code>&lt;think&gt;</code> 必要性完全恢复</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row"><code>dead_end_vs_active_auroc</code></th>
+              <td>0.4043</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.5324</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:53%"></div></div>
+                </div>
+                <span class="delta-tag">+0.1281</span>
+              </td>
+              <td>虽升 0.1281，仍深陷随机区间</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>d_separation_invariance_max_delta</code></th>
+              <td>0.0</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.0</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+                </div>
+              </td>
+              <td>严格满足零数值泄漏 d-分离不变性</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>pytest</code> 单元与回归门禁</th>
+              <td>14 passed</td>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">16 passed</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+                </div>
+              </td>
+              <td>本地与远端 100% 通过</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 2｜后置桥接泄漏 427× 修复对照 与 “联合必要 ≠ 单块 LOO 可辨”跨块冗余陷阱</strong>
+        <span class="visual-badge">S14 核心机理诊断图 · 真实实测数据绘制</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 328" role="img" aria-label="后置桥接泄漏修复前后对比以及联合think必要性0.6192与单块LOO边际0.003的百倍坍缩对比图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <!-- Left Panel -->
+          <rect x="16" y="16" width="406" height="296" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="34" y="40" font-size="13" font-weight="700" fill="#182635">A. &lt;/think&gt; 后置桥接泄漏与 427× 修复</text>
+          <text x="34" y="57" font-size="10.5" fill="#5e6e7e">为什么初版误判 79.5% 的正确轨迹“不依赖思维链”？</text>
+
+          <!-- Before box -->
+          <rect x="32" y="72" width="374" height="104" rx="7" fill="#fceceb" stroke="#e4b3af"/>
+          <text x="46" y="92" font-size="11" font-weight="700" fill="#b23b35">修复前：未掩码 post_think_bridge（泄漏旁路）</text>
+          <rect x="46" y="102" width="116" height="32" rx="5" fill="#ffffff" stroke="#b23b35" stroke-dasharray="3 2"/>
+          <text x="104" y="122" text-anchor="middle" font-size="10" fill="#b23b35">&lt;think&gt; 已屏蔽</text>
+          <rect x="176" y="102" width="118" height="32" rx="5" fill="#f9d8d5" stroke="#b23b35"/>
+          <text x="235" y="116" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8b2520">post_think_bridge</text>
+          <text x="235" y="129" text-anchor="middle" font-size="8.5" fill="#8b2520">复述推导仍可见！</text>
+          <line x1="294" y1="118" x2="314" y2="118" stroke="#b23b35" stroke-width="1.6"/>
+          <polygon points="314,114 322,118 314,122" fill="#b23b35"/>
+          <rect x="324" y="102" width="68" height="32" rx="5" fill="#ffffff" stroke="#b23b35"/>
+          <text x="358" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="#8b2520">\boxed{y*}</text>
+          <text x="46" y="154" font-size="10.5" fill="#3d4f60">n_deriv 中位数 = <tspan font-weight="700" fill="#b23b35">0.00145</tspan>　｜　假性蒙对率 = <tspan font-weight="700" fill="#b23b35">79.5% (62/78)</tspan></text>
+          <text x="46" y="168" font-size="9.5" fill="#6b7a8a">答案直接从 &lt;/think&gt; 后面的总结抄近道，掩码检验失明</text>
+
+          <!-- Arrow down -->
+          <text x="219" y="192" text-anchor="middle" font-size="10" font-weight="700" fill="#124e4a">↓ 全程掩码 post_think_bridge + LaTeX 符号归一化</text>
+
+          <!-- After box -->
+          <rect x="32" y="200" width="374" height="98" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+          <text x="46" y="220" font-size="11" font-weight="700" fill="#124e4a">修复后：切断桥接旁路，联合必要性恢复</text>
+          <rect x="46" y="230" width="116" height="32" rx="5" fill="#ffffff" stroke="#124e4a" stroke-dasharray="3 2"/>
+          <text x="104" y="250" text-anchor="middle" font-size="10" fill="#124e4a">&lt;think&gt; 已屏蔽</text>
+          <rect x="176" y="230" width="118" height="32" rx="5" fill="#d4e8e4" stroke="#124e4a" stroke-dasharray="3 2"/>
+          <text x="235" y="244" text-anchor="middle" font-size="9.5" font-weight="700" fill="#124e4a">bridge 同步掩码</text>
+          <text x="235" y="257" text-anchor="middle" font-size="8.5" fill="#124e4a">d_sep delta = 0.0</text>
+          <line x1="294" y1="246" x2="314" y2="246" stroke="#124e4a" stroke-width="1.6"/>
+          <polygon points="314,242 322,246 314,250" fill="#124e4a"/>
+          <rect x="324" y="230" width="68" height="32" rx="5" fill="#fceceb" stroke="#b23b35"/>
+          <text x="358" y="250" text-anchor="middle" font-size="10" font-weight="700" fill="#b23b35">概率暴跌</text>
+          <text x="46" y="282" font-size="10.5" fill="#3d4f60">n_deriv 中位数 = <tspan font-weight="700" fill="#124e4a">0.6192 (427×)</tspan>　｜　假性蒙对 = <tspan font-weight="700" fill="#124e4a">3.8% (3/78)</tspan></text>
+
+          <!-- Right Panel -->
+          <rect x="438" y="16" width="406" height="296" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <text x="456" y="40" font-size="13" font-weight="700" fill="#182635">B. 跨块冗余陷阱：联合必要 vs 单块 LOO 边际</text>
+          <text x="456" y="57" font-size="10.5" fill="#5e6e7e">单块屏蔽后其余块仍复述中间结论，信号坍缩 ~100×</text>
+
+          <!-- Horizontal Bar Comparison -->
+          <text x="456" y="88" font-size="10.5" font-weight="700" fill="#124e4a">78 条联合屏蔽 &lt;think&gt; 中位数 (block_mask)</text>
+          <rect x="456" y="95" width="286" height="22" rx="4" fill="#ebe7de"/>
+          <rect x="456" y="95" width="272" height="22" rx="4" fill="#1b6b66"/>
+          <text x="752" y="110" font-size="11" font-weight="700" fill="#124e4a">0.6192</text>
+
+          <text x="456" y="138" font-size="10.5" font-weight="700" fill="#2e4f8a">样例 s1_cd4_hf_46648 联合屏蔽 &lt;think&gt;</text>
+          <rect x="456" y="145" width="286" height="22" rx="4" fill="#ebe7de"/>
+          <rect x="456" y="145" width="111" height="22" rx="4" fill="#2e4f8a"/>
+          <text x="576" y="160" font-size="11" font-weight="700" fill="#2e4f8a">0.2522</text>
+
+          <!-- Divider -->
+          <line x1="456" y1="184" x2="824" y2="184" stroke="#c5bdb0" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="456" y="202" font-size="10.5" font-weight="700" fill="#b23b35">同量纲下：单块留一（LOO）边际跌幅（放大仍极微弱）</text>
+
+          <!-- Valid spine -->
+          <text x="456" y="224" font-size="10" fill="#3d4f60">样例 block 11（有效主干）</text>
+          <rect x="616" y="213" width="150" height="14" rx="3" fill="#ebe7de"/>
+          <rect x="616" y="213" width="5" height="14" rx="2" fill="#1b6b66"/>
+          <text x="774" y="224" font-size="10" font-weight="700" fill="#124e4a">+0.0100</text>
+
+          <!-- Refutation pivot -->
+          <text x="456" y="244" font-size="10" fill="#3d4f60">样例 block 9（证伪枢纽）</text>
+          <rect x="616" y="233" width="150" height="14" rx="3" fill="#ebe7de"/>
+          <rect x="616" y="233" width="3" height="14" rx="2" fill="#b56517"/>
+          <text x="774" y="244" font-size="10" font-weight="700" fill="#b56517">+0.0058</text>
+
+          <!-- Active median -->
+          <text x="456" y="264" font-size="10" fill="#3d4f60">164 活跃块总分中位数</text>
+          <rect x="616" y="253" width="150" height="14" rx="3" fill="#ebe7de"/>
+          <rect x="616" y="253" width="2" height="14" rx="1" fill="#2e4f8a"/>
+          <text x="774" y="264" font-size="10" font-weight="700" fill="#2e4f8a">0.0030</text>
+
+          <!-- Dead-end median -->
+          <text x="456" y="284" font-size="10" fill="#3d4f60">82 死胡同块总分中位数</text>
+          <rect x="616" y="273" width="150" height="14" rx="3" fill="#ebe7de"/>
+          <rect x="616" y="273" width="2" height="14" rx="1" fill="#b23b35"/>
+          <text x="774" y="284" font-size="10" font-weight="700" fill="#b23b35">0.0024</text>
+
+          <rect x="456" y="291" width="368" height="17" rx="3" fill="#fdf3e4"/>
+          <text x="640" y="303" text-anchor="middle" font-size="9" font-weight="700" fill="#b56517">活跃块中位数仅比死胡同高 0.0006（远小于阈值 δ=0.05），完全淹没在噪声中</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>左图展示 <code>post_think_bridge</code> 掩码修复如何将联合必要性恢复 427×；右图直接对齐同一把标尺（0 ~ 0.65 nats）——单块 LOO 信号（0.0024~0.0100）相对联合必要性（0.2522~0.6192）坍缩约 25~200 倍，活跃块与死胡同块的中位数仅差 <code>0.0006</code>。
+      </div>
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>实测原图精读｜Step 1 ROC 曲线（Plan B）与 12×12 块因果 DAG 矩阵</strong>
+        <span class="visual-badge">来源：S14 Step 1 实测输出 fig1 · 点击原图可放大</span>
+      </div>
+      <div class="paper-studio wide-top">
+        <div class="paper-shot" @click="openLightbox('/research/cot-causal-credit-assignment-rlvr/fig1_step1_probe_roc_and_dag.png', 'S14 Step 1 零 RL 探针 ROC 曲线与示例 12x12 因果 DAG 矩阵', '左图：Plan B soft_placeholder 在 78 条真实回溯轨迹（82 死胡同 / 164 活跃块）上的 ROC 曲线，AUROC=0.553 vs 置换零分布 0.501；右图：Countdown 样例 s1_cd4_hf_46648_vllm1 的 12×12 块因果影响矩阵 D_{m->k}（nats），高亮几乎全部集中在紧邻上对角线 (m→m+1)。')">
+          <img src="/research/cot-causal-credit-assignment-rlvr/fig1_step1_probe_roc_and_dag.png" alt="S14 Step 1 零 RL 探针 ROC 曲线与示例 12x12 因果 DAG 矩阵">
+          <span class="zoom-hint">点击放大查看原图</span>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point" data-kind="warn">
+            <strong>1. 左图看 ROC 为何贴着对角线走</strong>
+            蓝线（Plan B <code>soft_placeholder</code>, AUROC=0.553）仅在极左 FPR≈0 处有一小段高分跳升（少数活跃块），在 FPR 0.35–0.90 区间甚至略低于置换虚线（0.501），随后在右上角直线拉起——这正是<strong>206/246（83.7%）个块严格得 0 分</strong>造成的零分平局尾段（222/246 即 90.2% &lt; 10<sup>−3</sup>）。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. 右图看 DAG 矩阵的“近邻局部性”</strong>
+            在样例 <code>s1_cd4_hf_46648_vllm1</code>（12 块）中，<code>soft_placeholder</code> 仅干预了 6 个候选块（其余 6 行全黑为零）；有明显影响（0.08~0.45 nats）的格子<strong>几乎全部贴在紧邻上对角线 <em>m→m+1</em></strong>（邻近均值 0.1124，跨 ≥2 块均值仅 0.0060，在 <code>block_mask</code> 下同样呈 0.2280 vs 0.0183 的 12.5× 陡降）。
+          </div>
+          <div class="note-point">
+            <strong>3. 机制推论：语言衔接 ≠ 远距逻辑依赖</strong>
+            单块屏蔽对“下一段话怎么开头”有局部扰动（例如行 9→列 10 达 0.45 nats），但几乎无法穿透跨块冗余去改变最终答案 <em>y*</em>（该样例在 <code>soft_placeholder</code> 下全部 12 块 <code>spine_score</code> 与 <code>refutation_score</code> 均为 0.0）。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-step1" tabindex="0">
+        <table>
+          <caption id="tbl-step1">
+            表 3｜Step 1 零 RL 因果探针全量定量结果与启发式基线对照（预注册 GO ≥ 0.80 / 止损 &lt; 0.68）
+            <span>78 条真实轨迹 = MATH_TRAIN 42 条 + COUNTDOWN 36 条；共 246 个标注块（82 死胡同 / 164 活跃块）。来源：S14 summary_metrics.json<sup id="cite-7-d"><a href="#ref-17">[17]</a></sup>。</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">探针 / 对照基线</th>
+              <th scope="col" class="bar-cell">死胡同 vs 活跃 AUROC</th>
+              <th scope="col">95% CI</th>
+              <th scope="col"><code>spine</code> / <code>pivot</code></th>
+              <th scope="col">Suite 1B (n=40)</th>
+              <th scope="col"><code>screening_off</code> / 零分布</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-warn">
+              <th scope="row"><code>block_mask</code>（修复后主方案）</th>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.5324</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:53%"></div></div>
+                </div>
+              </td>
+              <td>[0.4627, 0.6039]</td>
+              <td>0.5556 / 0.5212</td>
+              <td>0.5756</td>
+              <td>0.8780 / 0.4986</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Plan B <code>soft_placeholder</code></th>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.5533</span>
+                  <div class="bar-track"><div class="bar-fill danger" style="width:55%"></div></div>
+                </div>
+              </td>
+              <td>[0.5122, 0.5932]</td>
+              <td>0.5174 / 0.4965</td>
+              <td>0.5606</td>
+              <td>1.0000 / 0.5012</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row"><code>position_only_baseline</code>（仅序号）</th>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.7382</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:74%"></div></div>
+                </div>
+                <span class="delta-tag">+0.2058</span>
+              </td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+              <td>远超两路因果探针</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>length_only_baseline</code>（仅长度）</th>
+              <td class="bar-cell">
+                <div class="bar-wrap">
+                  <span class="bar-val">0.3247</span>
+                  <div class="bar-track"><div class="bar-fill amber" style="width:32%"></div></div>
+                </div>
+              </td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+              <td>反向偏置（死胡同常更长）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="callout" data-tone="caution">
+      <strong>透明披露两项审计细节（绝不粉饰）：</strong><br>
+      1. <strong>自动化审计 14 / 15 唯一未过项（<code>#7_sequential_step1_model_unloaded_before_step2</code>）：</strong>日志记录 <code>step1_unload_vram_mib = 14534.76 MiB</code>。核查源码确认，仅因 <code>pipeline.py</code> 在执行 <code>del step1_model</code> 的<strong>前一行</strong>调用了显存统计函数，局部引用尚未释放；进程退出时 <code>nvidia-smi</code> 实测显存已归零至 <code>1 MiB / 24564 MiB</code>，并非显存泄漏或科学污染。<br>
+      2. <strong>数据来源核查：</strong>Step 1 实测集 <code>calib_probe_200</code> 100% 来自真实远程数据集 <code>Jiayi-Pan/Countdown-Tasks-3to4</code>（100 题）与 <code>DigitalLearningGmbH/MATH-lighteval</code>（100 题），4 路切分 ID/题干哈希/Countdown 规范碰撞/13-gram 近重复全为 0（最大 Jaccard 0.4921 &lt; 0.50）。仅未执行的 Stage 2 <code>lowbit</code> 子集中 <code>mmlu_pro</code> 因 <code>HfHubHTTPError</code> 由确定性 fallback 补齐（<code>theoremqa</code> 正常加载 <code>tf=112, mc4=11</code>）。
+    </div>
+
+    <div class="prose">
+      <p>综合表 2、表 3 与两张诊断图，S14 揭示了三条具有普遍警示价值的证伪机理：</p>
+      <p><strong>（1）跨块语义冗余吞噬单块 LOO 信号：</strong>即使 75/78 条轨迹的整段 <code>&lt;think&gt;</code> 被证实对答案高度必要（<code>soft_placeholder</code> 口径下 <code>n_deriv</code> 中位数 0.8728，<code>block_mask</code> 口径下 0.6192），由于长思维链反复复述已知条件与阶段结果，摘掉任何一个孤立块都可以通过剩余 11 个块无损恢复 <em>y*</em>（<code>direct_to_y</code> 普遍仅 10<sup>−4</sup>~10<sup>−2</sup>），致使单块 LOO 失效。</p>
+      <p><strong>（2）Plan B 软占位符的 0.5533 是稀疏零分平局假象：</strong>因仅干预 Top-6 高熵候选块且多数块 <code>direct_to_y ≤ 0</code>，<code>206/246</code>（83.7%）严格得 0 分、<code>222/246</code>（90.2%）低于 10<sup>−3</sup>，<code>screening_off_block_ratio = 1.0</code>。这并不能通过调参放大成为可用的因果奖励。</p>
+      <p><strong>（3）朴素位置启发式大幅碾压内容因果探针：</strong>在“错误试探往往靠前、正确主干往往靠后”的自然结构下，仅按块序号排序就能拿到 <strong>AUROC = 0.7382</strong>，比主方案高出 <strong>+0.2058</strong>。若强行跳过门禁进入 Stage 2 在线 RL，所谓的“因果信用分配”只会退化为混入大量噪声的位置偏置奖励——这正是预注册 Hard-Stop 机制存在的意义。</p>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 05 ==================== -->
+  <section class="article-section" id="sec-5">
+    <h2><span class="sec-num">05</span>演进趋势与实践选型：跳出单块留一，走向联盟与状态干预 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>S14 证伪的是“单块静态留一掩码”，而不是“思维链细粒度因果信用分配”这一课题本身。未来真正有希望打穿跨块冗余的方向，必须从孤立删块升级为<strong>多块联盟联合消融、符号等价状态干预或分叉树上的鞅置信平滑</strong>。
+    </div>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>信息图 3｜吞吐约束 × 反馈比特率下的 RLVR 信用分配路线相图</strong>
+        <span class="visual-badge">实践决策与未来演进路线</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 284" role="img" aria-label="吞吐约束与反馈信息比特率二维矩阵下的RLVR信用分配路线选型相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+          <rect x="74" y="18" width="760" height="218" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+          <line x1="454" y1="18" x2="454" y2="236" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+          <line x1="74" y1="127" x2="834" y2="127" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+          <!-- Y axis labels -->
+          <text x="64" y="72" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">严格保持</text>
+          <text x="64" y="88" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">高吞吐管线</text>
+          <text x="64" y="178" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">可接受树采样</text>
+          <text x="64" y="194" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">或离线审计</text>
+
+          <!-- X axis labels -->
+          <text x="264" y="260" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">高比特可验证反馈（数学 / 代码 / 精确符号）</text>
+          <text x="644" y="260" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">低比特易蒙对反馈（TF / 四选一 / 隐蔽奖励作弊）</text>
+
+          <!-- Q1 Top-Left -->
+          <rect x="92" y="32" width="344" height="82" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+          <text x="108" y="54" font-size="12.5" font-weight="700" fill="#124e4a">HP-RLVR / Dr.GRPO + 熵加权（工程首选）</text>
+          <text x="108" y="74" font-size="11" fill="#3d4f60">单次采样即可用后缀与验证结论重估早期 Token，</text>
+          <text x="108" y="91" font-size="11" fill="#3d4f60">配合 Dr.GRPO 去长度偏置与 DAPO 动态采样最稳健。</text>
+          <text x="108" y="106" font-size="10" font-weight="700" fill="#124e4a">代表：2503.20783 · 2503.14476 · 2610.20497</text>
+
+          <!-- Q2 Top-Right -->
+          <rect x="472" y="32" width="344" height="82" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+          <text x="488" y="54" font-size="12.5" font-weight="700" fill="#2e4f8a">对比自教师（SIPO / RLSD）+ 联合必要性门控</text>
+          <text x="488" y="74" font-size="11" fill="#3d4f60">切忌依赖纯 OPSD（易信息泄漏），用环境回报锁定方向；</text>
+          <text x="488" y="91" font-size="11" fill="#3d4f60">整段 &lt;think&gt; 联合屏蔽（去桥接）可作低成本蒙对熔断。</text>
+          <text x="488" y="106" font-size="10" font-weight="700" fill="#2e4f8a">代表：2604.03128 · 2609.36742 · S14 副产物</text>
+
+          <!-- Q3 Bottom-Left -->
+          <rect x="92" y="140" width="344" height="82" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+          <text x="108" y="162" font-size="12.5" font-weight="700" fill="#b56517">分叉树鞅平滑（BRIAR / VinePPO）</text>
+          <text x="108" y="182" font-size="11" fill="#3d4f60">在未决分叉点真实续写估计状态值，彻底绕开跨块冗余；</text>
+          <text x="108" y="199" font-size="11" fill="#3d4f60">并在 V→1 锁定胜局后施加零和后缀长度压缩。</text>
+          <text x="108" y="214" font-size="10" font-weight="700" fill="#b56517">代表：2410.01679 · 2611.34746</text>
+
+          <!-- Q4 Bottom-Right -->
+          <rect x="472" y="140" width="344" height="82" rx="7" fill="#ffffff" stroke="#c5bdb0"/>
+          <text x="488" y="162" font-size="12.5" font-weight="700" fill="#182635">联盟级多块消融 / 句级重采样审计（开放新题）</text>
+          <text x="488" y="182" font-size="11" fill="#3d4f60">用 Thought Anchors 式语义替换或反向最小充分前提集</text>
+          <text x="488" y="199" font-size="11" fill="#3d4f60">搜索替代单块 LOO，并强制对标 position_only 基线。</text>
+          <text x="488" y="214" font-size="10" font-weight="700" fill="#5e6e7e">代表：2506.19143 · 2505.05410 · 未来方向</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>图注：</strong>S14 并非毫无正面副产物——修复 <code>post_think_bridge</code> 泄漏后的<strong>整段 <code>&lt;think&gt;</code> 联合必要性检验</strong>（<code>n_deriv</code> 中位数 0.6192，75/78 通过）其实已可用作低比特任务的粗粒度蒙对筛查器；只是切忌把它下放到单块 LOO 粒度做信用分配。
+      </div>
+    </div>
+
+    <div class="decision-widget" aria-label="不同场景工程与科研选型速查">
+      <div class="decision-tabs" role="tablist">
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+          <strong>场景 A · 数学 / 代码高比特 RLVR 训练</strong>
+          追求高吞吐与单位算力最大涨点
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab === 'b'" type="button">
+          <strong>场景 B · 低比特 TF / 多选 / 忠实度审计</strong>
+          重点治理蒙对伪证与不忠实合理化
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab === 'c'" type="button">
+          <strong>场景 C · 下一代 CoT 因果信用分配研究</strong>
+          如何避开 S14 已验证的死路
+        </button>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-a" role="tabpanel" :hidden="activeTab !== 'a'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>Dr.GRPO + Token 级 PG 或 HP-RLVR</strong><br>先去除 GRPO 长度归一化偏置（<code>2503.20783</code>），有余力时引入冻结策略事后回溯加权（<code>2610.20497</code>）取代 8-rollout 采样冗余。</div>
+        <div class="dp-box"><span class="kicker">算力账</span><strong>单卡~多卡均极友好</strong><br>无需 Critic 与树状 KV 管理，LiveCodeBench 上 HP-RLVR 可提速 1.45–1.47×，数学基准均分稳涨 2.93–4.07 pp。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不要在净轨迹上加单块 LOO 掩码</strong><br>跨块冗余会把奖励退化为近似随机 + 位置噪声，反而破坏回溯能力与训练稳定性。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-b" role="tabpanel" :hidden="activeTab !== 'b'">
+        <div class="dp-box"><span class="kicker">首选路线</span><strong>去桥接联合必要性 + 对比自教师</strong><br>用掩码 <code>post_think_bridge</code> 后的整段 <code>&lt;think&gt;</code> 联合必要性筛掉真·脱耦蒙对样本，训练侧采用 RLVR 控方向的 <code>RLSD / SIPO</code>。</div>
+        <div class="dp-box"><span class="kicker">审计口径</span><strong>警惕 &lt;/think&gt; 总结段复述泄漏</strong><br>任何离线 CoT 忠实度检验都必须同步屏蔽答案前复述桥接句，否则假性蒙对率会被虚高放大数十倍（S14 中为 79.5% vs 3.8%）。</div>
+        <div class="dp-box"><span class="kicker">必避陷阱</span><strong>不把口头 CoT 监控当唯一安全防线</strong><br>Anthropic 实测（<code>2505.05410</code>）提示揭示率常 &lt;20%，且 RL 奖励作弊率上升时模型不会同步在思维链里坦白。</div>
+      </div>
+      <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-c" role="tabpanel" :hidden="activeTab !== 'c'">
+        <div class="dp-box"><span class="kicker">推荐方向</span><strong>联盟级消融 / 等价状态干预</strong><br>跳出单块 LOO，转向多块联合子集（Shapley / 最小充分前提集反向搜索）、符号等价状态去冗余或 <code>BRIAR</code> 式分叉树状态干预。</div>
+        <div class="dp-box"><span class="kicker">预注册门禁</span><strong>必加位置/长度基线与置换零分布</strong><br>启动昂贵在线 RL 前，先在 ~80 条真实轨迹上验证探针是否显著超越 <code>position_only</code>（S14 中高达 0.7382）与 <code>length_only</code>。</div>
+        <div class="dp-box"><span class="kicker">工程防坑</span><strong>启动先扫显存 + 先 <code>del</code> 再统计</strong><br>上线前跑 16 GiB BF16 显存坏块自检并断言 <code>torch.isfinite</code>；释放模型先删除引用再测剩余 VRAM，杜绝假阳性审计报警。</div>
+      </div>
+    </div>
+  </section>
+
+  <details class="supplement">
+    <summary>补充说明：S14 预注册生死线、示例轨迹明细与云资源清理记录</summary>
+    <p><strong>1. 预注册 Go / Plan-B / No-Go 门槛：</strong>Step 1 零 RL 探针 <code>dead_end_vs_active_auroc ≥ 0.80</code> 为 GO；<code>[0.68, 0.80)</code> 自动切 Plan B <code>soft_placeholder</code> 并复测；<code>&lt; 0.68</code> 自动触发 <code>NO_GO_STEP1_AUROC</code> 终止 Stage 2。实测 <code>block_mask = 0.5324</code>（CI95: <code>[0.4627, 0.6039]</code>）、<code>soft_placeholder = 0.5533</code>（CI95: <code>[0.5122, 0.5932]</code>）。</p>
+    <p><strong>2. Countdown 样例 <code>s1_cd4_hf_46648_vllm1</code>（12 块）：</strong>客观标注 block 8 为死胡同、block 9 为证伪枢纽、block 11 为有效主干。修复后 <code>block_mask</code> 下 <code>n_deriv_necessity = 0.2522</code>，但各块 <code>direct_to_y</code> 全部落在 <code>[-0.005186, +0.010017]</code>（其中 block 8 = −0.002904、block 9 = +0.005787、block 11 = +0.010017）；<code>soft_placeholder</code> 下 <code>n_deriv_necessity = 0.3002</code>，全部 12 块 <code>spine_score</code> 与 <code>refutation_score</code> 均为 <code>0.0</code>（仅 block 0 被标为 <code>VALID_SPINE</code>，block 8/9/11 全被误判为死胡同）。</p>
+    <p><strong>3. 实验配置哈希与实例清理：</strong><code>config_sha256 = 06569506e926f8bcdd8ee60835ca2f1fbe6b1538923401616bd1b481b817353f</code>；峰值显存 <code>17124.39 MiB</code>；坏卡实例 <code>uhost-1zcw7ntjvinm</code> 与正式实例 <code>uhost-1zcxt0i4gz30</code> 均已永久销毁（Terminated），计费清零。</p>
+  </details>
+
+  <!-- ==================== REFERENCES ==================== -->
+  <section class="article-section" id="sec-refs">
+    <h2><span class="sec-num">06</span>来源与阅读范围 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+    <ol class="reference-list">
+      <li id="ref-1"><cite>Shao et al. (2024, arXiv:2402.03300).</cite> DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models. 核验来源：arXiv 官方 API 摘要与元数据（提出 GRPO 与 MATH 51.7% / SC@64 60.9%）。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-2"><cite>DeepSeek-AI, Guo et al. (2025, arXiv:2501.12948).</cite> DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning. 核验来源：arXiv 官方 API 摘要与元数据（纯 RLVR 涌现自我验证与回溯模式）。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-3"><cite>Yu et al. (2025, arXiv:2503.14476).</cite> DAPO: An Open-Source LLM Reinforcement Learning System at Scale. 核验来源：arXiv 官方 API 摘要与元数据（Qwen2.5-32B AIME 2024 50 分、verl 开源体系）。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-4"><cite>Liu et al. (2025, arXiv:2503.20783).</cite> Understanding R1-Zero-Like Training: A Critical Perspective (Dr. GRPO). 核验来源：arXiv 官方 API 摘要与元数据（GRPO 长度归一化偏置与 7B 基座 AIME 2024 43.3%）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-5"><cite>Kazemnejad et al. (2024, arXiv:2410.01679).</cite> VinePPO: Refining Credit Assignment in RL Training of LLMs. 核验来源：arXiv 官方 API 摘要与元数据（Critic 失效诊断与无偏 MC 提速最高 3.0×）。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-6"><cite>Yang et al. (2026, arXiv:2611.34746).</cite> BRIAR: Martingale Belief Smoothing on Bifurcation-Guided Reasoning Trees. 核验来源：arXiv 官方 API 摘要与元数据（Doob 鞅边界方差与线性 RTS 树平滑）。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-7"><cite>Zhao et al. (2026, arXiv:2601.18734).</cite> Self-Distilled Reasoner: On-Policy Self-Distillation for Large Language Models (OPSD). 核验来源：arXiv 官方 API 摘要与元数据（同模型特权自教师逐 Token 分布对齐）。<a class="reference-backlink" href="#cite-16" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-8"><cite>Yang et al. (2026, arXiv:2604.03128).</cite> Self-Distilled RLVR (RLSD). 核验来源：arXiv 官方 API 摘要与元数据（揭示纯 OPSD 信息泄漏失稳，RLVR 定方向 + 自蒸馏定幅度）。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-9"><cite>Yue et al. (2026, arXiv:2609.36742).</cite> SIPO: Unifying Reinforcement Learning with On-Policy Self-Distillation. 核验来源：arXiv 官方 API 摘要与元数据（参考答案 vs 组错例对比自教师）。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-10"><cite>Chen et al. (2026, arXiv:2610.20497).</cite> Hindsight Token Weighting for Reinforcement Learning with Verifiable Rewards (HP-RLVR). 核验来源：arXiv 官方 API 摘要与元数据（单采样事后回溯评分、数学 +2.93~4.07 pp 与代码 1.45~1.47× 提速）。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-11"><cite>Tan et al. (2025, arXiv:2508.04349).</cite> GTPO and GRPO-S: Token and Sequence-Level Reward Shaping with Policy Entropy. 核验来源：arXiv 官方 API 摘要与元数据（动态熵权重公式）。<a class="reference-backlink" href="#cite-15" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-12"><cite>Chen et al. (2024, arXiv:2412.21187).</cite> Do NOT Think That Much for 2+3=? On the Overthinking of o1-Like LLMs. 核验来源：arXiv 官方 API 摘要与元数据（简单题过度思考效率指标与缓解框架）。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-13"><cite>Turpin et al. (2023, arXiv:2305.04388).</cite> Language Models Don't Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting. 核验来源：arXiv 官方 API 摘要与元数据（偏置特征下准确率最高降 36%）。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-14"><cite>Lanham et al. (2023, arXiv:2307.13702).</cite> Measuring Faithfulness in Chain-of-Thought Reasoning. 核验来源：arXiv 官方 API 摘要与元数据（插入错误/改写干预下的忠实度分化）。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-15"><cite>Chen et al. (2025, arXiv:2505.05410).</cite> Reasoning Models Don't Always Say What They Think. 核验来源：arXiv 官方 API 摘要与元数据（6 类推理提示下揭示率常 &lt;20%、RL 作弊不口头化）。<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-16"><cite>Bogdan et al. (2025, arXiv:2506.19143).</cite> Thought Anchors: Which LLM Reasoning Steps Matter? 核验来源：arXiv 官方 API 摘要与元数据（句级反事实重采样定位思维锚点与序贯/弥散推理结构）。<a class="reference-backlink" href="#cite-17" aria-label="返回正文引用">↩</a></li>
+      <li id="ref-17"><cite>内部实证复盘（2026-12-26）.</cite> S14 · Causal-GRPO 实验复盘与证伪归档报告（<code>POSTMORTEM_REPORT.md</code>）、<code>summary_metrics.json</code>、<code>anti_hacking_audit_report.json</code>、两份 Step 1 探针报告 JSON、78 行 <code>step1_audited_blocks.jsonl</code> 与实测原图 <code>fig1_step1_probe_roc_and_dag.png</code>。核验范围：一手原表、逐条分数分布与图像目视复核。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+    </ol>
+
+    <footer class="page-footer">
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>已纳入每日调研站点</span>
+    </footer>
+  </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="实测图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>

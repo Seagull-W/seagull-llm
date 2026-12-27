@@ -1,0 +1,764 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio research-page" data-format="research" aria-label="RLVR 究竟连接了什么？推理模型的反思回溯电路、Pass@k 争论与激活引导边界">
+          <header class="hero article-header">
+            <p class="eyebrow">Paper Research · Survey &amp; Synthesis</p>
+            <h1 id="rlvr-backtracking-circuits-steering" tabindex="-1">RLVR 究竟连接了什么？推理模型的反思回溯电路、Pass@k 争论与激活引导边界 <a class="header-anchor" href="#rlvr-backtracking-circuits-steering" aria-label="文章链接">&#8203;</a></h1>
+            <div class="meta-bar">
+              <time datetime="2026-12-26">2026 年 12 月 26 日</time>
+              <span>聚焦 RLVR · 反思回溯 · 激活引导与模型差分</span>
+              <span>人工调研</span>
+            </div>
+            <p class="lead">
+              从 <code>DeepSeek-R1-Zero</code> 展示 <code>&lt;think&gt;</code> 轨迹中的“顿悟（Aha Moment）”以来，社区围绕一个根本问题持续交锋：<strong>可验证奖励强化学习（RLVR）到底为模型连接出了新的推理回路，还是仅仅在基座既有分布里重新分配采样概率？</strong>把 2025—2026 年的 <strong>Pass@k 支持集争论</strong>、<strong>百万轨迹反思词实证</strong>与 <strong>线性引导向量 / Crosscoder 模型差分</strong> 并排放在一张桌面上核查后，图景变得格外清醒：表层 <code>"Wait"</code> 词本身很少代表真正的自纠错，线性回溯方向在推理模型中层确实可因果操纵，而“什么时候触发反思”与“如何在基座分布边界之外真正扩界”，依然是两个彼此独立、远未闭合的科学难题。
+            </p>
+
+            <div class="thesis-bento" aria-label="核心问题直接结论">
+              <div class="thesis-card">
+                <div class="thesis-q"><span>Q1 · RLVR 扩界还是锐化？</span><span>Pass@256 ↓2.9~5.2pp</span></div>
+                <p class="thesis-verdict">在基座已覆盖的数学题上，标准短周期 RLVR 往往以收缩覆盖面为代价换取 Pass@1。</p>
+                <p class="thesis-evidence">Yue et al. (NeurIPS 2025) 显示 Qwen2.5-7B 经 450 步 GRPO 后，Omni-MATH-Test Pass@1 从 10.2% 升至 28.3%，但 Pass@256 由 69.1% 跌至 63.9%<sup id="cite-1"><a href="#ref-1">[1]</a></sup>；而 ProRL 指出长周期与高难 OOD 任务仍可能扩界<sup id="cite-4"><a href="#ref-4">[4]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="amber">
+                <div class="thesis-q"><span>Q2 · 自发 “Wait” 真是顿悟吗？</span><span>Δ −11.83pp / +8.41pp</span></div>
+                <p class="thesis-verdict">自发推理转向多是高不确定性下的不稳定信号；外源强制重思才稳定提分。</p>
+                <p class="thesis-evidence"><em>Illusion of Insight</em> (ACL 2026 Findings) 分析 1M+ 轨迹发现，Math 中自发转向仅占 2.17% 且准确率低 11.83pp；但在高熵下外源触发重思可把准确率从 32.21% 拉到 40.62%<sup id="cite-2"><a href="#ref-2">[2]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="indigo">
+                <div class="thesis-q"><span>Q3 · 回溯是线性可操控的吗？</span><span>Peak L12 / L17 / L29</span></div>
+                <p class="thesis-verdict">R1-Distill 模型的回溯、不确定性与举例验证确实沿着中层残差流的线性方向编码。</p>
+                <p class="thesis-evidence">Venhoff et al. (ICLR 2025 Workshop) 用均值差与归因补丁定位到三尺度回溯峰值层，正负向引导可大幅拉升或压制对应句段占比<sup id="cite-3"><a href="#ref-3">[3]</a></sup>。</p>
+              </div>
+              <div class="thesis-card" data-accent="danger">
+                <div class="thesis-q"><span>Q4 · 跨模型差分为何容易误判？</span><span>L1 假独占特征</span></div>
+                <p class="thesis-verdict">传统 L1 Crosscoder 会制造“伪微调独占特征”，且跨风格偏移阻断直接向量嫁接。</p>
+                <p class="thesis-evidence">Minder et al. (NeurIPS 2025) 揭示 <em>Complete Shrinkage</em> 与 <em>Latent Decoupling</em> 伪影，提出 Latent Scaling 与 BatchTopK 才可靠分离共有与新增特征<sup id="cite-12"><a href="#ref-12">[12]</a></sup>。</p>
+              </div>
+            </div>
+
+            <details class="source-deck">
+              <summary>本次调研精读的核心文献与一手材料（共 14 项）</summary>
+              <div class="paper-pills">
+                <div class="paper-pill">
+                  <span class="tag">NeurIPS 2025</span>
+                  <strong>Yue et al. · Pass@k 边界争论</strong>
+                  <code>arXiv:2504.13837</code>，以 AIME24 / Omni-MATH / LiveCodeBench 对比 Base 与 RLVR 覆盖率及蒸馏差异。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">ACL 2026 Findings</span>
+                  <strong>The Illusion of Insight</strong>
+                  <code>arXiv:2601.00514</code>，跨越 1M+ 推理轨迹、三类任务与四档温度检验自发转向与外源重思。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">ICLR 2025 Workshop</span>
+                  <strong>Venhoff et al. · Steering Vectors</strong>
+                  <code>arXiv:2506.18167</code>，用均值差与归因补丁提取 R1-Distill 反思、不确定性等线性引导向量。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>ProRL (NVIDIA)</strong>
+                  <code>arXiv:2505.24864</code>，通过 KL 重置与 DAPO 式动态采样展示 Diminish / Plateau / Sustained 三类边界相区。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">arXiv 2025</span>
+                  <strong>CoT-Pass@K &amp; Invisible Leash</strong>
+                  <code>2506.14245</code> 与 <code>2507.14843</code>，分别从过程正确性与经验支持集分解重审 RLVR 的“隐形缰绳”。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">机制与对齐基础</span>
+                  <strong>CAA · LoReFT · Platonic · Crosscoders</strong>
+                  <code>2312.06681</code>、<code>2404.03592</code>、<code>2405.07987</code> 与 <code>2504.02922</code>，构成线性干预与跨模型几何对齐的理论底座。
+                </div>
+                <div class="paper-pill">
+                  <span class="tag">评测与复现基准</span>
+                  <strong>DeepSeek-R1 · GSM-Symbolic · TinyZero</strong>
+                  <code>2501.12948</code>、<code>2410.05229</code> 与 <code>Countdown</code> 搜索基准，用于定位鲁棒性脆弱点与纯回溯信号。
+                </div>
+              </div>
+            </details>
+
+            <details class="toc-mobile">
+              <summary>本页目录导航</summary>
+              <ol>
+                <li><a href="#sec-1">01 核心概念与研究课题界定</a></li>
+                <li><a href="#sec-2">02 RLVR 能力涌现三方大论战与定量对照</a></li>
+                <li><a href="#sec-3">03 反思回溯的线性表征、引导与表征对齐</a></li>
+                <li><a href="#sec-4">04 评测基准、开放瓶颈与失效边界</a></li>
+                <li><a href="#sec-5">05 演进趋势与实践选型</a></li>
+                <li><a href="#sec-refs">06 来源与阅读范围</a></li>
+              </ol>
+            </details>
+          </header>
+
+          <!-- ==================== SECTION 01 ==================== -->
+          <section class="article-section" id="sec-1">
+            <h2><span class="sec-num">01</span>核心概念与研究课题界定：什么是 RLVR、Pass@k 与“顿悟回溯” <a class="header-anchor" href="#sec-1" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>只看单次采样 <code>Pass@1</code> 永远无法区分“模型学会了新解法”还是“模型更频繁地抽中原本就在分布里的解法”；必须联合大采样边界指标、过程级正确性与残差流因果干预，才能界定 RLVR 究竟改写了什么。
+            </div>
+
+            <div class="prose">
+              <p>过去一年，<strong>可验证奖励强化学习（Reinforcement Learning with Verifiable Rewards, RLVR）</strong>成为推理大模型（如 <code>DeepSeek-R1</code><sup id="cite-7"><a href="#ref-7">[7]</a></sup>）的标配范式：给定一道数学题、编程题或符号谜题，策略模型先在 <code>&lt;think&gt;...&lt;/think&gt;</code> 区块内自由展开长链思考，再由编译器、单元测试或规则匹配器返回二值（0/1）可验证奖励，最后通过 GRPO、PPO 等策略梯度算法放大高回报轨迹。由于奖励信号无需人类或容易被排版迷惑的标量奖励模型（Reward Model），RLVR 被广泛寄予厚望——期待它像围棋自我博弈一样自主发现超越基座的新推理策略。</p>
+              <p>但要科学检验“是否真有新能力涌现”，首先得厘清四个彼此正交的核心概念：</p>
+              <ul>
+                <li><strong>单次成功率（Pass@1）与大采样覆盖率（Pass@k）</strong>：<code>Pass@1</code> 反映平均单次抽样的命中效率；<code>Pass@k</code> 则衡量在允许独立采样 <em>k</em> 次时“至少答对一次”的概率。随着 <em>k</em> 增大（如 128、256、1024），<code>Pass@k</code> 刻画的是模型概率分布里<strong>可达解题路径的经验支持集边界（Empirical Support）</strong><sup id="cite-6"><a href="#ref-6">[6]</a></sup>。</li>
+                <li><strong>推理转向与顿悟回溯（Reasoning Shift / Backtracking）</strong>：指模型在同一条思考链内部突然放弃当前思路、重新检验前提并切换策略的行为（表层常伴随 <code>"Wait"</code>、<code>"Hold on"</code>、<code>"Let me re-evaluate"</code> 等线索词）。它究竟代表<strong>内在自纠错（intrinsic self-correction）</strong>，还是只是高熵状态下的重抽样症状，必须通过固定题目与步数的对照回归才能判别<sup id="cite-2-c"><a href="#ref-2">[2]</a></sup>。</li>
+                <li><strong>线性引导向量（Steering Vector）</strong>：根据线性表征假说，高层次推理行为对应残差流激活空间中的低维线性方向。通过在对比样本集上计算均值差（CAA<sup id="cite-8"><a href="#ref-8">[8]</a></sup>）并用归因补丁（Attribution Patching）筛选因果峰值层，即可在推理前向钩子中直接加减该向量以调制行为倾向<sup id="cite-3-b"><a href="#ref-3">[3]</a></sup>。</li>
+                <li><strong>表征对齐与模型差分（Model Diffing）</strong>：当研究者试图追问“基座模型和 RLVR 模型共享哪些潜伏特征、新增了哪些独占回路”时，需要借助正交 Procrustes 几何对齐、稀疏 <code>Crosscoder</code><sup id="cite-11"><a href="#ref-11">[11]</a></sup><sup id="cite-12-c"><a href="#ref-12">[12]</a></sup> 或低秩表征微调 <code>LoReFT</code><sup id="cite-9"><a href="#ref-9">[9]</a></sup> 来比较两个权重空间的内部字典。</li>
+              </ul>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <mtext>pass@</mtext><mi>k</mi>
+                  <mo>=</mo>
+                  <mi mathvariant="double-struck">E</mi>
+                  <mo>[</mo>
+                  <mn>1</mn>
+                  <mo>−</mo>
+                  <mfrac>
+                    <mrow>
+                      <mo>(</mo>
+                      <mfrac linethickness="0">
+                        <mrow><mi>n</mi><mo>−</mo><mi>c</mi></mrow>
+                        <mi>k</mi>
+                      </mfrac>
+                      <mo>)</mo>
+                    </mrow>
+                    <mrow>
+                      <mo>(</mo>
+                      <mfrac linethickness="0">
+                        <mi>n</mi>
+                        <mi>k</mi>
+                      </mfrac>
+                      <mo>)</mo>
+                    </mrow>
+                  </mfrac>
+                  <mo>]</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">低方差无偏 <code>pass@k</code> 估计量：从 <em>n</em> 条独立采样中出现 <em>c</em> 条正确解时，任意抽 <em>k</em> 次至少命中一次的概率；用于区分“提高 <em>c/n</em> 的采样锐化”与“从 <em>c=0</em> 跃迁至 <em>c&gt;0</em> 的真正扩界”。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 1｜Yue et al. (NeurIPS 2025) 如何用搜索树与 Pass@k 曲线界定能力边界</strong>
+                <span class="visual-badge">来源：arXiv:2504.13837 Figure 1 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/rlvr-backtracking-circuits-steering/yue2025-fig1-rlvr-passk.png', 'Yue et al. (2025) Figure 1：Base 与 RLVR 搜索树对比及 Omni-MATH-Train pass@k 交叉曲线', 'Yue et al. (NeurIPS 2025, arXiv:2504.13837) Figure 1：左图展示 Problem A（RLVR 提高采样效率）与 Problem B（RLVR 丢失基座已有正解）两类搜索树变化；右图展示 Qwen2.5-7B 在 Omni-MATH-Train 上随 GRPO 训练步数增加，pass@1 上升但 pass@256 反而下降并被 Base 模型反超。')">
+                  <img src="/research/rlvr-backtracking-circuits-steering/yue2025-fig1-rlvr-passk.png" alt="Yue et al. (2025) Figure 1：Base 与 RLVR 搜索树对比及 Omni-MATH-Train pass@k 交叉曲线">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. Problem A：采样效率变高</strong>
+                    黑色表示高概率分支，绿色 <code>+1</code> 表示正解。RLVR 剪掉大量错误枝条，把原本需要多抽几次才能碰到的正解推到高概率主干上，因此 <code>pass@1</code> 飙升。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>2. Problem B：支持集悄悄收缩</strong>
+                    灰化的左侧枝条显示，原本基座在低概率角落里其实存着一条 <code>+1</code> 解法，但 RLVR 策略锐化后这条分支几乎不再被采样，导致大 <em>k</em> 覆盖率反而滑落。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>3. 右图看关键交叉点</strong>
+                    在 <code>Omni-MATH-Train</code> 上，<code>GRPO-step450</code> 在 <code>k=1</code> 远超 <code>Qwen2.5-7B</code>（42.5% vs 9.9%），但过了 <code>k≈128</code> 之后被原始 Base 反超（64.3% vs 67.2%）。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 02 ==================== -->
+          <section class="article-section" id="sec-2">
+            <h2><span class="sec-num">02</span>RLVR 能力涌现三方大论战：Pass@k 边界、反证与反思词真相 <a class="header-anchor" href="#sec-2" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>2025—2026 年围绕“RLVR 究竟连接了什么”的争论并非非黑即白：基座分布约束、反思词失效与长周期扩界分别在<strong>不同任务难度、不同训练预算与不同评价口径</strong>下同时成立。
+            </div>
+
+            <div class="prose">
+              <p>如果把近两年的代表性论文拼成一张拼图，可以看到三条最初看似互相冲突的证据链，各自切中了推理模型的一个侧面：</p>
+              <p>第一条证据链是 <strong>Pass@k 支持集收缩派</strong>。Yue 等人（NeurIPS 2025）<sup id="cite-1-a"><a href="#ref-1">[1]</a></sup> 在 <code>AIME24</code>（<code>k=1024</code>）与 <code>MATH-500</code>（<code>k=128</code>）上的逐题配对覆盖分析（Table 2）非常刺眼：在 <code>AIME24</code> 上，只有 Base 能解而 <code>SimpleRLZoo</code> 解不出的题占 <strong>13.3%</strong>，而 RLVR 独有新增的题居然是 <strong>0.0%</strong>（<code>MATH-500</code> 上为 3.6% 丢失 vs 1.0% 新增）。紧随其后的 <em>The Invisible Leash</em>（Wu et al., 2025）<sup id="cite-6-a"><a href="#ref-6">[6]</a></sup> 进一步提出了 <strong>经验支持集动力学</strong>，指出 RLVR 甚至会在训练中期出现“暂时扩界、终点又跌回基座以下”的现象，而且<strong>局部 Token 熵上升与最终答案熵下降可以同时发生</strong>——模型表面上话说得更犹豫、分支更花哨，提取出的最终答案反而愈发集中在少数几条模式里。与之形成鲜明对照的是 <strong>知识蒸馏</strong>：Yue et al. 在 §4.2 指出 <code>DeepSeek-R1-Distill-Qwen-7B</code> 在所有 <em>k</em> 值下都稳定高于基座 <code>Qwen2.5-Math-7B</code>，说明引入外部强教师分布确实能突破原支持集。</p>
+              <p>第二条证据链是 <strong>扩界与过程激励反证派</strong>。NVIDIA 的 <code>ProRL</code>（Liu et al., 2025）<sup id="cite-4-a"><a href="#ref-4">[4]</a></sup> 指出，短周期 RL 之所以看起来像“锐化既有分布”，是因为熵塌缩与参考策略锚定过早扼杀了探索。通过引入 KL 控制、周期性参考策略重置与 DAPO 式动态采样，<code>Nemotron-Research-Reasoning-Qwen-1.5B</code> 将数学平均 <code>pass@1</code> 从 44.45% 拉到 <strong>60.14%</strong>（甚至在 Olympiad 上以 60.22% 反超 7B 蒸馏参考线 57.66%），并在 §4.2 把基准划成三种相区：<em>Diminish</em>（基座已饱和的高分数学题）、<em>Plateau</em>（早期即饱和）与 <em>Sustained</em>（高难代码与 OOD 逻辑题上持续扩界）。微软亚洲研究院的 <code>CoT-Pass@K</code>（Wen et al., 2025）<sup id="cite-5"><a href="#ref-5">[5]</a></sup> 则从评估口径发难：传统 <code>pass@k</code> 允许 Base 模型靠“错误推导过程 + 碰巧蒙对答案”虚高覆盖率；一旦要求中间推理步骤也正确，RLVR 隐式激励正确推理路径的边界扩展便重新浮现。</p>
+              <p>第三条证据链直击 <strong>“顿悟词”与表层回溯机制</strong>。d’Aliberti 与 Horta Ribeiro 在 ACL 2026 Findings 论文 <em>The Illusion of Insight</em><sup id="cite-2-a"><a href="#ref-2">[2]</a></sup> 中对跨越 <strong>1M+ 条推理轨迹</strong>、三类任务（隐晦填字 <code>Xword</code>、<code>MATH-500</code>、<code>Rush Hour</code> 滑块拼图）和数百个 GRPO 检查点的系统标注给出了冷静结论：自发推理转向不仅稀少（Math 中仅占 2.17%–2.65%），而且不会随 RL 训练步数单调变多；在控制题目固定效应与训练步数后，带转向轨迹的准确率反而低 <strong>−11.83 pp</strong>（<code>AME = −0.0615, p = 1.55×10<sup>−4</sup></code>），控制温度时更低 <strong>−18.35 pp</strong>。即便是按序列熵分层的最高 20% 高熵样本，自发转向也未表现出显著正向收益（Math <code>Δ = −7.40 pp, p = 0.739</code>）。真正能稳定涨分的，是他们在 Table 5 验证的<strong>外源强制重思（Forced “Aha”）</strong>：在第一遍生成后按不确定性附加重思提示，令 Math 配对准确率从 32.21% 跃升至 <strong>40.62%（+8.41 pp，N=320,000）</strong>！</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 1｜RLVR 能力涌现三方大论战图景：表观悖论如何指向同一个底层问题</strong>
+                <span class="visual-badge">跨文献机制整合图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 356" role="img" aria-label="RLVR 能力涌现三方大论战图景：Pass@k 边界争论、反思词时机分析与线性引导/ProRL 反证" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-debate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                  </defs>
+
+                  <rect x="18" y="18" width="262" height="222" rx="10" fill="#ffffff" stroke="#e09a95" stroke-width="1.5"/>
+                  <rect x="18" y="18" width="262" height="36" rx="10" fill="#b23b35"/>
+                  <text x="149" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">阵营 1 · 支持集收缩派</text>
+                  <text x="34" y="76" font-size="11.5" font-weight="700" fill="#8f2d28">Yue et al. (2504.13837)</text>
+                  <text x="34" y="94" font-size="11" fill="#3d4f60">· AIME24 (k=1024): RL 独有解 0.0%</text>
+                  <text x="34" y="111" font-size="11" fill="#3d4f60">· Omni-MATH-Test pass@256 ↓5.2pp</text>
+                  <text x="34" y="128" font-size="11" fill="#3d4f60">· 蒸馏可扩界，短周期 zero-RL 受限</text>
+                  <line x1="34" y1="142" x2="264" y2="142" stroke="#ebd4d2" stroke-width="1"/>
+                  <text x="34" y="162" font-size="11.5" font-weight="700" fill="#8f2d28">Invisible Leash (2507.14843)</text>
+                  <text x="34" y="180" font-size="11" fill="#3d4f60">· 经验支持集普遍“收缩 &gt; 扩张”</text>
+                  <text x="34" y="197" font-size="11" fill="#3d4f60">· Token 熵升、最终答案熵降并行</text>
+                  <rect x="30" y="209" width="238" height="22" rx="4" fill="#fceceb"/>
+                  <text x="149" y="224" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b23b35">论断：标准 RLVR ≈ 分布锐化与重排</text>
+
+                  <rect x="299" y="18" width="262" height="222" rx="10" fill="#ffffff" stroke="#e7b877" stroke-width="1.5"/>
+                  <rect x="299" y="18" width="262" height="36" rx="10" fill="#b56517"/>
+                  <text x="430" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">阵营 2 · 反思时机证伪派</text>
+                  <text x="315" y="76" font-size="11.5" font-weight="700" fill="#8e4e0e">Illusion of Insight (2601.00514)</text>
+                  <text x="315" y="94" font-size="11" fill="#3d4f60">· 1M+ 轨迹 / 3 任务 / 4 档温度标注</text>
+                  <text x="315" y="111" font-size="11" fill="#3d4f60">· 自发转向仅 ~2.2%，不随训练增多</text>
+                  <text x="315" y="128" font-size="11" fill="#3d4f60">· Math 自发转向 Δ = −11.83~−18.35pp</text>
+                  <line x1="315" y1="142" x2="545" y2="142" stroke="#f2dfc4" stroke-width="1"/>
+                  <text x="315" y="162" font-size="11.5" font-weight="700" fill="#8e4e0e">关键反转（外源干预）</text>
+                  <text x="315" y="180" font-size="11" fill="#3d4f60">· 高熵下强迫重思 (Forced Aha)</text>
+                  <text x="315" y="197" font-size="11" fill="#3d4f60">· Math 准确率 32.21% → 40.62% (+8.4pp)</text>
+                  <rect x="311" y="209" width="238" height="22" rx="4" fill="#fdf3e4"/>
+                  <text x="430" y="224" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b56517">论断：瓶颈在不确定性触发时机</text>
+
+                  <rect x="580" y="18" width="262" height="222" rx="10" fill="#ffffff" stroke="#8fc4bf" stroke-width="1.5"/>
+                  <rect x="580" y="18" width="262" height="36" rx="10" fill="#1b6b66"/>
+                  <text x="711" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">阵营 3 · 扩界与线性可操控派</text>
+                  <text x="596" y="76" font-size="11.5" font-weight="700" fill="#124e4a">ProRL (2505.24864) &amp; CoT-Pass@K</text>
+                  <text x="596" y="94" font-size="11" fill="#3d4f60">· 参考策略重置防熵塌缩 (1.5B→60.14%)</text>
+                  <text x="596" y="111" font-size="11" fill="#3d4f60">· 三相区：Diminish / Plateau / Sustained</text>
+                  <text x="596" y="128" font-size="11" fill="#3d4f60">· CoT-Pass@K 剔除“错过程蒙对答案”</text>
+                  <line x1="596" y1="142" x2="826" y2="142" stroke="#c8e3df" stroke-width="1"/>
+                  <text x="596" y="162" font-size="11.5" font-weight="700" fill="#124e4a">Venhoff et al. (2506.18167)</text>
+                  <text x="596" y="180" font-size="11" fill="#3d4f60">· 回溯对应中层线性方向 (L12/L17/L29)</text>
+                  <text x="596" y="197" font-size="11" fill="#3d4f60">· 可因果正负调制回溯句段占比</text>
+                  <rect x="592" y="209" width="238" height="22" rx="4" fill="#e7f3f1"/>
+                  <text x="711" y="224" text-anchor="middle" font-size="10.5" font-weight="700" fill="#124e4a">论断：新能力与可操控方向确有空间</text>
+
+                  <line x1="149" y1="240" x2="149" y2="262" stroke="#667686" stroke-width="1.5"/>
+                  <line x1="430" y1="240" x2="430" y2="262" stroke="#667686" stroke-width="1.5"/>
+                  <line x1="711" y1="240" x2="711" y2="262" stroke="#667686" stroke-width="1.5"/>
+                  <line x1="149" y1="262" x2="711" y2="262" stroke="#667686" stroke-width="1.5"/>
+                  <line x1="430" y1="262" x2="430" y2="280" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-debate)"/>
+
+                  <rect x="110" y="284" width="640" height="58" rx="10" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.5"/>
+                  <text x="430" y="307" text-anchor="middle" font-size="13" font-weight="700" fill="#2e4f8a">统一待解问题：RLVR 在电路上真正连接的是什么？</text>
+                  <text x="430" y="328" text-anchor="middle" font-size="11.5" fill="#3d4f60">（1）基座已有子技能如何在恰当时机被门控唤醒？ （2）何时需要长周期重置/过程奖励打破支持集上界？ （3）哪些方向只是表层词风伪影？</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>三方证据并不矛盾——<code>Pass@k</code> 收缩刻画的是短周期策略锐化代价，<code>Illusion of Insight</code> 剥开了表层 <code>"Wait"</code> 词的拟人化幻觉，而 <code>ProRL</code> 与 <code>Steering Vectors</code> 则分别揭示了突破边界的训练条件与中层残差流里的可操控方向。
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-debate" tabindex="0">
+                <table>
+                  <caption id="tbl-debate">
+                    表 1｜2025—2026 核心文献代表性定量证据汇总（逐项核对自各论文原表）
+                    <span>每项指标均保留原始论文评测口径与模型规模，避免跨基座直接混比。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">论文 / 基准口径</th>
+                      <th scope="col">对照对象</th>
+                      <th scope="col">基线值</th>
+                      <th scope="col" class="bar-cell">核心结果与增减幅</th>
+                      <th scope="col">机制解读</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="row-warn">
+                      <th scope="row">Yue et al. (2025) Table 4<br>Omni-MATH-Test · <code>pass@1</code></th>
+                      <td>Qwen2.5-7B → GRPO-step450</td>
+                      <td>10.2%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">28.3%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:28%"></div></div>
+                        </div>
+                        <span class="delta-tag">+18.1 pp</span>
+                      </td>
+                      <td>单次命中率大幅跃升</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">Yue et al. (2025) Table 4<br>Omni-MATH-Test · <code>pass@256</code></th>
+                      <td>Qwen2.5-7B → GRPO-step450</td>
+                      <td>69.1%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">63.9%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:64%"></div></div>
+                        </div>
+                        <span class="delta-tag">−5.2 pp</span>
+                      </td>
+                      <td>大采样覆盖边界反而收窄</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Yue et al. (2025) Table 2<br>AIME24 独有可解集 (<code>k=1024</code>)</th>
+                      <td>Base ✗ / SimpleRLZoo ✓</td>
+                      <td>Base 独解 13.3%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">0.0%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:2%"></div></div>
+                        </div>
+                      </td>
+                      <td>未见 RLVR 独有新增题</td>
+                    </tr>
+                    <tr class="row-warn">
+                      <th scope="row">Illusion of Insight (2026) Table 3<br>Math 自发转向效应 (T=0.7)</th>
+                      <td>无转向 vs 含转向 (N=80,000)</td>
+                      <td>%S = 2.17%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">16.91%</span>
+                          <div class="bar-track"><div class="bar-fill danger" style="width:17%"></div></div>
+                        </div>
+                        <span class="delta-tag">−11.83 pp</span>
+                      </td>
+                      <td>AME=−0.0615 (p=1.55e−4)</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">Illusion of Insight (2026) Table 5<br>Math 外源 Forced “Aha”</th>
+                      <td>Pass 1 → Pass 2 (N=320,000)</td>
+                      <td>32.21%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">40.62%</span>
+                          <div class="bar-track"><div class="bar-fill" style="width:41%"></div></div>
+                        </div>
+                        <span class="delta-tag">+8.41 pp</span>
+                      </td>
+                      <td>胜负 50,574 vs 23,500</td>
+                    </tr>
+                    <tr class="row-highlight">
+                      <th scope="row">ProRL (2025) Table 1<br>六项数学基准平均 <code>pass@1</code></th>
+                      <td>R1-Distill-1.5B → Nemotron-1.5B</td>
+                      <td>44.45%</td>
+                      <td class="bar-cell">
+                        <div class="bar-wrap">
+                          <span class="bar-val">60.14%</span>
+                          <div class="bar-track"><div class="bar-fill indigo" style="width:60%"></div></div>
+                        </div>
+                        <span class="delta-tag">+15.69 pp</span>
+                      </td>
+                      <td>逼近 7B 参考线 (63.19%)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="ab-grid">
+              <div class="ab-card">
+                <h4><span>锐化 / 隐形缰绳视角</span><span class="pill-bad">支持集受限</span></h4>
+                <p>在基座原本就具备较高 <code>pass@128</code> 的数学基准上，普通 RLVR 往往难以跳出初始零概率盲区；若无额外机制重置策略或抑制过度尖锐化，探索边界会在长训中回落。</p>
+              </div>
+              <div class="ab-card">
+                <h4><span>扩界 / 过程奖励视角</span><span class="pill-good">可条件性突破</span></h4>
+                <p>当采用周期性参考策略重置、动态采样（ProRL）或在评估时剔除“错过程蒙对答案”（CoT-Pass@K）后，高难度代码与 OOD 逻辑任务仍可观察到持续的边界扩张。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 03 ==================== -->
+          <section class="article-section" id="sec-3">
+            <h2><span class="sec-num">03</span>反思回溯的线性表征与引导机理：从 CAA、归因补丁到条件门控与表征对齐 <a class="header-anchor" href="#sec-3" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>静态线性引导向量已经足以“拨动”推理模型的回溯频率，但真正的难点在于<strong>何时点火、何时抑制</strong>（条件/相位门控）以及<strong>如何消除跨模型几何错位与稀疏伪影</strong>。
+            </div>
+
+            <div class="prose">
+              <p>要从“宏观榜单曲线”走向“微观回路机制”，最直接的探针源自 <strong>对比激活加减（Contrastive Activation Addition, CAA）</strong><sup id="cite-8-a"><a href="#ref-8">[8]</a></sup>：在呈现目标行为（如回溯、表达不确定性）与常规样本的残差流激活之间求均值差，得到候选方向向量 <strong>u</strong><sub>ℓ</sub><sup><em>c</em></sup>。Venhoff 等人（ICLR 2025 Workshop）<sup id="cite-3-a"><a href="#ref-3">[3]</a></sup> 在 10 类共 500 条 R1-Distill 推理链上把这一范式系统化，并用一阶 <strong>归因补丁（Attribution Patching）</strong> 按 KL 散度变化定位最具有因果影响力的中间层，同时将向量归一化至总体激活平均范数：</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msubsup><mi mathvariant="bold">u</mi><mi>ℓ</mi><mi>c</mi></msubsup>
+                  <mo>=</mo>
+                  <mfrac><mn>1</mn><mrow><mo>|</mo><msub><mi>D</mi><mo>+</mo></msub><mo>|</mo></mrow></mfrac>
+                  <munder><mo>∑</mo><mrow><msub><mi>p</mi><mi>i</mi></msub><mo>∈</mo><msub><mi>D</mi><mo>+</mo></msub></mrow></munder>
+                  <msub><mover><mi mathvariant="bold">a</mi><mo>¯</mo></mover><mi>ℓ</mi></msub><mo>(</mo><msub><mi>p</mi><mi>i</mi></msub><mo>)</mo>
+                  <mo>−</mo>
+                  <mfrac><mn>1</mn><mrow><mo>|</mo><msub><mi>D</mi><mo>−</mo></msub><mo>|</mo></mrow></mfrac>
+                  <munder><mo>∑</mo><mrow><msub><mi>p</mi><mi>j</mi></msub><mo>∈</mo><msub><mi>D</mi><mo>−</mo></msub></mrow></munder>
+                  <msub><mover><mi mathvariant="bold">a</mi><mo>¯</mo></mover><mi>ℓ</mi></msub><mo>(</mo><msub><mi>p</mi><mi>j</mi></msub><mo>)</mo>
+                  <mo>,</mo>
+                  <mspace width="1.4em"/>
+                  <mi>Δ</mi><mi>L</mi>
+                  <mo>≈</mo>
+                  <msup><mrow><mo>(</mo><msubsup><mi mathvariant="bold">u</mi><mi>ℓ</mi><mi>c</mi></msubsup><mo>)</mo></mrow><mo>⊤</mo></msup>
+                  <mo>⋅</mo>
+                  <mfrac><mrow><mo>∂</mo><mi>L</mi></mrow><mrow><mo>∂</mo><msub><mi mathvariant="bold">a</mi><mi>ℓ</mi></msub></mrow></mfrac>
+                </mrow>
+              </math>
+              <p class="equation-note">左式为第 ℓ 层对比均值差方向；右式为一阶归因补丁近似，用于排除浅层词元嵌入伪相关并锁定因果峰值层（如回溯方向在 Llama-8B、Qwen-1.5B、Qwen-14B 中分别落在 <strong>L12 / L17 / L29</strong>）。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>原图精读 2｜Venhoff et al. (2025)：中层线性向量可双向操纵四类推理行为占比</strong>
+                <span class="visual-badge">来源：arXiv:2506.18167 Figure 4 · 点击可放大</span>
+              </div>
+              <div class="paper-studio wide-top">
+                <div class="paper-shot" @click="openLightbox('/research/rlvr-backtracking-circuits-steering/venhoff2025-fig4-steering-effects.png', 'Venhoff et al. (2025) Figure 4：正负向激活引导对三款 R1-Distill 模型四类推理行为句段占比的因果影响', 'Venhoff et al. (ICLR 2025 Workshop, arXiv:2506.18167) Figure 4：在 50 道未见推理任务上，向峰值中层注入正向引导向量（绿柱）显著拉升回溯、不确定性估计、举例验证与补充知识四类句段占比，负向引导（红柱）则显著抑制。')">
+                  <img src="/research/rlvr-backtracking-circuits-steering/venhoff2025-fig4-steering-effects.png" alt="Venhoff et al. (2025) Figure 4：正负向激活引导对三款 R1-Distill 模型四类推理行为句段占比的因果影响">
+                  <span class="zoom-hint">点击放大查看 300 DPI 原图</span>
+                </div>
+                <div class="studio-notes-row">
+                  <div class="note-point">
+                    <strong>1. 跨尺寸一致的双向因果性</strong>
+                    无论在 <code>Llama-8B</code>、<code>Qwen-1.5B</code> 还是 <code>Qwen-14B</code> 蒸馏模型上，绿柱（正向加向量）均高于蓝柱（原始），红柱（负向减向量）均显著压低，尤其在 <code>Qwen-1.5B</code> 回溯行为上几乎可将红柱压至接近零。
+                  </div>
+                  <div class="note-point" data-kind="amber">
+                    <strong>2. 峰值集中在网络中层</strong>
+                    据原表 Table 2，三款模型四类行为的归因补丁峰值均避开浅层词嵌入区，稳定聚拢在约 38%–65% 深度（<code>Llama-8B</code> 全落 <code>L12</code>，<code>Qwen-1.5B</code> 在 <code>L15–L18</code>，<code>Qwen-14B</code> 在 <code>L24–L29</code>）。
+                  </div>
+                  <div class="note-point" data-kind="warn">
+                    <strong>3. 严谨边界核对（必读）</strong>
+                    该原图测量的是 <strong>R1-Distill 内部的行为句段占比</strong>，原论文并未汇报“将静态向量常驻注入普通 Base/SFT 导致准确率暴跌”的对照实验；转述文献时需把实测事实与“常驻注入易引发过度自打断”的推论区分开。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p>然而，一旦试图从“调节风格占比”跨向“稳定提升解题准确率”或“跨模型迁移推理控制”，静态 CAA 向量立刻暴露出两重根本局限：第一是<strong>时间维度无门控</strong>——在推演顺畅时继续注入正向回溯方向只会打断正确思路、拉长废话；第二是<strong>空间维度有错位</strong>——不同架构甚至不同微调阶段之间，语义相近但坐标系发生旋转或风格偏移。</p>
+              <p>围绕这两重局限，文献中形成了三条递进的机理工具：其一是<strong>条件/相位门控引导</strong>（仅在高熵或冲突传感器激活时施加正向向量、低冲突期抑制，并加冷却计数避免反复点火）；其二是受 <em>Platonic Representation Hypothesis</em>（Huh et al., ICML 2024）<sup id="cite-10"><a href="#ref-10">[10]</a></sup> 启发的<strong>线性几何对齐（正交 Procrustes）</strong>——它假设规模化模型趋于收敛到相似的统计几何关系，可通过锚点求解正交旋转矩阵 Ω<sup>*</sup> 尝试跨模型映射；其三是<strong>参数化表征微调与模型差分</strong>，包括仅在低秩线性子空间学习干预、比 LoRA 节省 <strong>15×–65×</strong> 参数的 <code>LoReFT</code>（Wu et al., NeurIPS 2024）<sup id="cite-9-a"><a href="#ref-9">[9]</a></sup>，以及联合编码两模型激活空间的 <code>Sparse Crosscoder</code><sup id="cite-11-a"><a href="#ref-11">[11]</a></sup>。特别值得注意的是，Minder 等人（NeurIPS 2025）<sup id="cite-12-a"><a href="#ref-12">[12]</a></sup> 证明标准 L1 稀疏损失会产生 <em>Complete Shrinkage</em>（把弱共有特征直接压成零）与 <em>Latent Decoupling</em>（把同一个特征拆成两个单模型独占潜变量），误导研究者把基座已有能力错判为“微调全新涌现”；改用 <strong>Latent Scaling 诊断 + BatchTopK 损失</strong> 才是现代模型差分的可靠底线。</p>
+            </div>
+
+            <div class="equation">
+              <math display="block" xmlns="http://www.w3.org/1998/Math/MathML">
+                <mrow>
+                  <msup><mi>Ω</mi><mo>*</mo></msup>
+                  <mo>=</mo>
+                  <munder><mo>arg min</mo><mrow><msup><mi>Ω</mi><mo>⊤</mo></msup><mi>Ω</mi><mo>=</mo><mi>I</mi></mrow></munder>
+                  <msubsup>
+                    <mrow>
+                      <mo>‖</mo>
+                      <msub><mi>H</mi><mtext>src</mtext></msub><mi>Ω</mi>
+                      <mo>−</mo>
+                      <msub><mi>H</mi><mtext>tgt</mtext></msub>
+                      <mo>‖</mo>
+                    </mrow>
+                    <mi>F</mi>
+                    <mn>2</mn>
+                  </msubsup>
+                  <mspace width="1.6em"/>
+                  <msub><mi>Φ</mi><mtext>LoReFT</mtext></msub><mo>(</mo><mi>h</mi><mo>)</mo>
+                  <mo>=</mo>
+                  <mi>h</mi>
+                  <mo>+</mo>
+                  <msup><mi>R</mi><mo>⊤</mo></msup>
+                  <mo>(</mo><mi>W</mi><mi>h</mi><mo>+</mo><mi>b</mi><mo>−</mo><mi>R</mi><mi>h</mi><mo>)</mo>
+                </mrow>
+              </math>
+              <p class="equation-note">左式为免训练正交 Procrustes 对齐（只做等距旋转，无法修复非线性流形扭曲或动态相位缺失）；右式为 <code>LoReFT</code> 在秩 <em>r</em> 子空间内对冻结表征 <em>h</em> 进行轻量可学习干预（<code>R R^⊤ = I</code>）。</p>
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 2｜静态激活注入 vs 条件/相位门控引导 vs 表征对齐与差分机理对比</strong>
+                <span class="visual-badge">干预机制解剖图</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 338" role="img" aria-label="静态激活注入、条件相位门控引导与表征对齐差分三类机制对比图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <defs>
+                    <marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#667686"/>
+                    </marker>
+                  </defs>
+
+                  <rect x="18" y="16" width="262" height="302" rx="10" fill="#ffffff" stroke="#c5bdb0" stroke-width="1.5"/>
+                  <rect x="18" y="16" width="262" height="34" rx="10" fill="#667686"/>
+                  <text x="149" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">1. 静态常驻注入（CAA / Patch）</text>
+
+                  <rect x="38" y="68" width="222" height="44" rx="6" fill="#f3efe6" stroke="#c5bdb0"/>
+                  <text x="149" y="88" text-anchor="middle" font-size="11.5" font-weight="700" fill="#182635">全部 Token 步 t = 1 ... T</text>
+                  <text x="149" y="104" text-anchor="middle" font-size="11" fill="#3d4f60">h_t ← h_t + α · u_pivot</text>
+
+                  <line x1="149" y1="112" x2="149" y2="132" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-m)"/>
+
+                  <rect x="38" y="135" width="222" height="40" rx="6" fill="#fceceb" stroke="#e09a95"/>
+                  <text x="149" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#b23b35">时间无分辨：顺畅期也强行打断</text>
+                  <text x="149" y="167" text-anchor="middle" font-size="10.5" fill="#3d4f60">过度自质疑、冗余循环、耗尽预算</text>
+
+                  <text x="34" y="202" font-size="11.5" font-weight="700" fill="#182635">优点：</text>
+                  <text x="34" y="219" font-size="11" fill="#3d4f60">· 零训练，提取成本极低</text>
+                  <text x="34" y="235" font-size="11" fill="#3d4f60">· 验证线性方向存在的首选探针</text>
+                  <text x="34" y="259" font-size="11.5" font-weight="700" fill="#b23b35">边界：</text>
+                  <text x="34" y="276" font-size="11" fill="#3d4f60">· 仅控“行为占比”，不保准确率</text>
+                  <text x="34" y="292" font-size="11" fill="#3d4f60">· 跨模型/跨风格直接加减易失效</text>
+
+                  <rect x="299" y="16" width="262" height="302" rx="10" fill="#ffffff" stroke="#e7b877" stroke-width="1.5"/>
+                  <rect x="299" y="16" width="262" height="34" rx="10" fill="#b56517"/>
+                  <text x="430" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">2. 条件 / 相位门控引导</text>
+
+                  <rect x="319" y="68" width="222" height="44" rx="6" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="430" y="88" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8e4e0e">熵 / 冲突探针 g(h_t) + 冷却</text>
+                  <text x="430" y="104" text-anchor="middle" font-size="11" fill="#3d4f60">高冲突 → +α U | 顺畅期 → −β U</text>
+
+                  <line x1="430" y1="112" x2="430" y2="132" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-m)"/>
+
+                  <rect x="319" y="135" width="222" height="40" rx="6" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="430" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">对应“外源高熵触发重思”规律</text>
+                  <text x="430" y="167" text-anchor="middle" font-size="10.5" fill="#3d4f60">冷却窗防连续点火引起死循环</text>
+
+                  <text x="315" y="202" font-size="11.5" font-weight="700" fill="#182635">优点：</text>
+                  <text x="315" y="219" font-size="11" fill="#3d4f60">· 解耦“触发时机”与“执行方向”</text>
+                  <text x="315" y="235" font-size="11" fill="#3d4f60">· 可用随机相位/反相做严格证伪</text>
+                  <text x="315" y="259" font-size="11.5" font-weight="700" fill="#b56517">边界：</text>
+                  <text x="315" y="276" font-size="11" fill="#3d4f60">· 线性冲突探针跨题型迁移脆弱</text>
+                  <text x="315" y="292" font-size="11" fill="#3d4f60">· 阈值 τ 与冷却窗敏感，难零样本泛化</text>
+
+                  <rect x="580" y="16" width="262" height="302" rx="10" fill="#ffffff" stroke="#9cb4de" stroke-width="1.5"/>
+                  <rect x="580" y="16" width="262" height="34" rx="10" fill="#2e4f8a"/>
+                  <text x="711" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">3. 表征对齐 / 差分与微调</text>
+
+                  <rect x="600" y="68" width="222" height="44" rx="6" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="711" y="88" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2e4f8a">Procrustes / Crosscoder / LoReFT</text>
+                  <text x="711" y="104" text-anchor="middle" font-size="11" fill="#3d4f60">共享字典 · BatchTopK · 秩 r 桥接</text>
+
+                  <line x1="711" y1="112" x2="711" y2="132" stroke="#667686" stroke-width="1.5" marker-end="url(#arr-m)"/>
+
+                  <rect x="600" y="135" width="222" height="40" rx="6" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="711" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#124e4a">分离共有休眠特征 vs 新增回路</text>
+                  <text x="711" y="167" text-anchor="middle" font-size="10.5" fill="#3d4f60">修正 L1 伪影与跨架构坐标旋转</text>
+
+                  <text x="596" y="202" font-size="11.5" font-weight="700" fill="#182635">优点：</text>
+                  <text x="596" y="219" font-size="11" fill="#3d4f60">· 可定量检验柏拉图表征假说边界</text>
+                  <text x="596" y="235" font-size="11" fill="#3d4f60">· LoReFT 仅 1/15~1/65 LoRA 参数量</text>
+                  <text x="596" y="259" font-size="11.5" font-weight="700" fill="#2e4f8a">边界：</text>
+                  <text x="596" y="276" font-size="11" fill="#3d4f60">· 需要前向缓存训练或锚点数据</text>
+                  <text x="596" y="292" font-size="11" fill="#3d4f60">· 纯线性旋转难对齐非线性门控回路</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>从左到右干预精度逐步提高——静态向量回答“方向存不存在”，条件门控回答“什么时候该用”，而表征对齐与 BatchTopK Crosscoder / LoReFT 则负责回答“跨模型之间真正共有了什么、新增了什么”。
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 04 ==================== -->
+          <section class="article-section" id="sec-4">
+            <h2><span class="sec-num">04</span>评测基准、开放瓶颈与失效边界 <a class="header-anchor" href="#sec-4" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner" data-tone="caution">
+              <strong>核心判断：</strong>机制可解释性与推理边界研究最容易踩的陷阱，不是算力不够，而是<strong>把“多生成了几百个 Token”误认成相位门控收益</strong>、把<strong>格式差异引起的表征偏移</strong>误认成电路缺失，或只靠单一易记忆基准下结论。
+            </div>
+
+            <div class="prose">
+              <p>综合近期文献，验证 RLVR 反思回溯与引导机制必须避开静态单一榜单，围绕以下四类互补的诊断基准与对照原则展开：</p>
+            </div>
+
+            <div class="table-card">
+              <div class="table-scroll" role="region" aria-labelledby="tbl-benchmarks" tabindex="0">
+                <table>
+                  <caption id="tbl-benchmarks">
+                    表 2｜反思回溯与 RLVR 能力边界评测基准光谱
+                    <span>不同基准对“搜索回溯”“分布外泛化”与“表层脆弱性”的敏感度差异显著。</span>
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">基准名称</th>
+                      <th scope="col">代表出处</th>
+                      <th scope="col">核心测验能力</th>
+                      <th scope="col">典型局限 / 易混杂点</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Countdown（凑数搜索）</th>
+                      <td>TinyZero (Pan et al., 2025)<sup id="cite-14"><a href="#ref-14">[14]</a></sup></td>
+                      <td>规则纯净、低成本，“试算失败 → 回溯重置”信号最纯粹</td>
+                      <td>领域单一，无法替代长链符号证明与开放代码推理</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">MATH-500 / AIME 24–25 / Omni-MATH</th>
+                      <td>Yue et al. (2025) / ProRL (2025)</td>
+                      <td>多步数学推演与大 <em>k</em> <code>pass@k</code> 支持集交叉检测</td>
+                      <td>若只看最终答案不查 CoT 过程，会混入“错过程蒙对”噪音<sup id="cite-5-a"><a href="#ref-5">[5]</a></sup>；AIME 仅 30 题方差大</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">GSM-Symbolic</th>
+                      <td>Mirzadeh et al. (Apple, 2024/25)<sup id="cite-13"><a href="#ref-13">[13]</a></sup></td>
+                      <td>模板化改数字与添加无关子句，检验推理抗表层扰动鲁棒性</td>
+                      <td>添加看似相关但无数学作用的无关子句可致部分强模型表现最高暴跌 <strong>65%</strong>，揭示模式匹配脆弱性</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Cryptic Xwords &amp; Rush Hour</th>
+                      <td>Illusion of Insight (2026)<sup id="cite-2-b"><a href="#ref-2">[2]</a></sup></td>
+                      <td>表征视角切换（文字双关）与最优步数分层的空间回溯谜题</td>
+                      <td>1.5B 等小模型在 6×6 Rush Hour 上基线准确率极低（~0.02%），易产生地板效应</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="prose">
+              <p><strong>为什么随机相位对照（Random-phase）与反相对照（Anti-phase）不可或缺？</strong> 在任何声称“高冲突/高熵门控引导提升了推理准确率”的实验中，最隐蔽的混杂变量是<strong>测试期计算量（Test-time compute confound）</strong>：只要在生成中途多插几次打断或拉长思考链，模型相当于在同一道题上进行了隐式多样本重试，准确率自然可能小幅上涨。因此，严谨的机制证伪至少需要四重平行对照：</p>
+              <ol>
+                <li><strong>静态常驻注入对照</strong>：检验不加门控时是否退化为过度自我打断或循环输出；</li>
+                <li><strong>同频率随机相位触发对照</strong>：严格锁定总触发次数与门控组一致，只把触发时刻随机打乱——若门控组赢不了随机相位，增益仅仅来自“多想几步”；</li>
+                <li><strong>反相触发对照</strong>：故意在低冲突顺畅期点火、高冲突期静默——预期出现显著掉点，从反面锁定因果相位窗口；</li>
+                <li><strong>纯文本强插 <code>"Wait"</code> 对照</strong>：在完全相同的高冲突时刻只注入表层提示词（如 <code>"Wait, let me double-check"</code>），用于区分隐空间残差流干预是否真的优于表层词汇提示。</li>
+              </ol>
+              <p><strong>跨风格表征偏移（Cross-style Representation Shift）与稀疏伪影。</strong> 另一个常被低估的失效边界出现在 <code>&lt;think&gt;</code> 长链推理模型与普通非 <code>&lt;think&gt;</code> Instruct/Base 模型之间：二者不仅词表边界标记与句法节奏迥异，连内部残差流对“不确定性”和“步骤切换”的几何编码也会发生明显漂移。此时，直接把从 R1-Distill 中提取的零样本线性方向搬到普通非思考模型里，往往会因<strong>特征轴未对齐</strong>以及<strong>缺失配套的门控前置条件</strong>而失效；而在分析侧，若不先做 <code>Latent Scaling</code> 排查 L1 Crosscoder 的 <em>Complete Shrinkage</em> 与 <em>Latent Decoupling</em><sup id="cite-12-b"><a href="#ref-12">[12]</a></sup>，极易把原本就在基座里低幅值潜伏的共有方向误标成“RLVR 新焊接独占回路”。最后，<em>Platonic Representation Hypothesis</em><sup id="cite-10-a"><a href="#ref-10">[10]</a></sup> 虽然解释了跨模型静态语义相似度收敛，但<strong>静态语义的等距对齐并不等价于动态推理控制回路（尤其是二阶门控与跨层注意力重锚定）可以免训练直迁</strong>——这正是当前激活工程与机制可解释性最核心的开放边界。</p>
+            </div>
+          </section>
+
+          <!-- ==================== SECTION 05 ==================== -->
+          <section class="article-section" id="sec-5">
+            <h2><span class="sec-num">05</span>演进趋势与实践选型 <a class="header-anchor" href="#sec-5" aria-label="本节链接">&#8203;</a></h2>
+            <div class="thesis-banner">
+              <strong>核心判断：</strong>当下的推理模型研究正在告别“靠表面 <code>Wait</code> 词拟人化叙事”和“单一 <code>pass@1</code> 刷榜”，转向<strong>训练侧防塌缩长周期 RLVR / 强教师蒸馏</strong>、<strong>推理期不确定性门控干预</strong>与<strong>去伪影的模型差分诊断</strong>三条清晰分工的轨道。
+            </div>
+
+            <div class="visual-card">
+              <div class="visual-card-header">
+                <strong>信息图 3｜目标边界 × 算力/训练权限下的技术选型相图</strong>
+                <span class="visual-badge">工程与研究决策框架</span>
+              </div>
+              <div class="visual-body">
+                <svg viewBox="0 0 860 272" role="img" aria-label="目标边界与训练权限二维象限技术选型相图" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-sans);">
+                  <rect x="74" y="20" width="750" height="206" rx="8" fill="#fcfbf8" stroke="#dfd9ce" stroke-width="1.2"/>
+                  <line x1="449" y1="20" x2="449" y2="226" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+                  <line x1="74" y1="123" x2="824" y2="123" stroke="#c5bdb0" stroke-width="1.2" stroke-dasharray="5 5"/>
+
+                  <text x="62" y="68" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">可训练权重 /</text>
+                  <text x="62" y="84" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">中大算力</text>
+                  <text x="62" y="170" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">冻结权重 /</text>
+                  <text x="62" y="186" text-anchor="end" font-size="11.5" font-weight="700" fill="#182635">轻量干预</text>
+
+                  <text x="261" y="250" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">基座支持集内：激活潜伏能力与控长</text>
+                  <text x="636" y="250" text-anchor="middle" font-size="12" font-weight="700" fill="#182635">基座支持集外：突破新题型与推理边界</text>
+
+                  <rect x="92" y="34" width="338" height="76" rx="7" fill="#e7f3f1" stroke="#8fc4bf"/>
+                  <text x="108" y="56" font-size="12.5" font-weight="700" fill="#124e4a">短周期 GRPO / 轻量 LoReFT</text>
+                  <text x="108" y="75" font-size="11" fill="#3d4f60">低成本拉高 pass@1 并保持风格一致，</text>
+                  <text x="108" y="92" font-size="11" fill="#3d4f60">同步监控 pass@k 防止过度锐化丢失旧题解。</text>
+
+                  <rect x="467" y="34" width="338" height="76" rx="7" fill="#eaf0fa" stroke="#9cb4de"/>
+                  <text x="483" y="56" font-size="12.5" font-weight="700" fill="#2e4f8a">长周期 ProRL + 强教师蒸馏</text>
+                  <text x="483" y="75" font-size="11" fill="#3d4f60">KL 重置 + DAPO 动态采样突破熵塌缩，</text>
+                  <text x="483" y="92" font-size="11" fill="#3d4f60">或直接用强教师长 CoT 蒸馏写入新分布。</text>
+
+                  <rect x="92" y="136" width="338" height="76" rx="7" fill="#fdf3e4" stroke="#e7b877"/>
+                  <text x="108" y="158" font-size="12.5" font-weight="700" fill="#b56517">高熵触发重思 / 条件门控 Steering</text>
+                  <text x="108" y="177" font-size="11" fill="#3d4f60">在 R1-Distill 内部按熵门控调节回溯长度，</text>
+                  <text x="108" y="194" font-size="11" fill="#3d4f60">必配冷却窗与随机相位对照验证真收益。</text>
+
+                  <rect x="467" y="136" width="338" height="76" rx="7" fill="#fceceb" stroke="#e09a95"/>
+                  <text x="483" y="158" font-size="12.5" font-weight="700" fill="#b23b35">禁区：单靠零样本静态向量直迁</text>
+                  <text x="483" y="177" font-size="11" fill="#3d4f60">静态线性加减无法凭空创造零概率解法，</text>
+                  <text x="483" y="194" font-size="11" fill="#3d4f60">且跨 &lt;think&gt;/非 &lt;think&gt; 风格偏移明显。</text>
+                </svg>
+              </div>
+              <div class="visual-caption">
+                <strong>图注：</strong>先用大 <em>k</em> <code>pass@k</code>（或 <code>CoT-Pass@K</code>）诊断当前问题落在基座支持集内还是支持集外，再决定采用冻结引导、轻量表征微调还是 ProRL / 蒸馏，可以避免把“扩界任务”错托付给无训练线性加减。
+              </div>
+            </div>
+
+            <div class="decision-widget" aria-label="不同场景工程与研究选型速查">
+              <div class="decision-tabs" role="tablist">
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a'" @click="activeTab = 'a'" type="button">
+                  <strong>场景 A · 推理期控制回溯长度 / 降过思考</strong>
+                  已有 R1-Distill 等强思考模型
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b'" @click="activeTab = 'b'" type="button">
+                  <strong>场景 B · 想突破小模型解题天花板</strong>
+                  目标为提升 OOD 数学、代码与逻辑覆盖率
+                </button>
+                <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c'" @click="activeTab = 'c'" type="button">
+                  <strong>场景 C · 开展 RLVR 机制解释与模型差分</strong>
+                  定位“共享潜伏”与“微调新增”回路
+                </button>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'a' }" id="panel-steer" role="tabpanel" :hidden="activeTab !== 'a'">
+                <div class="dp-box"><span class="kicker">首选方案</span><strong>峰值中层 Steering / 高熵外源重思</strong><br>先按 Venhoff et al. 用归因补丁定位峰值层（如 8B 的 L12），再以序列/局部熵做门控开关而非全时段常驻。</div>
+                <div class="dp-box"><span class="kicker">必备对照</span><strong>冷却窗 + 随机相位 + 反相测试</strong><br>设置冷却步防止连发死循环，并用同频率随机相位确认收益不止来自多生成 Token。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>别把表层 “Wait” 频次当质量指标</strong><br><em>Illusion of Insight</em> 证实自发转向多伴随低准确率，必须盯配对任务准确率与 Token 预算。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'b' }" id="panel-train" role="tabpanel" :hidden="activeTab !== 'b'">
+                <div class="dp-box"><span class="kicker">首选方案</span><strong>长周期 ProRL 或强教师长 CoT 蒸馏</strong><br>参照 ProRL 加入周期性参考策略重置与动态采样；若有更强教师模型，蒸馏扩界效率显著高于短周期 zero-RL。</div>
+                <div class="dp-box"><span class="kicker">监控口径</span><strong>同时跟踪 Pass@1 / Pass@k / CoT 有效率</strong><br>防止训练后期陷入 <em>Diminish</em> 相区或因只验答案放过错误推理过程。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>别迷信单次基准高分</strong><br>补测 <code>GSM-Symbolic</code> 无关子句扰动与 OOD 逻辑谜题，排除模板记忆与支持集塌缩。</div>
+              </div>
+              <div class="decision-panel" :class="{ 'is-active': activeTab === 'c' }" id="panel-interp" role="tabpanel" :hidden="activeTab !== 'c'">
+                <div class="dp-box"><span class="kicker">首选方案</span><strong>BatchTopK Crosscoder + Latent Scaling</strong><br>弃用容易产生假独占特征的纯 L1 Crosscoder，先用 Latent Scaling 审计潜变量是否真实独有。</div>
+                <div class="dp-box"><span class="kicker">跨模型桥接</span><strong>Procrustes 诊断 + 低秩 LoReFT</strong><br>用正交 Procrustes 量化静态几何相似度；若动态回路直迁衰减，转入 rank-r <code>LoReFT</code> 学习最小桥接器。</div>
+                <div class="dp-box"><span class="kicker">必避陷阱</span><strong>别混淆 &lt;think&gt; 与非 &lt;think&gt; 风格</strong><br>优先在同源、同格式模板下做差分消融，再外推至跨架构比较以防格式标记污染。</div>
+              </div>
+            </div>
+          </section>
+
+          <details class="supplement">
+            <summary>补充说明：文献核查中的口径修正与细节备注</summary>
+            <p><strong>1. <code>Illusion of Insight</code>（2601.00514）样本量核对：</strong>该论文 HTML 正文抽取时因公式标签重复可能将 <code>1M+</code> 误拼为 <code>11M+</code>；经核对 ACL Anthology 官方摘要与 Table 3/5 汇总规模，实际为 <strong>1M+ 条推理轨迹</strong>（本文已采用准确口径）。</p>
+            <p><strong>2. <code>Venhoff et al.</code>（2506.18167）结论边界核对：</strong>二手综述有时会将该工作概括为“把 R1 静态回溯向量注入 Base 模型导致准确率崩跌”。经逐节核对原论文 §4 与 Figure 4，其核心实证是在三款 DeepSeek-R1-Distill 模型上双向调制四类行为的句段占比，并未报告 Base/SFT 准确率崩溃对照。本文已在图注与正文中严格区分一手实测与推论。</p>
+            <p><strong>3. <code>Pass@k</code> 评估与题集差异：</strong><code>AIME24</code> 仅 30 题，<code>13.3%</code> 约对应 4 道题的配对差异；因此解读时应结合样本规模更大的 <code>Omni-MATH</code>、<code>MATH-500</code> 与多检查点动力学（如 <em>The Invisible Leash</em>）综合判断。</p>
+          </details>
+
+          <!-- ==================== REFERENCES ==================== -->
+          <section class="article-section" id="sec-refs">
+            <h2><span class="sec-num">06</span>来源与阅读范围：一手文献定位 <a class="header-anchor" href="#sec-refs" aria-label="本节链接">&#8203;</a></h2>
+            <ol class="reference-list">
+              <li id="ref-1"><cite>Yue, Chen, Lu, Zhao, Wang, Yue, Song, Huang (Tsinghua LeapLab / SJTU, NeurIPS 2025, arXiv:2504.13837).</cite> Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model? 核对 arXiv HTML 正文、§4.2、Table 2、Table 4 及 Figure 1 原图（本文原图精读 1）。<a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-2"><cite>d’Aliberti &amp; Horta Ribeiro (Princeton University, Findings of ACL 2026, arXiv:2601.00514).</cite> The Illusion of Insight in Reasoning Models. 核对 arXiv HTML 摘要、§1、§4 及原表 Table 3 / Table 4 / Table 5，并交叉核对 ACL Anthology 1M+ 规模口径。<a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-3"><cite>Venhoff, Arcuschin, Torr, Conmy, Nanda (ICLR 2025 Workshop on Reasoning and Planning for LLMs, arXiv:2506.18167).</cite> Understanding Reasoning in Thinking Language Models via Steering Vectors. 核对 arXiv HTML §2.2、§4.3、§4.5、Table 2 及 Figure 4 原图（本文原图精读 2）。<a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-4"><cite>Liu, Diao, Lu, Hu, Dong, Choi, Kautz, Dong (NVIDIA, 2025, arXiv:2505.24864).</cite> ProRL: Prolonged Reinforcement Learning Expands Reasoning Boundaries in Large Language Models. 核对 arXiv HTML 摘要、§4.2 三相区论述及 Table 1。<a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-5"><cite>Wen, Liu, Zheng, Ye, Wu, Wang, Xu, Liang, Li, Miao, Bian, Yang (MSRA et al., 2025, arXiv:2506.14245).</cite> Reinforcement Learning with Verifiable Rewards Implicitly Incentivizes Correct Reasoning in Base LLMs. 核对 arXiv HTML 摘要与 CoT-Pass@K 定义。<a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-6"><cite>Wu, Xuan, Xing, Lu, Liu, Dong, Harchaoui, Choi (Stanford / UTokyo / UW / NVIDIA, 2025, arXiv:2507.14843).</cite> The Invisible Leash? Why RLVR May or May Not Escape Its Origin. 核对 arXiv HTML 摘要、§1 与经验支持集四分类框架。<a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-7"><cite>Guo et al. (DeepSeek-AI, 2025, arXiv:2501.12948).</cite> DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning. 作为 <code>&lt;think&gt;</code> 长链 RLVR 与“Aha moment”现象的一手源头文献引用。<a class="reference-backlink" href="#cite-7" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-8"><cite>Panickssery (Rimsky), Gabrieli, Schulz, Tong, Hubinger, Turner (ACL 2024 Outstanding Paper, arXiv:2312.06681).</cite> Steering Llama 2 via Contrastive Activation Addition. 核对 arXiv 摘要与对比均值差引导范式。<a class="reference-backlink" href="#cite-8" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-9"><cite>Wu, Arora, Wang, Geiger, Jurafsky, Manning, Potts (Stanford, NeurIPS 2024, arXiv:2404.03592).</cite> ReFT: Representation Finetuning for Language Models. 核对 arXiv HTML 摘要及 LoReFT 15×–65× 参数效率结论。<a class="reference-backlink" href="#cite-9" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-10"><cite>Huh, Cheung, Wang, Isola (MIT, ICML 2024, arXiv:2405.07987).</cite> The Platonic Representation Hypothesis. 核对摘要与跨架构表征收敛命题。<a class="reference-backlink" href="#cite-10" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-11"><cite>Lindsey, Templeton et al. (Anthropic Transformer Circuits, 2024).</cite> Sparse Crosscoders for Cross-Layer Features and Model Diffing. 对应共享稀疏字典做跨层/跨模型差分的基础框架。<a class="reference-backlink" href="#cite-11" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-12"><cite>Minder, Dumas, Juang, Chughtai, Nanda (NeurIPS 2025, arXiv:2504.02922).</cite> Overcoming Sparsity Artifacts in Crosscoders to Interpret Chat-Tuning. 核对 arXiv HTML 摘要（L1 伪影、Latent Scaling、BatchTopK）。<a class="reference-backlink" href="#cite-12" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-13"><cite>Mirzadeh, Alizadeh, Shahrokhi, Tuzel, Bengio, Farajtabar (Apple, 2024/2025, arXiv:2410.05229).</cite> GSM-Symbolic: Understanding the Limitations of Mathematical Reasoning in Large Language Models. 核对模板扰动设定与无关子句致性能最高下降 65% 的结论。<a class="reference-backlink" href="#cite-13" aria-label="返回正文引用">↩</a></li>
+              <li id="ref-14"><cite>Pan et al. (UC Berkeley, 2025, GitHub: Jiayi-Pan/TinyZero).</cite> TinyZero: Clean, Minimal, Accessible Reproduction of DeepSeek R1-Zero. 核对官方仓库与 Countdown 凑数搜索规则奖励设定。<a class="reference-backlink" href="#cite-14" aria-label="返回正文引用">↩</a></li>
+            </ol>
+
+            <footer class="page-footer">
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>已纳入每日调研站点</span>
+            </footer>
+          </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原论文图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>
