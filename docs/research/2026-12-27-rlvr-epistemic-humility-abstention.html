@@ -31,7 +31,7 @@ function onDialogClick(e: MouseEvent) {
             <div class="meta-bar">
               <time datetime="2026-12-27">2026 年 12 月 27 日</time>
               <span>聚焦 RLVR 推理模型与不可解题拒答（UMWP / KUQ）</span>
-              <span>人工调研 · 含 3 家族 5 组配对实证反证</span>
+              <span>AI 调研 · 含 3 家族 5 组配对实证反证</span>
             </div>
             <p class="lead">
               从决策论看，主流二元正确率奖励（答对 <code>+1</code>、答错与“我不知道”均为 <code>0</code>）在数学上确实激励模型在不确定的题上强行猜测，而 <code>AbstentionBench</code> 也在推理蒸馏模型上观察到了平均 <code>24%</code> 的拒答召回下降。由此自然衍生出一个极具吸引力的机理问题：<strong>RLVR 究竟是彻底抹除了基座的认知不确定性表征（H₀），还是只在深层焊上了一道低秩“虚张声势抑制门”（H₁）？</strong>为了检验这一假说并评估零训练权重手术（OSWR）的可行性，我们系统核查了 2023–2026 年校准与拒答文献，并在单卡 RTX 4090 上跨越 <strong>3 个模型家族、5 组严格同源配对（合计 &gt;500 题）</strong>完成快验——结果却给出了清醒的反证：<strong>零组配对复现 ≥25% 的拒答坍缩</strong>，真正跨家族一致出现的 RLVR 副作用是<strong>不可解题上的思维链（CoT）变长与预算截断飙升</strong>。
@@ -1038,7 +1038,7 @@ function onDialogClick(e: MouseEvent) {
             </ol>
 
             <footer class="page-footer">
-              <span>作者：Jiaxin Wen · 整理自课题调研、实证复盘与开源文献核查（人工调研）</span>
+              <span>作者：Jiaxin Wen · 整理自课题调研、实证复盘与开源文献核查（AI 调研）</span>
               <span>已纳入每日调研站点 · 支持原图灯箱预览与交互选型</span>
             </footer>
           </section>

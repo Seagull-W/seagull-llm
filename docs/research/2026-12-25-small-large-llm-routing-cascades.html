@@ -31,7 +31,7 @@ function onDialogClick(e: MouseEvent) {
             <div class="meta-bar">
               <time datetime="2026-12-25">2026 年 12 月 25 日</time>
               <span>聚焦大小模型协同路由、级联推理与 Agentic 成本核算</span>
-              <span>人工调研</span>
+              <span>AI 调研</span>
             </div>
             <p class="lead">
               在单轮问答里，“简单题派小模型、难题派大模型”几乎是无痛省钱的直觉常识。但到了 30–60 步的编码与工具智能体（Agent）里，这套直觉却频繁失灵：<strong>因为 KV 前缀缓存绑定于单个模型权重，任何一次全上下文跨模型移交都会触发冷启动预填充（Cold Prefill）</strong>，不仅把首字延迟拉长 1.5–3.2 倍，还让用户白白放弃 90% 以上的缓存读折扣。本文梳理从 <code>FrugalGPT</code>、<code>RouteLLM</code>、<code>Cascade Routing</code> 到 <code>Router-R1</code>、<code>TSDS</code>、<code>Timeout Cascades</code> 与 <code>ShadowPrefill</code> 的演进脉络，并在真实多流价格向量下剖析一个前沿替代范式：让小模型不再“交出全盘轨迹找代驾”，而是通过窄带宽诊断简报“向云端问路”，并借由事后特权提示自蒸馏完成能力内化。
@@ -827,7 +827,7 @@ function onDialogClick(e: MouseEvent) {
             </ol>
 
             <footer class="page-footer">
-              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（AI 调研）</span>
               <span>已纳入每日调研站点</span>
             </footer>
           </section>

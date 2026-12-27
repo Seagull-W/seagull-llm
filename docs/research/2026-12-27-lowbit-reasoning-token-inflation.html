@@ -31,7 +31,7 @@ function onDialogClick(e: MouseEvent) {
     <div class="meta-bar">
       <time datetime="2026-12-27">2026 年 12 月 27 日</time>
       <span>聚焦低比特 PTQ 推理模型（W4/W3 &amp; KV4）</span>
-      <span>人工调研 · 含 S03 MarginGuard 单卡实证复盘</span>
+      <span>AI 调研 · 含 S03 MarginGuard 单卡实证复盘</span>
     </div>
     <p class="lead">
       后训练量化（PTQ）一向被视为大模型降本提速的标准动作，但放到长链思维链（CoT）推理模型上，却暴露出一笔隐蔽的测试时算力账单：模型即便答对了题，推理轨迹也可能大幅变长，甚至在高熵分岔点反复输出 <code>Wait</code>、<code>But</code> 陷入虚假自我怀疑。本文将 2026 年两篇代表性现象研究（<code>CTIR</code> 与过度思考惩罚）、工业级 KV Cache 基石（<code>KIVI</code>、<code>QJL</code>、<code>SpinQuant</code>）以及我们在 RTX 4090 上对 <strong>S03 · MarginGuard</strong> 的完整快验证伪（<code>v2</code> 乱码排雷 → <code>v3_kivi</code> 11 组对照）放在同一张桌面上交叉核验，划清“真痛点”与“工程假象”的真实边界。
@@ -894,7 +894,7 @@ function onDialogClick(e: MouseEvent) {
     </ol>
 
     <footer class="page-footer">
-      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（AI 调研）</span>
       <span>已纳入每日调研站点</span>
     </footer>
   </section>

@@ -31,7 +31,7 @@ function onDialogClick(e: MouseEvent) {
     <div class="meta-bar">
       <time datetime="2026-12-26">2026 年 12 月 26 日</time>
       <span>聚焦无 Critic RLVR 与 CoT 因果信用分配</span>
-      <span>整理自开源文献核查与单卡快验证伪复盘（人工调研）</span>
+      <span>整理自开源文献核查与单卡快验证伪复盘（AI 调研）</span>
     </div>
     <p class="lead">
       以 GRPO 为代表的无 Critic 可验证奖励强化学习（RLVR）大幅降低了长思维链训练的显存开销，却把句末稀疏的 0/1 结果奖励均匀广播到数千个 Token，引发<strong>死胡同正强化</strong>、<strong>伪反思长度膨胀</strong>与低比特任务下的<strong>蒙对伪证</strong>。近两年，社区沿着<strong>前缀树/鞅平滑（VinePPO / BRIAR）</strong>、<strong>熵加权与后见特权自蒸馏（GTPO / OPSD / RLSD / SIPO / HP-RLVR）</strong>两条主线快速推进。本文在系统梳理上述机理之后，重点复盘 <strong>S14 · Causal-GRPO</strong> 对“第三条零重采样路线”（单次前向块掩码因果 d-分离探针）的实证检验：尽管修复 <code>&lt;/think&gt;</code> 后置桥接泄漏让联合必要性暴涨 <strong>427×</strong>、假性蒙对率从 79.5% 降至 3.8%，但长思维链的强跨块冗余导致单块留一（LOO）边际信号坍缩至 10<sup>−4</sup>~10<sup>−2</sup>，主方案与 Plan B 均在 Step 1 被决定性证伪（AUROC 0.5324 / 0.5533 &lt; 0.68 止损线），完整展现了“联合必要 ≠ 单块可辨”这一关键机理边界。
@@ -884,7 +884,7 @@ function onDialogClick(e: MouseEvent) {
     </ol>
 
     <footer class="page-footer">
-      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（AI 调研）</span>
       <span>已纳入每日调研站点</span>
     </footer>
   </section>

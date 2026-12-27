@@ -31,7 +31,7 @@ function onDialogClick(e: MouseEvent) {
     <div class="meta-bar">
       <time datetime="2026-12-27">2026 年 12 月 27 日</time>
       <span>聚焦循环深度语言模型（Huginn-0125 / Ouro）</span>
-      <span>人工调研（含零训练机理实测与证伪边界）</span>
+      <span>AI 调研（含零训练机理实测与证伪边界）</span>
     </div>
     <p class="lead">
       过去一年，以 <code>Huginn-0125</code>（3.5B）和字节 <code>Ouro</code>（1.4B/2.6B）为代表的循环深度语言模型（Recurrent-Depth / LoopLM），试图通过在隐藏层反复迭代同一组共享权重来扩展测试时计算，而不再单纯拉长显式思维链（CoT）。然而，当文献调研与一次真实 <code>Huginn-0125</code> 零训练机理审计放在同一张桌面上时，一个尖锐的张力浮出水面：<strong>旨在提高训练稳定性与 KV 共享效率的“压缩映射不动点”，恰好会在去捷径的多跳逻辑推理上诱发过早坍缩、残差架空与早停误判。</strong>本文先厘清循环深度与潜空间动力学的基本概念，再梳理 2025–2026 年两大阵营的定量证据，并重点剖析我们在 <code>Huginn-0125</code> 上测得的停滞反转与 <code>REW-OST</code> 微架构快验证伪边界。
@@ -966,7 +966,7 @@ function onDialogClick(e: MouseEvent) {
     </ol>
 
     <footer class="page-footer">
-      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+      <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（AI 调研）</span>
       <span>已纳入每日调研站点</span>
     </footer>
   </section>

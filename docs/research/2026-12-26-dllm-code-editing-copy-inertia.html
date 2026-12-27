@@ -31,7 +31,7 @@ function onDialogClick(e: MouseEvent) {
             <div class="meta-bar">
               <time datetime="2026-12-26">2026 年 12 月 26 日</time>
               <span>聚焦离散掩码扩散模型（MDLM/dLLM）代码编辑</span>
-              <span>人工调研与单卡严控复现</span>
+              <span>AI 调研与单卡严控复现</span>
             </div>
             <p class="lead">
               自 2025 年 <code>LLaDA</code> 与 <code>Dream-Coder 7B</code> 在从零代码生成上逼近同尺寸自回归（AR）模型以来，社区一直追问：在需要跨多处同步改写、改签名并对齐调用点的<strong>多点耦合代码编辑（Multi-Hunk Code Editing）</strong>里，双向并行去噪的扩散语言模型（dLLM）能否正面击败 AR 模型？把 <code>DreamOn</code>、<code>How Should Diffusion Language Models Edit Code?</code>、<code>Remask to Repair</code> 与 <code>When Does Blocking a Copy Repair Code?</code> 等核实文献，以及我们在 CompShare RTX 4090 上完成的 <strong>S08 · CRISP-Diff</strong> 严控复现（<code>eval_50</code>，8 组对照）摆在同一张桌面上后，因果边界异常清晰：<strong>定长画布缺失弹性原语</strong>与<strong>定位漏检锁死（50.75%）</strong>远比去噪期复制惯性（仅 2.23%–3.30%）更致命；免训练的 <code>Ripple KL</code> + <code>Anti-Inertia CFG</code> 壳子无法突破底座硬上限。
@@ -1011,7 +1011,7 @@ function onDialogClick(e: MouseEvent) {
             </ol>
 
             <footer class="page-footer">
-              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（人工调研）</span>
+              <span>作者：Jiaxin Wen · 整理自课题调研与开源文献核查（AI 调研）</span>
               <span>已纳入每日调研站点 · 含单卡严控证伪复盘与原图灯箱预览</span>
             </footer>
           </section>
