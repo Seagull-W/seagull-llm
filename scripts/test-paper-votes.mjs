@@ -25,6 +25,7 @@ const {
   togglePaperVote,
   parsePaperReadStatuses,
   cyclePaperReadStatus,
+  shouldMigrateLocalPaperStatus,
   votePriority,
   sortByPaperVotes,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`)
@@ -133,4 +134,13 @@ test('cyclePaperReadStatus cycles unread -> ing -> done -> unread cleanly', () =
 
   const step3 = cyclePaperReadStatus(step2, '/papers/deepseek-r1')
   assert.deepEqual(step3, {})
+})
+
+test('shouldMigrateLocalPaperStatus triggers only when remote is empty, local has entries, and not yet migrated', () => {
+  assert.equal(shouldMigrateLocalPaperStatus({}, {}, { '/papers/a': 'like' }, {}, false), true)
+  assert.equal(shouldMigrateLocalPaperStatus({}, {}, {}, { '/papers/a': 'ing' }, false), true)
+  assert.equal(shouldMigrateLocalPaperStatus({}, {}, { '/papers/a': 'like' }, { '/papers/a': 'done' }, true), false)
+  assert.equal(shouldMigrateLocalPaperStatus({ '/papers/b': 'dislike' }, {}, { '/papers/a': 'like' }, {}, false), false)
+  assert.equal(shouldMigrateLocalPaperStatus({}, { '/papers/b': 'done' }, { '/papers/a': 'like' }, {}, false), false)
+  assert.equal(shouldMigrateLocalPaperStatus({}, {}, {}, {}, false), false)
 })

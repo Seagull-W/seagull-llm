@@ -69,14 +69,14 @@ for (const row of catalog) {
 if (process.argv.includes('--built')) {
   const page = await readFile('docs/.vitepress/dist/research/index.html', 'utf8')
   const anchors = [...page.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)]
-  for (const [className, rows] of [['chapter-card', newestFirst], ['featured-card', featuredRows]]) {
+  for (const [className, rows] of [['chapter-card-link', newestFirst], ['featured-card-link', featuredRows]]) {
     const cards = anchors.filter(([, attrs]) => attrs.match(/\bclass="([^"]*)"/)?.[1].split(/\s+/).includes(className))
     assert.equal(cards.length, rows.length, 'Built ' + className + ' count')
     for (const [i, row] of rows.entries()) {
       const [, attrs, body] = cards[i]
       const href = attrs.match(/\bhref="([^"]+)"/)?.[1]
       assert.ok(href?.endsWith(row.route), 'Missing or misplaced card: ' + row.route)
-      if (className === 'chapter-card') {
+      if (className === 'chapter-card-link') {
         assert.ok(body.includes('>' + ssrInterpolate(row.label || row.date) + '<'), 'Missing card label: ' + row.route)
         assert.equal(body.includes('class="chapter-card-featured"'), row.featured === true, 'Featured badge: ' + row.route)
         assert.ok(body.includes(`data-authorship="${row.authorship}"`), 'Authorship badge attr: ' + row.route)
