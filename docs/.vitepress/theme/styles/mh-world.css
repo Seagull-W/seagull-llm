@@ -112,6 +112,24 @@ html[data-visual-style='pixel-voyage'] :is(.VPNavBarMenuLink, .VPNavBarMenuGroup
 .Layout[data-visual-style='pixel-voyage'] .NotFound {
   background: var(--mh-reading-surface);
 }
+.Layout[data-visual-style='pixel-voyage'] .VPPage .video-gallery .gallery-header {
+  padding: 16px 20px;
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid rgba(224, 158, 104, 0.28);
+  background: rgba(24, 19, 22, 0.84);
+  color: var(--mh-panel-ink);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.Layout[data-visual-style='pixel-voyage'] .VPPage .video-gallery .gallery-header :is(h1, h2) {
+  color: var(--mh-panel-ink);
+}
+.Layout[data-visual-style='pixel-voyage'] .VPPage .video-gallery .gallery-header .gallery-intro {
+  color: var(--mh-panel-muted);
+}
+.Layout[data-visual-style='pixel-voyage'] .VPPage .video-gallery .gallery-header .gallery-link {
+  color: var(--mh-panel-gold);
+}
 @media screen and (min-width: 768px) {
   .Layout.academic-reading[data-visual-style='pixel-voyage'] .VPDoc .content-container {
     padding-inline: clamp(32px, 4vw, 56px);

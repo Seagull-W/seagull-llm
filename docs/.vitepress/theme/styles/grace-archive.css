@@ -41,6 +41,11 @@ html[data-visual-style='grace-archive'],
   --illustration-light: #f9efce;
 }
 
+html:not(.dark) .Layout[data-visual-style='grace-archive'] {
+  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg-alt) 88%, color-mix(in srgb, var(--vp-c-brand-1) 6%, transparent));
+  --ui-control-bg: color-mix(in srgb, var(--vp-c-bg-alt) 86%, color-mix(in srgb, var(--vp-c-brand-1) 7%, transparent));
+}
+
 html.dark[data-visual-style='grace-archive'],
 .dark .Layout.Layout[data-visual-style='grace-archive'] {
   --vp-c-bg: #23231e;
@@ -178,6 +183,9 @@ html[data-visual-style='grace-archive'] :is(.VPNavBarMenuLink, .VPNavBarMenuGrou
   background: linear-gradient(90deg, color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent), transparent 96%);
   border-inline-start-color: transparent;
 }
+.Layout[data-visual-style='grace-archive'] .vp-doc .chapter-card:is(:hover, :focus-visible, [aria-current], .active) {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent), transparent 96%), var(--ui-surface-glass);
+}
 .Layout[data-visual-style='grace-archive'] :is(.search-hit > a, .reader-collection-list > a, .reader-toc-list a, .VPMenuLink .link, .chapter-card):is(:hover, :focus-visible, [aria-current], .active)::before {
   content: '';
   position: absolute;
@@ -228,7 +236,7 @@ html[data-visual-style='grace-archive'] :is(.VPNavBarMenuLink, .VPNavBarMenuGrou
   border-block: 1px solid var(--grace-etch);
   border-radius: 0;
   padding: 22px 200px 22px 20px;
-  background: linear-gradient(102deg, var(--vp-c-bg-soft), transparent 83%);
+  background: linear-gradient(102deg, var(--vp-c-bg-soft), color-mix(in srgb, var(--vp-c-bg-alt) 82%, transparent) 83%);
 }
 .Layout.chapter-index[data-visual-style='grace-archive'] .illustrated-directory-intro h1 {
   font-family: var(--grace-serif);

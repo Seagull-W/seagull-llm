@@ -243,6 +243,7 @@ function readStatusActionTitle(link: string) {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px;
   margin:0 0 12px; padding:7px 12px; border-radius:var(--ui-radius);
   border:1px solid var(--ui-edge); background:var(--ui-surface-glass);
+  -webkit-backdrop-filter:var(--ui-aero-blur); backdrop-filter:var(--ui-aero-blur);
   font-size:12.5px; color:var(--vp-c-text-2);
 }
 .chapter-vote-summary.has-error {

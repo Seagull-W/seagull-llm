@@ -14,6 +14,10 @@
   --pixel-edge:#9f7a52; --pixel-shadow:#d8ccb8; --pixel-signal:#b5442b; --pixel-paper:#e5dac8;
   --ui-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
+html:not(.dark) .Layout[data-visual-style='pixel-voyage'] {
+  --ui-surface-glass: color-mix(in srgb, var(--vp-c-bg-alt) 88%, color-mix(in srgb, var(--vp-c-brand-1) 6%, transparent));
+  --ui-control-bg: color-mix(in srgb, var(--vp-c-bg-alt) 86%, color-mix(in srgb, var(--vp-c-brand-1) 7%, transparent));
+}
 :root.dark[data-visual-style='pixel-voyage'],
 .dark .Layout.Layout[data-visual-style='pixel-voyage'] {
   --vp-c-bg:#181519; --vp-c-bg-alt:#201c22; --vp-c-bg-soft:#2a242c; --vp-c-bg-elv:#231e26;

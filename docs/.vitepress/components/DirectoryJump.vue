@@ -130,13 +130,17 @@ onBeforeUnmount(() => {
 <style scoped>
 .directory-jump { margin: 0 0 26px; }
 .directory-label {
-  display: block; margin-bottom: 8px; font-size: 11px; letter-spacing: .08em;
-  text-transform: uppercase; color: var(--vp-c-text-3);
+  display: inline-flex; align-items: center; margin-bottom: 8px; padding: 2px 10px;
+  border-radius: var(--ui-radius-pill); border: 1px solid var(--ui-edge);
+  background: var(--ui-surface-glass); -webkit-backdrop-filter: var(--ui-aero-blur); backdrop-filter: var(--ui-aero-blur);
+  font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--vp-c-text-2);
 }
 .directory-track {
   position: relative; min-width: 0; border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--ui-control-bg) 72%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ui-edge) 72%, transparent);
+  background: var(--ui-surface-glass); background-image: var(--ui-aero-sheen);
+  border: 1px solid var(--ui-edge);
+  -webkit-backdrop-filter: var(--ui-aero-blur); backdrop-filter: var(--ui-aero-blur);
+  box-shadow: var(--ui-sheen), var(--ui-shadow-sm);
   padding: 4px;
 }
 .directory-groups { position: relative; display: flex; flex-wrap: wrap; gap: 3px; }
