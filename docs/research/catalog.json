@@ -1,5 +1,24 @@
 [
   {
+    "date": "2026-12-29",
+    "slug": "heuristic-learning-weng-jiayi",
+    "title": "翁家翌「启发式学习」深度调研：当 Coding Agent 跳过梯度下降，直接用代码击败神经网络",
+    "sidebarTitle": "翁家翌启发式学习与纯代码实验",
+    "description": "系统拆解 OpenAI 研究员翁家翌（Jiayi Weng）在《Learning Beyond Gradients》与《Beating Neural Nets with Code》中提出的启发式学习（HL）与启发式系统（HS）范式：核查源码还原 Atari/MuJoCo 控制、365 字节灵巧手转笔、ImageNet-1K 66.0% 无神经网络分类器与 2,000 行 C++ 围棋引擎的具体实现机制，并客观评估随机扰动脆弱性、单像素数值分岔与先验边界。",
+    "route": "/research/2026-12-29-heuristic-learning-weng-jiayi",
+    "source_urls": [
+      "https://trinkle23897.github.io/learning-beyond-gradients/",
+      "https://trinkle23897.github.io/beating-neural-nets/",
+      "https://github.com/Trinkle23897/learning-beyond-gradients",
+      "https://github.com/Trinkle23897/beating-neural-nets",
+      "https://github.com/sail-sg/envpool/tree/v1.4.0/examples/heuristic"
+    ],
+    "window_end": "2026-12-29T23:59:00+08:00",
+    "origin": "manual",
+    "authorship": "ai",
+    "featured": false
+  },
+  {
     "date": "2026-12-27",
     "slug": "lowbit-reasoning-token-inflation",
     "title": "低比特推理模型的 Token 膨胀、虚假自我怀疑与量化校准边界：从文献机制到 MarginGuard 证伪复盘",

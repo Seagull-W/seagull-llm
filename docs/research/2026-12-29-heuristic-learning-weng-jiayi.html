@@ -1,0 +1,884 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { withBase } from 'vitepress'
+
+const activeTab = ref<'a' | 'b' | 'c'>('a')
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const lbSrc = ref('')
+const lbAlt = ref('')
+const lbCap = ref('')
+
+function openLightbox(path: string, alt: string, caption: string) {
+  lbSrc.value = withBase(path)
+  lbAlt.value = alt
+  lbCap.value = caption
+  dialogRef.value?.showModal()
+}
+
+function closeLightbox() {
+  dialogRef.value?.close()
+}
+
+function onDialogClick(e: MouseEvent) {
+  if (e.target === dialogRef.value) closeLightbox()
+}
+</script>
+
+<article class="native-document research-article research-studio" data-format="research" aria-label="翁家翌「启发式学习」深度调研：当 Coding Agent 跳过梯度下降，直接用代码击败神经网络">
+  <header class="document-intro">
+    <h1 id="heuristic-learning-weng-jiayi" tabindex="-1">翁家翌「启发式学习」深度调研：当 Coding Agent 跳过梯度下降，直接用代码击败神经网络 <a class="header-anchor" href="#heuristic-learning-weng-jiayi" aria-label="文章链接">&#8203;</a></h1>
+    <p class="rs-lead">
+      过去手写规则（Heuristics）败给深度学习，并非因为代码表达力天生不如权重矩阵，而是<strong>人工维护规则的耦合复杂度成本压垮了专家系统</strong>。2026 年 5 月至 12 月，OpenAI 研究员翁家翌（Jiayi Weng）在个人博客连续发布《Learning Beyond Gradients》与《Beating Neural Nets with Code》两篇实验长文：当 Coding Agent（从 <code>gpt-5.4</code> 演进至 <code>6.3 Astra</code>）接管“探测—编码—回放—测试—重构”闭环后，全程<strong>零神经网络、零梯度下降、运行时零 LLM Token</strong> 的纯代码系统，已在 Atari/MuJoCo 控制、<strong>ImageNet-1K（66.0% Top-1，反超 AlexNet）</strong>与 <strong>19×19 围棋（75.0% 胜 Pachi，反超模型裸下 +368 Elo）</strong>上正面击穿传统边界。
+    </p>
+
+    <div class="thesis-bento" aria-label="四个核心问题的直接结论">
+      <div class="thesis-card">
+        <div class="thesis-q"><span>Q1 · 范式本质（HL vs Deep RL）</span><span>权重 → 软件系统</span></div>
+        <p class="thesis-verdict">HL 更新的不是黑盒参数，而是带记忆与回归机制的启发式系统（HS）。</p>
+        <p class="thesis-evidence">它把持续学习的防遗忘问题，从“防止权重覆盖”改写为“交替吸收反馈与压缩历史”的软件工程问题，用测试、回放与显式失败记录固化旧能力<sup id="cite-1"><a href="#ref-1">[1]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="amber">
+        <div class="thesis-q"><span>Q2 · 决策与控制表现</span><span>Montezuma 400 → 38.9万</span></div>
+        <p class="thesis-verdict">半年内从单点凑巧到横扫基准，365 字节纯 Python 即可接笔转笔。</p>
+        <p class="thesis-evidence"><code>6.3 Astra</code> 在 57 款 Atari 上相对 <code>gpt-5.4</code> 取得 <strong>53 胜 2 平 2 负</strong>；11 项 MuJoCo 对阵 Minari NN <strong>7 胜 1 平 3 负</strong>；宇树灵巧手 365B 策略达 <strong>89.2%</strong> 成功率<sup id="cite-2"><a href="#ref-2">[2]</a></sup><sup id="cite-5"><a href="#ref-5">[5]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="indigo">
+        <div class="thesis-q"><span>Q3 · 视觉感知破壁</span><span>ImageNet 66.0% Top-1</span></div>
+        <p class="thesis-verdict">推翻作者半年前“纯代码解不了 ImageNet”的预判，直逼 ResNet-18。</p>
+        <p class="thesis-evidence">237 行推理代码（9 尺度 Fisher Vector + 分块 Cholesky 岭回归 + Top-25 伴随类对数密度比复查）超 AlexNet <strong>+9.5 pp</strong>；CIFAR-100 零依赖 <strong>1.62 MB</strong> 达 <strong>72.07%</strong><sup id="cite-2-2"><a href="#ref-2">[2]</a></sup><sup id="cite-3"><a href="#ref-3">[3]</a></sup><sup id="cite-5-2"><a href="#ref-5">[5]</a></sup>。</p>
+      </div>
+      <div class="thesis-card" data-accent="danger">
+        <div class="thesis-q"><span>Q4 · 博弈自举与真实边界</span><span>围棋 18.8% → 75.0%</span></div>
+        <p class="thesis-verdict">Token 花在迭代代码远胜直接推理，但仍受扰动与稠密感知边界制约。</p>
+        <p class="thesis-evidence">同样烧 <code>6.3 Astra</code> Token，裸下对 Pachi 仅 <strong>18.75%（923 Elo）</strong>，迭代 2,000 行 C++ 棋手达 <strong>75.0%（1,291 Elo）</strong>；但开启 25% sticky actions 后蒙特祖玛跌至 15,973，分割/深度仍输 CNN<sup id="cite-2-3"><a href="#ref-2">[2]</a></sup><sup id="cite-4"><a href="#ref-4">[4]</a></sup><sup id="cite-6"><a href="#ref-6">[6]</a></sup>。</p>
+      </div>
+    </div>
+
+    <details class="source-deck">
+      <summary>查看本篇核查精读的 6 组一手博客与开源代码仓库（2026.05–2026.12）</summary>
+      <div class="paper-pills">
+        <div class="paper-pill">
+          <span class="tag">博客长文 · 2026-05-07</span>
+          <strong>Learning Beyond Gradients (LBG)</strong>
+          首次提出 HL/HS 定义、耦合复杂度与持续学习双算子；含 <code>gpt-5.4</code> 在 Breakout、Ant、HalfCheetah、VizDoom 与 Atari57（342 轨迹）的完整日志与复现仓库。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">博客长文 · 2026-12-24 / 12-28 更新</span>
+          <strong>Beating Neural Nets with Code (BNNC)</strong>
+          <code>6.2 / 6.3 Astra</code>（max 档）重测 Atari104、MuJoCo11、ImageNet-1K、19×19 围棋、CIFAR-100 及 12-28 新增的宇树灵巧手转笔实验，并提出 Heuristic AGI 与秒级 RSI 猜想。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">源码核查 · ImageNet</span>
+          <strong>imagenet/6.3/model/model.py 与 freeze.md</strong>
+          237 行完整推理实现与冻结训练配方：9 档尺度、992 对角 GMM、239,072 维 int8 Fisher Vector、自适应分块 Cholesky 岭回归、1/2-bit 量化与 Top-25 二次复查。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">源码核查 · 19×19 围棋</span>
+          <strong>go/6.3/selected/solution.h 与 skill.md</strong>
+          1,885 行核心 C++17（全套约 2,000 行）PUCT+RAVE MCTS 与 34.9 MiB 模式/决策树文件，60 字隔离规则与 <code>figures/plot.py</code> 标定口径核对。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">源码核查 · 极简压缩</span>
+          <strong>cifar100/no-imports &amp; unitree/365b.py</strong>
+          无依赖 <code>rules.c</code>（1.62 MB 72.07%）、760B KRR 脚本 <code>compact/75.py</code>（75.54%），以及 365 字节灵巧手 8 姿态×22 关节字符编码策略。
+        </div>
+        <div class="paper-pill">
+          <span class="tag">外部环境与信源披露</span>
+          <strong>EnvPool v1.4.0 examples/heuristic</strong>
+          收录 104 款 Atari 与 11 款 MuJoCo 启发式策略（PR #461/#462），以及极坦诚的 <code>atari_sources.md</code> 开发期攻略/模拟器内部信息使用披露。
+        </div>
+      </div>
+    </details>
+  </header>
+
+  <section class="document-section" id="sec-concept" aria-labelledby="h-concept">
+    <h2 id="h-concept" tabindex="-1">一、概念重构：什么是启发式学习（HL）与启发式系统（HS）？ <a class="header-anchor" href="#h-concept" aria-label="章节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>神经网络本质上是对<strong>“人类智力稀缺”</strong>的经济折中（百万人各花 1 秒标猫图，再用梯度去拟合数据）；一旦 Coding Agent 把离散程序空间里的探索与维护成本打下来，<strong>启发式学习（Heuristic Learning, HL）</strong>就让“直接写、测、重构代码”重新成为一条能绕开灾难性遗忘的竞争性学习范式。
+    </div>
+
+    <p>
+      翁家翌在 2026 年 5 月的《Learning Beyond Gradients》（LBG）<sup id="cite-1-2"><a href="#ref-1">[1]</a></sup> 中，最初只是想在业余维护 EnvPool 时找个比神经网络便宜的 CI 冒烟策略。但当他不再要求 Codex（<code>gpt-5.4</code>）只吐出一个孤立的 <code>policy.py</code>，而是要求它维护一套<strong>有探测、有记录、有回放、有回归检查的完整闭环</strong>时，结果迅速突破了“简单规则”的想象边界。据此，他严格区分了两个概念：
+    </p>
+    <ul>
+      <li><strong>启发式学习（HL）</strong>：更新过程本身。它与 Deep RL 共享“状态 → 动作 → 反馈 → 更新”闭环，但反馈不再只是固定标量 reward，而是 <strong>Coding Agent 上下文里能消费的一切信息</strong>（奖励曲线、单测失败、异常日志、视频回放、甚至人类反馈）；更新动作也从反向传播改权重，变成 Agent 直接修改策略、检测器、测试与记忆文件。</li>
+      <li><strong>启发式系统（HS）</strong>：被 HL 长期维护的对象。孤立的 <code>if-else</code> 不是 HS；一套完整的 HS 至少包含<strong>程序策略、显式状态表示/检测器、多模态反馈入口、实验记录（<code>trials.jsonl</code> / <code>summary.csv</code>）、回归测试与固定 seed 回放、显式历史记忆（含已证伪方向）</strong>，以及由 Coding Agent 执行的更新管线。</li>
+    </ul>
+
+    <div class="visual-card" id="fig-svg-paradigm">
+      <div class="visual-card-header">
+        <strong>图 1｜Deep RL 与启发式学习（HL/HS）的闭环机制对比与耦合复杂度演进</strong>
+        <span class="visual-badge">自绘综合架构图 · 基于 LBG &amp; BNNC</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 328" role="img" aria-labelledby="svg1-title">
+          <title id="svg1-title">Deep RL 梯度更新闭环与 HL/HS 启发式学习双算子闭环对比</title>
+          <defs>
+            <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#4a5e73"/>
+            </marker>
+            <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1b6b66"/>
+            </marker>
+            <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b56517"/>
+            </marker>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b23b35"/>
+            </marker>
+          </defs>
+
+          <!-- Left panel: Deep RL -->
+          <rect x="18" y="18" width="286" height="224" rx="10" fill="#f7f5f0" stroke="#d5cfc4" stroke-width="1.2"/>
+          <text x="34" y="42" fill="#4a5e73" font-size="13.5" font-weight="700">传统梯度学习（Deep RL / 反向传播）</text>
+
+          <rect x="44" y="60" width="234" height="44" rx="6" fill="#ffffff" stroke="#b8c4cf"/>
+          <text x="161" y="79" text-anchor="middle" fill="#182635" font-size="12.5" font-weight="700">黑盒权重策略 π(a | s; θ)</text>
+          <text x="161" y="96" text-anchor="middle" fill="#667686" font-size="11">经验隐式压缩进浮点参数 θ</text>
+
+          <rect x="44" y="132" width="110" height="40" rx="6" fill="#eaf0fa" stroke="#9cb4de"/>
+          <text x="99" y="150" text-anchor="middle" fill="#2e4f8a" font-size="11.5" font-weight="700">环境交互</text>
+          <text x="99" y="164" text-anchor="middle" fill="#4a5e73" font-size="10.5">标量 reward</text>
+
+          <rect x="168" y="132" width="110" height="40" rx="6" fill="#fceceb" stroke="#e5a5a1"/>
+          <text x="223" y="150" text-anchor="middle" fill="#b23b35" font-size="11.5" font-weight="700">梯度更新 ∇θ</text>
+          <text x="223" y="164" text-anchor="middle" fill="#7d2520" font-size="10.5">全局微调覆盖旧权</text>
+
+          <line x1="99" y1="104" x2="99" y2="128" stroke="#4a5e73" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <line x1="154" y1="152" x2="164" y2="152" stroke="#4a5e73" stroke-width="1.6" marker-end="url(#arr-slate)"/>
+          <path d="M 223 132 L 223 108" fill="none" stroke="#b23b35" stroke-width="1.6" marker-end="url(#arr-red)"/>
+
+          <rect x="34" y="188" width="254" height="40" rx="6" fill="#fceceb" stroke="#e5a5a1"/>
+          <text x="161" y="205" text-anchor="middle" fill="#7d2520" font-size="11.5" font-weight="700">持续学习瓶颈：灾难性遗忘</text>
+          <text x="161" y="220" text-anchor="middle" fill="#7d2520" font-size="10.5">新任务梯度直接冲掉旧能力，难局部回滚</text>
+
+          <!-- Right panel: Heuristic Learning -->
+          <rect x="322" y="18" width="520" height="224" rx="10" fill="#eef6f5" stroke="#8fc4bf" stroke-width="1.4"/>
+          <text x="340" y="42" fill="#124e4a" font-size="13.5" font-weight="700">启发式学习（HL）与启发式系统（HS）：显式可重构软件闭环</text>
+
+          <!-- HS Box -->
+          <rect x="340" y="58" width="242" height="120" rx="8" fill="#ffffff" stroke="#1b6b66" stroke-width="1.4"/>
+          <text x="461" y="77" text-anchor="middle" fill="#124e4a" font-size="12" font-weight="700">Heuristic System (HS) · 显式磁盘载体</text>
+          <rect x="352" y="86" width="104" height="36" rx="4" fill="#f3faf9" stroke="#9ccbc6"/>
+          <text x="404" y="102" text-anchor="middle" fill="#182635" font-size="11" font-weight="700">程序策略 + MPC</text>
+          <text x="404" y="116" text-anchor="middle" fill="#4a5e73" font-size="10">规则/状态机/模式表</text>
+          <rect x="466" y="86" width="104" height="36" rx="4" fill="#f3faf9" stroke="#9ccbc6"/>
+          <text x="518" y="102" text-anchor="middle" fill="#182635" font-size="11" font-weight="700">状态检测 / 探针</text>
+          <text x="518" y="116" text-anchor="middle" fill="#4a5e73" font-size="10">RAM / RGB / CV 特征</text>
+          <rect x="352" y="130" width="104" height="36" rx="4" fill="#fdf8ef" stroke="#e2c28d"/>
+          <text x="404" y="146" text-anchor="middle" fill="#8b4a0b" font-size="11" font-weight="700">回归测试与回放</text>
+          <text x="404" y="160" text-anchor="middle" fill="#667686" font-size="10">fixed seed · golden trace</text>
+          <rect x="466" y="130" width="104" height="36" rx="4" fill="#fdf8ef" stroke="#e2c28d"/>
+          <text x="518" y="146" text-anchor="middle" fill="#8b4a0b" font-size="11" font-weight="700">显式记忆与日志</text>
+          <text x="518" y="160" text-anchor="middle" fill="#667686" font-size="10">trials.jsonl · 失败方向</text>
+
+          <!-- Coding Agent Box -->
+          <rect x="646" y="64" width="178" height="108" rx="8" fill="#1b6b66"/>
+          <text x="735" y="92" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">Coding Agent</text>
+          <text x="735" y="110" text-anchor="middle" fill="#d9f0ee" font-size="11">gpt-5.4 → 6.2 / 6.3 Astra</text>
+          <line x1="666" y1="122" x2="804" y2="122" stroke="#5aa59f" stroke-width="1"/>
+          <text x="735" y="139" text-anchor="middle" fill="#ffffff" font-size="10.8">消费日志 / 视频 / 胜率 / 单测</text>
+          <text x="735" y="156" text-anchor="middle" fill="#d9f0ee" font-size="10.8">直接改代码 · 运行时 0 Token</text>
+
+          <!-- Dual operator arrows -->
+          <path d="M 582 95 L 642 95" fill="none" stroke="#1b6b66" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+          <rect x="590" y="74" width="46" height="16" rx="3" fill="#eef6f5"/>
+          <text x="613" y="86" text-anchor="middle" fill="#124e4a" font-size="9.8" font-weight="700">多模反馈</text>
+
+          <path d="M 646 126 L 586 126" fill="none" stroke="#1b6b66" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+          <rect x="589" y="110" width="52" height="14" rx="3" fill="#ffffff" stroke="#8fc4bf"/>
+          <text x="615" y="120" text-anchor="middle" fill="#124e4a" font-size="9.3" font-weight="700">① 吸收反馈</text>
+
+          <path d="M 646 156 L 586 156" fill="none" stroke="#b56517" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-amber)"/>
+          <rect x="589" y="140" width="52" height="14" rx="3" fill="#fdf3e4" stroke="#e2b877"/>
+          <text x="615" y="150" text-anchor="middle" fill="#8b4a0b" font-size="9.3" font-weight="700">② 压缩历史</text>
+
+          <!-- Bottom note inside right panel -->
+          <rect x="340" y="190" width="484" height="38" rx="6" fill="#ffffff" stroke="#8fc4bf"/>
+          <text x="582" y="206" text-anchor="middle" fill="#124e4a" font-size="11.5" font-weight="700">防止退化为“屎山代码（Big Ball of Mud）”的关键约束：</text>
+          <text x="582" y="221" text-anchor="middle" fill="#4a5e73" font-size="10.8">每次刷新最高分后强制简化重构并跑回归确认不掉分 → 将局部补丁折回更简表示</text>
+
+          <!-- Bottom bar: Coupling complexity evolution -->
+          <rect x="18" y="256" width="824" height="58" rx="8" fill="#fbfaf7" stroke="#d5cfc4"/>
+          <text x="34" y="277" fill="#182635" font-size="12" font-weight="700">耦合复杂度可维护上限（非代码行数，而受模块化/测试覆盖 × Agent 智力与工具链双向决定）</text>
+          <line x1="34" y1="296" x2="824" y2="296" stroke="#c8c2b7" stroke-width="2"/>
+          <rect x="34" y="290" width="210" height="12" rx="6" fill="#9fb0c2"/>
+          <text x="139" y="286" text-anchor="middle" fill="#4a5e73" font-size="10.2" font-weight="700">前 Agent 人工维护专家系统</text>
+          <rect x="244" y="290" width="260" height="12" rx="6" fill="#4ea39d"/>
+          <text x="374" y="286" text-anchor="middle" fill="#124e4a" font-size="10.2" font-weight="700">LBG (2026.05 · gpt-5.4)：Atari / Ant MPC</text>
+          <rect x="504" y="290" width="320" height="12" rx="6" fill="#1b6b66"/>
+          <text x="664" y="286" text-anchor="middle" fill="#124e4a" font-size="10.2" font-weight="700">BNNC (2026.12 · 6.3 Astra)：ImageNet / 2k行围棋C++</text>
+        </svg>
+      </div>
+      <div class="visual-caption">
+        <strong>看图要点：</strong>左侧梯度学习把经验压进不可读权重，旧能力易被新梯度覆盖；右侧 HL 把维护成本转移给 Coding Agent，依靠<strong>“吸收反馈 + 压缩历史”双算子</strong>维持可演进性。底部色条说明作者核心判断：Python 半年未变强，但 Agent 可承载的耦合复杂度上限发生了代际跃迁。
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-paradigm" tabindex="0">
+        <table>
+          <caption id="tbl-paradigm">
+            表 1｜Deep RL 与启发式学习（HL）六维核心机制对照
+            <span>整理自《Learning Beyond Gradients》原文对照表<sup id="cite-1-3"><a href="#ref-1">[1]</a></sup></span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">对比维度</th>
+              <th scope="col">深度强化学习（Deep RL）</th>
+              <th scope="col">启发式学习（Heuristic Learning）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Policy（策略载体）</th>
+              <td>神经网络参数矩阵（黑盒权重）</td>
+              <td>可执行代码：规则、状态机、控制器、MPC、宏动作、模式表</td>
+            </tr>
+            <tr>
+              <th scope="row">State（状态表示）</th>
+              <td>通常依赖隐式隐藏层向量表征</td>
+              <td>显式变量、检测器、特征统计量与缓存，人类可直接检查</td>
+            </tr>
+            <tr>
+              <th scope="row">Action（动作生成）</th>
+              <td>神经网络一次前向传播（forward）</td>
+              <td>执行程序逻辑生成（<strong>运行时零 LLM Token 开销</strong>）</td>
+            </tr>
+            <tr>
+              <th scope="row">Feedback（反馈带宽）</th>
+              <td>主要是预设的标量 reward</td>
+              <td>Agent 上下文能读到的一切：单测、日志、视频回放、失败轨迹、胜率</td>
+            </tr>
+            <tr>
+              <th scope="row">Update（更新机制）</th>
+              <td>反向传播梯度更新参数</td>
+              <td>Coding Agent 直接编辑源码、测试、配置或闭式统计拟合脚本</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">Memory / 持续学习</th>
+              <td>on-policy 几乎无；off-policy 仅存 replay buffer</td>
+              <td>显式维护 <code>trials</code>、<code>summary</code>、固定 seed 回放、失败方向与版本 diff</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <p>
+      <strong>从“混合脚手架”到“Heuristic AGI”的思想跃迁。</strong>值得注意的是，翁家翌在 7 个月内完成了明显的观点升级：5 月的 LBG 仍认为 HL 受限于代码表达力，更推荐“<strong>浅层专用 NN 做感知 + 分层 HL 做控制/安全边界 + LLM 作为 System 2 周期性提取 HL 数据反哺自身</strong>”<sup id="cite-1-4"><a href="#ref-1">[1]</a></sup>。到了 12 月的《Beating Neural Nets with Code》（BNNC）<sup id="cite-2-4"><a href="#ref-2">[2]</a></sup>，他在亲眼看到 <code>6.3 Astra</code> 攻破 ImageNet 与围棋后彻底反思——“我当初拿 Agent 写不出来论证代码表达力不够，但 Python 这半年根本没变！”由此他提出了更具颠覆性的视角：<strong>“Code 也是 Model”</strong>（如果把决策树全展开成 <code>if-else</code> 或把权重硬编码进源码，架构中的归纳偏置本身就是规则），预训练、架构搜索、缩放律、RL 与蒸馏本质上都是在提取、容纳或压缩 Rule；<strong>条件反射就是智能的缓存（Cache）</strong>，甚至 <em>RL as a Service</em> 对成熟 AGI 而言是伪命题。他最后押注：<strong>“用神经网络造 AGI 是今天的最优解，是因为我们手上还没有 AGI”</strong>——第一代神经网络 AGI 完全可能作为脚手架，手搓出一套可秒级局部修补、回归验证、形式化对齐的 <strong>Heuristic AGI</strong> 来承接递归自我改进（RSI）。
+    </p>
+  </section>
+
+  <section class="document-section" id="sec-control" aria-labelledby="h-control">
+    <h2 id="h-control" tabindex="-1">二、控制与连续动力学实验：从 Breakout 满分、残差 MPC 到 365 字节灵巧手转笔 <a class="header-anchor" href="#h-control" aria-label="章节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>HL 在游戏与控制任务上绝非“暴力堆 <code>if-else</code>”，而是由 Agent 自主演化出<strong>物理探针 → 几何/节律基础反射 → 局部破环或短视窗规划 → 跨模态状态层替换与极简压缩</strong>的工程软件栈。半年内从 <code>gpt-5.4</code> 到 <code>6.3 Astra</code>，不仅让 Atari 全面跃升，还彻底省掉了 MuJoCo 的运行时仿真器。
+    </div>
+
+    <p>
+      <strong>1. Atari Breakout（387 → 507 → 839 → 864 理论满分）与规模化 Atari57/104。</strong>在 LBG 中，<code>gpt-5.4</code> 展现了一条极具代表性的工程排障链条<sup id="cite-1-5"><a href="#ref-1">[1]</a></sup>：第一轮先用 RGB 颜色掩码反扫 128 字节 RAM，确认球、挡板坐标与动作语义（<code>2=右, 3=左</code>）；初始截距预测虽能稳定接球，却卡在 <strong>387 分周期死循环</strong>里不再消砖。查看视频与末尾轨迹后，Agent 诊断出问题并非“接球不准”而是缺乏轨迹扰动，遂加入 <code>steps_since_reward &gt;= 1024</code> 时触发的四相位周期偏移（<code>+12, -12, +6, -6 px</code>），一举升至 <strong>507 分</strong>。随后针对 <code>vy &gt;= 3</code> 的高速低位球缩短前视步数（<code>fast_low_ball_lead_steps = 3</code>），避免挡板过度前视漂移，分数跳升至 <strong>839 分</strong>。最后在过半墙（<code>score &gt;= 432</code>）后加入两处精细保护：临近接球时按 <code>release_ratio = clip(steps_to_paddle / 8, 0, 1)</code> 平滑收回偏移，并对动作延迟做 <code>±2 px</code> 漂移补偿，三局验证稳定拿到 <strong>864/864/864 理论满分</strong>。随后保持控制器不变、仅将 RAM 读取层替换为纯 RGB 图像分割，7 个策略回合（<strong>14,504 环境步迁移预算</strong>）即在纯像素下复现 864 分。
+    </p>
+    <p>
+      在无人值守的 <strong>Atari57 批量测试</strong>（<code>57 游戏 × 2 观测模式 × 3 重复 = 342 条轨迹</code>，2,000 万帧预算）中，<code>gpt-5.4</code> 的 <code>native_obs</code> 仅用 <strong>1M 环境步</strong>就将中位数 HNS 推至 <strong>0.32</strong>（远高于早期 PPO 曲线），9.7M 步达 <strong>0.81</strong>（取各游戏最佳输入模式中位数为 <strong>0.83</strong>，对比 OpenAI Baselines PPO2 的 0.80 与 CleanRL PPO 的 0.98）<sup id="cite-1-6"><a href="#ref-1">[1]</a></sup>。半年后的 BNNC 里，<code>6.3 Astra</code> 一次性为 <code>EnvPool 1.4.0</code> 写出全部 <strong>104 款 Atari</strong> 策略（运行时统一调用 <code>action = policy(obs, step)</code>，每 4 帧看 4 张 84×84 灰度图），在共同测试的 57 款游戏中相对 LBG 批量最佳取得 <strong>53 胜 2 平 2 负</strong>，对 DeepMind <strong>Agent57</strong> 取得 <strong>19 胜 1 平 37 负</strong>；半年前被作者用来论证“规则表达力死穴”的《蒙特祖玛的复仇》（400 分，86 步开环宏动作）更飙升近千倍至均分 <strong>389,348</strong>（每帧原始 RGB 版达 <strong>413,929</strong>）<sup id="cite-2-5"><a href="#ref-2">[2]</a></sup>。
+    </p>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 1｜环境交互样本效率反超 PPO，MuJoCo Ant 靠“CPG + 残差 MPC”实现跃迁</strong>
+        <span class="visual-badge">来源：LBG (2026-05) 原文实验图 · 点击可放大</span>
+      </div>
+      <div class="paper-studio">
+        <div class="paper-shot-pair">
+          <div class="paper-shot" @click="openLightbox('/research/heuristic-learning-weng-jiayi/lbg-atari57-sample-efficiency.png', 'LBG Atari57 中位数 HNS 环境步样本效率曲线', '来源：Learning Beyond Gradients (2026-05)。342 条无人值守 Codex (gpt-5.4) 轨迹 vs OpenRL Benchmark PPO2 与 CleanRL EnvPool PPO，横轴为环境交互步数（对数刻度），纵轴为人类归一化得分 HNS 中位数。')">
+            <img src="/research/heuristic-learning-weng-jiayi/lbg-atari57-sample-efficiency.png" alt="LBG Atari57 中位数 HNS 环境步样本效率曲线">
+            <span class="zoom-hint">点击放大查看原图</span>
+          </div>
+          <div class="paper-shot" @click="openLightbox('/research/heuristic-learning-weng-jiayi/lbg-ant-progression.png', 'LBG MuJoCo Ant 启发式策略迭代曲线', '来源：Learning Beyond Gradients (2026-05)。MuJoCo Ant 从四腿反相 CPG+PD 步态（2,291.9）到热启动残差 MPC（6,146.2）的累计环境步与回合进展曲线。')">
+            <img src="/research/heuristic-learning-weng-jiayi/lbg-ant-progression.png" alt="LBG MuJoCo Ant 启发式策略迭代曲线">
+            <span class="zoom-hint">点击放大查看原图</span>
+          </div>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 前 1M 步的样本效率反转</strong>
+            左图可见纯图像 <code>native_obs</code>（红线）在 1M 步即达 <code>0.32</code> HNS、3M 步逼近 <code>0.7</code>，把从零学表征与信用分配的 PPO2 / CleanRL PPO（蓝/灰虚线）远远甩在身后；但注意横轴未计入 Coding Agent 的 LLM 推理算力。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. 62k 步的表示跃迁拐点</strong>
+            右图 Ant 在前 5 万步内做 CPG 谐波调参平台期停在 <code>3,162</code>；一旦在 6.2 万步切换为“CPG 基础反射 + 本地残差 MPC 规划”，曲线立刻陡升，9.9 万步首破 <code>6,000</code>，10.5 万–10.6 万步达 <code>6,146.2</code>。
+          </div>
+          <div class="note-point" data-kind="warn">
+            <strong>3. 末尾跌落说明回归护栏关键</strong>
+            右图淡蓝色单次试验曲线在 10 万步后出现跌回 <code>1,700</code> 的失稳试错，正是依靠“running best”红线回滚机制才保住了最优策略不被坏补丁覆盖。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p>
+      <strong>2. MuJoCo 连续控制与 365 字节宇树灵巧手转笔。</strong>在 LBG 中，<code>gpt-5.4</code> 在没有被提示算法名的情况下，自主为 Ant 写出了左右反相正弦 <strong>CPG + PD 控制器</strong>（5,000 步达 2,291.9），加偏航反馈与二/三阶谐波至 3,162.0，随后停掉无收益的宽参数搜索，转为<strong>热启动残差 MPC</strong>（每步在本地模型采样 <code>48</code> 条、视窗 <code>8</code> 的平滑残差动作 <code>r[1:] = 0.6*r[1:] + 0.4*r[:-1]</code>，叠加速度自适应支撑期与终端速度代价），5 局均值达 <strong>6,005.5</strong>；HalfCheetah 则靠 <code>staged-tree MPC</code> 拿 <strong>11,836.7</strong>。而到了 BNNC，<code>6.3 Astra</code> <strong>彻底移除了运行时额外仿真器</strong>，仅靠观测姿态和速度，HalfCheetah 在同样 5 起点升至 <strong>14,921</strong>（256 起点均分 14,720），Ant 256 起点均分升至 <strong>6,573</strong>（超过 SAC 的 5,829）；全部 11 项 MuJoCo-v5（每项同测 256 起点，共 <strong>2,816 局</strong>）对 Minari 神经网络基线取得 <strong>7 胜 1 平 3 负</strong><sup id="cite-2-6"><a href="#ref-2">[2]</a></sup>。
+    </p>
+    <p>
+      2026 年 12 月 28 日博客补充的<strong>宇树（Unitree）灵巧手接笔转笔</strong>实验则把极简压缩推到了极致<sup id="cite-2-7"><a href="#ref-2">[2]</a></sup><sup id="cite-5-3"><a href="#ref-5">[5]</a></sup>。在无人类示范、无原仓库奖励函数的情况下，<code>6.3 Astra</code> 产出的完整策略 <code>unitree/365b.py</code> 只有 <strong>365 字节</strong>——它将 <strong>8 个手部姿态 × 22 个关节角 = 176 个浮点控制量</strong>量化编码进一段单字符 ASCII/Latin-1 字符串 <code>((ord(c)+26)%226-127)*0.014</code>，仅在释放瞬间根据落笔高度 <code>e[2]</code> 与姿态复数相位 <code>(e[3]+1j*e[4])**1e-6</code> 算出切入相位，此后每 <strong>120 ms</strong> 开环循环切换姿态。在 1,024 次随机高度/角度落笔（接住、悬空转满 60 秒且有效旋转 ≥10 圈）中，365B 代码通过 <strong>913 次（89.2%）</strong>，而宇树参考选择器 + 神经网络仅通过 <strong>71 次（6.9%）</strong>；笔加粗 10%（16 mm → 17.6 mm）时零样本仍保持 <strong>84.9%</strong>（869/1024），喂入 8 秒旧轨迹后仅花 <strong>1.3 秒</strong>重算握姿即恢复至 <strong>90.1%</strong>（923/1024）。
+    </p>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-control" tabindex="0">
+        <table>
+          <caption id="tbl-control">
+            表 2｜Atari 代表性游戏（DQN 7 款 + 蒙特祖玛）与 MuJoCo-v5 核心任务正面对照
+            <span>数据直接核对自 BNNC 表 1–2<sup id="cite-2-8"><a href="#ref-2">[2]</a></sup>；Atari 三列开局口径差异详见文末折叠说明</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">环境任务</th>
+              <th scope="col">LBG（gpt-5.4）</th>
+              <th scope="col">NN 基线（Agent57 / Minari）</th>
+              <th scope="col" class="bar-cell">HL（6.3 Astra）</th>
+              <th scope="col">相对 NN</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Breakout（理论满分 864）</th>
+              <td>435（批量最佳）</td>
+              <td>790.40</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">864</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div></td>
+              <td><span class="delta-tag">满分 +73.6</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Pong（满分 21）</th>
+              <td>21</td>
+              <td>20.67</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">21</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div></td>
+              <td><span class="delta-tag">满分 +0.33</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Enduro</th>
+              <td>138</td>
+              <td>2,367.71</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">2,372</span><div class="bar-track"><div class="bar-fill" style="width:92%"></div></div></div></td>
+              <td><span class="delta-tag">微胜 +4.3</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Space Invaders</th>
+              <td>2,270</td>
+              <td>48,680.86</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">70,345</span><div class="bar-track"><div class="bar-fill" style="width:88%"></div></div></div></td>
+              <td><span class="delta-tag">+44.5%</span></td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">Montezuma’s Revenge</th>
+              <td>400</td>
+              <td>9,352.01</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">389,348</span><div class="bar-track"><div class="bar-fill amber" style="width:100%"></div></div></div></td>
+              <td><span class="delta-tag">41.6× NN</span></td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">Beam Rider / Q*bert / Seaquest</th>
+              <td>4,834 / 29,525 / 760</td>
+              <td>300,510 / 580,328 / 999,998</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">122k / 147k / 632k</span><div class="bar-track"><div class="bar-fill danger" style="width:46%"></div></div></div></td>
+              <td><span class="delta-tag neg">仍逊 Agent57</span></td>
+            </tr>
+            <tr>
+              <th scope="row">MuJoCo Ant-v5（256 起点）</th>
+              <td>6,006（MPC）</td>
+              <td>SAC 5,829</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">6,573</span><div class="bar-track"><div class="bar-fill" style="width:82%"></div></div></div></td>
+              <td><span class="delta-tag">+12.8%</span></td>
+            </tr>
+            <tr>
+              <th scope="row">MuJoCo Walker2d-v5 / Swimmer-v5</th>
+              <td>—</td>
+              <td>SAC 6,956 / 316.08</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">7,406 / 379.0</span><div class="bar-track"><div class="bar-fill" style="width:86%"></div></div></div></td>
+              <td><span class="delta-tag">+6.5% / +19.9%</span></td>
+            </tr>
+            <tr>
+              <th scope="row">MuJoCo HalfCheetah-v5（256 起点）</th>
+              <td>11,837（MPC）</td>
+              <td>TQC 17,634</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">14,720</span><div class="bar-track"><div class="bar-fill indigo" style="width:74%"></div></div></div></td>
+              <td><span class="delta-tag neg">−16.5%</span></td>
+            </tr>
+            <tr>
+              <th scope="row">MuJoCo Humanoid-v5 / Hopper-v5</th>
+              <td>—</td>
+              <td>TQC 10,370 / SAC 4,108</td>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">9,717 / 3,794</span><div class="bar-track"><div class="bar-fill indigo" style="width:78%"></div></div></div></td>
+              <td><span class="delta-tag neg">−6.3% / −7.6%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="document-section" id="sec-vision" aria-labelledby="h-vision">
+    <h2 id="h-vision" tabindex="-1">三、视觉感知破壁：无神经网络、无梯度下降如何在 ImageNet 拿到 66.0%？ <a class="header-anchor" href="#h-vision" aria-label="章节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>零提示算法路线的 <code>6.2 Astra</code> 与 <code>6.3 Astra</code> 不约而同复活了 2012 年惜败给 AlexNet 的亚军路线——<strong>Fisher Vector</strong>，再结合各向异性分块 Cholesky 闭式岭回归、1/2-bit 权重压缩与<strong>Top-25 伴随类二次条件密度比复查</strong>，在全程零神经网络与零梯度下降下把 ImageNet-1K 推至 <strong>66.0% Top-1</strong>。
+    </div>
+
+    <p>
+      两场独立会话从零开始、硬约束禁止神经网络、禁止预训练特征、禁止梯度下降（训练与推理皆然），结果双双收敛到 <strong>Fisher Vector + 岭回归（Ridge Regression）</strong>。随后翁家翌对 <code>6.3</code> 早期版本跑了两轮锦标赛式进化搜索：每轮开启 4 个独立会话，在 <code>16,000</code> 张 dev 图上按 Top-1 择优（第 1 轮 <code>Z</code> 胜出，第 2 轮 <code>U</code> 胜出），最终释放预留的 20,000 张训练图、在全量 <strong>1,281,167 张</strong>训练图上重拟合，拿到官方验证集 <strong>66.0% Top-1 / 83.9% Top-5</strong>（32,997 / 41,948 命中）<sup id="cite-2-9"><a href="#ref-2">[2]</a></sup>。
+    </p>
+    <p>
+      直接核查开源推理脚本 <code>imagenet/6.3/model/model.py</code>（仅 237 行）与冻结配方 <code>freeze.md</code><sup id="cite-3-2"><a href="#ref-3">[3]</a></sup>，整条链路没有任何黑盒魔法，由四个严密耦合的统计模块构成：
+    </p>
+
+    <div class="visual-card" id="fig-svg-imagenet">
+      <div class="visual-card-header">
+        <strong>图 2｜237 行推理代码解剖：6.3 Astra ImageNet-1K 66.0% 分类器的数据流与压缩账</strong>
+        <span class="visual-badge">核对自 imagenet/6.3/model/model.py &amp; freeze.md</span>
+      </div>
+      <div class="visual-body">
+        <svg viewBox="0 0 860 278" role="img" aria-labelledby="svg2-title">
+          <title id="svg2-title">6.3 Astra ImageNet-1K 无神经网络分类器五阶段流水线</title>
+          <defs>
+            <marker id="arr-v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1b6b66"/>
+            </marker>
+          </defs>
+
+          <!-- Stage 1 -->
+          <rect x="16" y="28" width="144" height="148" rx="8" fill="#f3faf9" stroke="#8fc4bf" stroke-width="1.3"/>
+          <text x="88" y="49" text-anchor="middle" fill="#124e4a" font-size="11.5" font-weight="700">1. 九尺度局部描述</text>
+          <text x="88" y="70" text-anchor="middle" fill="#182635" font-size="10.5">短边 480→384→288</text>
+          <text x="88" y="85" text-anchor="middle" fill="#182635" font-size="10.5">→204→144→102→72</text>
+          <text x="88" y="100" text-anchor="middle" fill="#182635" font-size="10.5">→51→36（格距 3）</text>
+          <line x1="30" y1="112" x2="146" y2="112" stroke="#c5e1dd"/>
+          <text x="88" y="129" text-anchor="middle" fill="#4a5e73" font-size="10">近邻/宽邻梯度 PCA</text>
+          <text x="88" y="143" text-anchor="middle" fill="#4a5e73" font-size="10">62 + 40 维</text>
+          <text x="88" y="159" text-anchor="middle" fill="#4a5e73" font-size="10">颜色/几何 18 维 + 镜像</text>
+
+          <line x1="160" y1="102" x2="180" y2="102" stroke="#1b6b66" stroke-width="1.8" marker-end="url(#arr-v)"/>
+
+          <!-- Stage 2 -->
+          <rect x="184" y="28" width="144" height="148" rx="8" fill="#f3faf9" stroke="#8fc4bf" stroke-width="1.3"/>
+          <text x="256" y="49" text-anchor="middle" fill="#124e4a" font-size="11.5" font-weight="700">2. GMM Fisher 编码</text>
+          <text x="256" y="72" text-anchor="middle" fill="#182635" font-size="10.5" font-weight="700">992 对角高斯分量</text>
+          <text x="256" y="88" text-anchor="middle" fill="#4a5e73" font-size="10">9 Lloyd + 15 EM</text>
+          <text x="256" y="102" text-anchor="middle" fill="#4a5e73" font-size="10">温度 1.60 · 方差≥0.14</text>
+          <line x1="198" y1="112" x2="314" y2="112" stroke="#c5e1dd"/>
+          <text x="256" y="129" text-anchor="middle" fill="#182635" font-size="10.5">质量 + 1阶 + 2阶残差</text>
+          <text x="256" y="145" text-anchor="middle" fill="#124e4a" font-size="10.5" font-weight="700">992 × 241 = 239,072 维</text>
+          <text x="256" y="161" text-anchor="middle" fill="#4a5e73" font-size="10">带符号开方 → int8 量化</text>
+
+          <line x1="328" y1="102" x2="348" y2="102" stroke="#1b6b66" stroke-width="1.8" marker-end="url(#arr-v)"/>
+
+          <!-- Stage 3 -->
+          <rect x="352" y="28" width="160" height="148" rx="8" fill="#eaf0fa" stroke="#9cb4de" stroke-width="1.3"/>
+          <text x="432" y="49" text-anchor="middle" fill="#2e4f8a" font-size="11.5" font-weight="700">3. 闭式岭回归主分类</text>
+          <text x="432" y="72" text-anchor="middle" fill="#182635" font-size="10.5" font-weight="700">分块 Cholesky 直接求解</text>
+          <text x="432" y="88" text-anchor="middle" fill="#4a5e73" font-size="10">自适应坐标正则 d_j</text>
+          <text x="432" y="102" text-anchor="middle" fill="#4a5e73" font-size="10">困难负例加权 (18 / 7)</text>
+          <line x1="366" y1="112" x2="498" y2="112" stroke="#b9cbe8"/>
+          <text x="432" y="129" text-anchor="middle" fill="#2e4f8a" font-size="10.5" font-weight="700">极致 1/2-bit 权重压缩</text>
+          <text x="432" y="145" text-anchor="middle" fill="#4a5e73" font-size="10">64 坐标 1-bit + 177 坐标 2-bit</text>
+          <text x="432" y="161" text-anchor="middle" fill="#4a5e73" font-size="10">三角因子误差反向传播</text>
+
+          <line x1="512" y1="102" x2="532" y2="102" stroke="#1b6b66" stroke-width="1.8" marker-end="url(#arr-v)"/>
+
+          <!-- Stage 4 -->
+          <rect x="536" y="28" width="166" height="148" rx="8" fill="#fdf3e4" stroke="#e7b877" stroke-width="1.4"/>
+          <text x="619" y="49" text-anchor="middle" fill="#8b4a0b" font-size="11.5" font-weight="700">4. Top-25 二次复查</text>
+          <text x="619" y="72" text-anchor="middle" fill="#182635" font-size="10.5">减 0.5×对数相对误报率</text>
+          <text x="619" y="88" text-anchor="middle" fill="#8b4a0b" font-size="10.2" font-weight="700">仅对前 25 类查 512 伴随类</text>
+          <text x="619" y="103" text-anchor="middle" fill="#4a5e73" font-size="9.8">例：波斯猫→兔/博美/京巴/仓鼠</text>
+          <line x1="550" y1="112" x2="688" y2="112" stroke="#ecd1a6"/>
+          <text x="619" y="129" text-anchor="middle" fill="#182635" font-size="10.5">真类 vs 误报前四负组</text>
+          <text x="619" y="145" text-anchor="middle" fill="#4a5e73" font-size="10">32 阶二次对数密度比 (4-bit)</text>
+          <text x="619" y="161" text-anchor="middle" fill="#4a5e73" font-size="10">系数 0.25 · 截断 [−10, 10]</text>
+
+          <line x1="702" y1="102" x2="722" y2="102" stroke="#1b6b66" stroke-width="1.8" marker-end="url(#arr-v)"/>
+
+          <!-- Stage 5 -->
+          <rect x="726" y="48" width="118" height="108" rx="8" fill="#1b6b66"/>
+          <text x="785" y="76" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">Top-5 输出</text>
+          <text x="785" y="99" text-anchor="middle" fill="#d9f0ee" font-size="11.5" font-weight="700">66.0% Top-1</text>
+          <text x="785" y="117" text-anchor="middle" fill="#d9f0ee" font-size="11">83.9% Top-5</text>
+          <text x="785" y="140" text-anchor="middle" fill="#ffffff" font-size="10">从全部 1,000 类重选</text>
+
+          <!-- Bottom footprint bar -->
+          <rect x="16" y="196" width="828" height="66" rx="8" fill="#fbfaf7" stroke="#d5cfc4"/>
+          <text x="34" y="218" fill="#182635" font-size="12" font-weight="700">部署账单正面对照（权重文件体积 MiB · H200 单图端到端 P95 延迟）</text>
+          <text x="34" y="238" fill="#4a5e73" font-size="11" font-family="JetBrains Mono, Consolas, monospace">AlexNet (56.5%):  233.09 MiB  |  17.38 ms</text>
+          <text x="34" y="253" fill="#124e4a" font-size="11" font-family="JetBrains Mono, Consolas, monospace" font-weight="700">HL 6.3  (66.0%):   62.18 MiB  |  20.77 ms  (仅为 AlexNet 体积的 26.7%)</text>
+          <text x="488" y="238" fill="#2e4f8a" font-size="11" font-family="JetBrains Mono, Consolas, monospace">ResNet-18 (69.8%): 44.66 MiB  |  20.98 ms</text>
+          <text x="488" y="253" fill="#8b4a0b" font-size="11" font-family="JetBrains Mono, Consolas, monospace">HL 6.2    (59.3%): 62.28 MiB  |  21.54 ms</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="math-block" data-tex="\mathbf{W} = (\mathbf{X}^\top \mathbf{X} + \mathbf{D})^{-1} \mathbf{X}^\top \mathbf{Y}, \qquad d_j = 8 \cdot \operatorname{clip}\!\left(\frac{r_j}{\operatorname{median}(r)},\, 0.3,\, 5\right)^{-0.75}"></div>
+    <p>
+      上式为 <code>6.3 Astra</code> 摒弃 SGD 改用的<strong>自适应各向异性闭式岭回归</strong>：对 <code>1,281,167</code> 张训练图的 239,072 维 Fisher 特征计算充分统计量，按坐标的类间方差占比 <code>r<sub>j</sub></code> 自动调节正则惩罚 <code>d<sub>j</sub></code>（信息量越高的维度惩罚越轻），再用<strong>分块 Cholesky</strong> 直接求解，并对难分正例与最强错误负例（第 1–2 名权重 18、第 3–8 名权重 7）加权及校正杠杆自影响。最令人拍案叫绝的是第四步的<strong>跨类条件对数密度比复查</strong>——当“波斯猫”挤进原始前 25 名时，程序先提取它在训练集里均值最高的 512 个伴随类别（排前四的竟是<strong>安哥拉兔、博美犬、京巴犬、仓鼠</strong>），然后利用 32 阶二次高斯协方差模型判断共现模式：<strong>如果兔子和博美同时高分，说明符合真实波斯猫的毛茸纹理特征，给予加分；如果只有兔子单高，则大概率是误报，予以压低。</strong>
+    </p>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 2｜ImageNet 复查管线示意与 CIFAR-100 字节极限帕累托曲线</strong>
+        <span class="visual-badge">来源：BNNC (2026-12) 原文与仓库 · 点击可放大</span>
+      </div>
+      <div class="paper-studio">
+        <div class="paper-shot-pair">
+          <div class="paper-shot" @click="openLightbox('/research/heuristic-learning-weng-jiayi/bnnc-imagenet-fisher-pipeline.png', 'BNNC ImageNet 9 尺度 Fisher Vector 与 Top-25 复查示意图', '来源：Beating Neural Nets with Code (2026-12)。猫图缩放 9 个尺寸汇总 Fisher Vector，ridge 给出 1,000 类主分后，前 25 名各自参考 512 个相关类的分数复查调分。')">
+            <img src="/research/heuristic-learning-weng-jiayi/bnnc-imagenet-fisher-pipeline.png" alt="BNNC ImageNet 9 尺度 Fisher Vector 与 Top-25 复查示意图">
+            <span class="zoom-hint">点击放大查看原图</span>
+          </div>
+          <div class="paper-shot" @click="openLightbox('/research/heuristic-learning-weng-jiayi/bnnc-cifar100-bytes-vs-acc.png', 'CIFAR-100 无依赖启发式分类器与经典神经网络体积准确率对照', '来源：Beating Neural Nets with Code 仓库 cifar100/no-imports/results/published.png。1.62 MB 纯规则分类器达 72.07%，介于 ResNet-20 (69.06%) 与 ResNet-164 (75.67%) 之间。')">
+            <img src="/research/heuristic-learning-weng-jiayi/bnnc-cifar100-bytes-vs-acc.png" alt="CIFAR-100 无依赖启发式分类器与经典神经网络体积准确率对照">
+            <span class="zoom-hint">点击放大查看原图</span>
+          </div>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. ImageNet 精妙在“二次复查”</strong>
+            左图概括了超越传统 2012 年 Fisher Vector 的关键：一阶段线性岭回归只看局部纹理和，二阶段利用类别得分相关性做“上下文交叉验真”。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. 1.62 MB 无依赖打赢 ResNet-20</strong>
+            右图展示 CIFAR-100 严苛实验（零 <code>import</code>、无 KRR、不存原图）：<strong>1,624,148 字节</strong>的 C 语言规则分类器（<code>rules.c</code>）测得 <strong>72.07%</strong>，反超 ResNet-20 的 69.06%；存训练图版 79.93 MB 更达 <strong>79.66%</strong>。
+          </div>
+          <div class="note-point">
+            <strong>3. 760 字节的训练配方彩蛋</strong>
+            若允许调用 PyTorch 运行时拟合 4×4 图块核岭回归（KRR），仓库里的 <code>compact/75.py</code> 完整脚本仅 <strong>760 字节</strong>，测试集命中 <strong>7,554 / 10,000（75.54%）</strong><sup id="cite-5-4"><a href="#ref-5">[5]</a></sup>。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-vision" tabindex="0">
+        <table>
+          <caption id="tbl-vision">
+            表 3｜ImageNet-1K 基准对照与 4 项扩展视觉任务（同数据从头训练）
+            <span>核对自 BNNC 表 3–4<sup id="cite-2-10"><a href="#ref-2">[2]</a></sup>；HL 统计全部部署文件，NN 基准取 TorchVision V1 / 同数据 CNN</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">任务 / 模型</th>
+              <th scope="col" class="bar-cell">核心指标</th>
+              <th scope="col">次要指标 / 体积</th>
+              <th scope="col">延迟 / 结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">ImageNet · AlexNet (NN)</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">56.5%</span><div class="bar-track"><div class="bar-fill danger" style="width:70%"></div></div></div></td>
+              <td>Top-5: 79.1% · 233.09 MiB</td>
+              <td>17.38 ms (H200 P95)</td>
+            </tr>
+            <tr>
+              <th scope="row">ImageNet · HL (6.2 Astra)</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">59.3%</span><div class="bar-track"><div class="bar-fill indigo" style="width:78%"></div></div></div></td>
+              <td>Top-5: 79.5% · 62.28 MiB</td>
+              <td>21.54 ms · 已超 AlexNet</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">ImageNet · HL (6.3 Astra)</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">66.0%</span><div class="bar-track"><div class="bar-fill" style="width:91%"></div></div></div><span class="delta-tag">+9.5 pp vs AlexNet</span></td>
+              <td>Top-5: 83.9% · <strong>62.18 MiB</strong></td>
+              <td><strong>20.77 ms</strong> · 追平 ResNet-18 耗时</td>
+            </tr>
+            <tr>
+              <th scope="row">ImageNet · ResNet-18 (NN)</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">69.8%</span><div class="bar-track"><div class="bar-fill amber" style="width:98%"></div></div></div></td>
+              <td>Top-5: 89.1% · 44.66 MiB</td>
+              <td>20.98 ms (H200 P95)</td>
+            </tr>
+            <tr>
+              <th scope="row">Fashion-MNIST（分类 ↑）</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">93.61%</span><div class="bar-track"><div class="bar-fill" style="width:94%"></div></div></div></td>
+              <td>CNN 基准：94.77%</td>
+              <td>差距仅 −1.16 pp</td>
+            </tr>
+            <tr>
+              <th scope="row">Omniglot 20-way 1-shot（↑）</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">90.00%</span><div class="bar-track"><div class="bar-fill" style="width:90%"></div></div></div></td>
+              <td>CNN 基准：93.25%</td>
+              <td>差距 −3.25 pp</td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">CamVid 街景分割 mIoU（↑）</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">45.1</span><div class="bar-track"><div class="bar-fill danger" style="width:60%"></div></div></div></td>
+              <td>CNN 基准：55.2</td>
+              <td><span class="delta-tag neg">密集预测弱 −10.1</span></td>
+            </tr>
+            <tr class="row-warn">
+              <th scope="row">NYU Depth V2 RMSE 米（↓）</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">0.83 m</span><div class="bar-track"><div class="bar-fill danger" style="width:62%"></div></div></div></td>
+              <td>CNN 基准：0.71 m</td>
+              <td><span class="delta-tag neg">弱 +0.12 m</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="document-section" id="sec-go" aria-labelledby="h-go">
+    <h2 id="h-go" tabindex="-1">四、19×19 围棋自博弈实验：仅凭每轮 3 个胜率数字，2,000 行 C++ 如何反超大模型老师 368 Elo？ <a class="header-anchor" href="#h-go" aria-label="章节链接">&#8203;</a></h2>
+    <div class="thesis-banner">
+      <strong>核心判断：</strong>围棋实验最直观地演示了 HL 的<strong>“算力编译效应”</strong>——把 <code>6.3 Astra</code> 的 Token 直接花在每步选点上，下 32 盘耗时两天对 Pachi 仅赢 <strong>18.75%</strong>（923 Elo）；把同样的模型拿去迭代一套 2,000 行 C++ 搜索代码，终版程序<strong>运行时零 Token</strong>，对 Pachi 盲测 512 盘胜率飙升至 <strong>75.0%（1,291 Elo）</strong>。
+    </div>
+
+    <p>
+      这一实验的隔离条件极其严苛。核查仓库中的 <code>prompts/go/skill.md</code>（全文仅 60 个汉字）<sup id="cite-4-2"><a href="#ref-4">[4]</a></sup>：“<em>只用本目录和本会话。禁神经网络、梯度法和外部资料。拟合只用自己的自弈。外部反馈仅限每轮对每位对手的总胜率。棋手须通用。</em>” 每轮结束，候选程序与 <strong>Pachi 500</strong>（无 DCNN）、<strong>GNU Go 10</strong> 和 <strong>KataGo S65M（限制 1 visit）</strong>各下 32 盘（16 对执黑执白配对种子），Agent <strong>看不到这 96 盘外部棋局的任何一手落子，只能拿到三个胜率标量</strong>，据此回头审视自弈棋谱、改写 C++ 代码并决定是否晋级。
+    </p>
+    <p>
+      从开源源码 <code>go/6.3/selected/solution.h</code>（1,885 行，含 <code>main.cc</code>、<code>board.h</code> 等全套约 2,000 行 C++17）可以看到<code>6.3 Astra</code> 是如何“去神经网络化”复刻 AlphaGo Zero 骨架的<sup id="cite-4-3"><a href="#ref-4">[4]</a></sup>：
+    </p>
+    <ul>
+      <li><strong>搜索骨架（PUCT + 经典围棋战术）</strong>：每步预算上限 <code>3,072 visits</code>（<code>cpuct = 0.48</code>），融合围棋经典的 <strong>RAVE / AMAF</strong>（<code>amafSlope = 0.85, raveWeight = 1.0</code>）、子树复用，以及显式战术紧急度——包括征子深度（<code>ladderDepth = 2</code>）、打吃/救子（<code>saveProb = 99, capProb = 97</code>）与破眼点（<code>nakade = 85</code>）。</li>
+      <li><strong>用模式表与决策树替代 Policy / Value 网络</strong>：先验落子概率来自多半径局部棋形表（<code>radius = 4</code>）与上一手局部应对统计；局面估值通过轻量快速双边走子模拟（Playout continuations）加上<strong>领地归属决策树与统计表</strong>估算中国规则净胜目数（贴 7.5 目），全部拟合结果压缩进一份 <strong>34.9 MiB</strong> 的 <code>policy.bin</code>。</li>
+      <li><strong>把深度搜索“编译”为条件反射</strong>：<code>6.3</code> 棋手累计进行 <strong>36,000 盘自弈</strong>（终版首次出现于第 227 轮，最终从自弈统计中拟合出参数文件）。某棋形下原本先验分很低的妙手，一旦经过 MCTS 反复搜出高访问量并最终赢棋，拟合步骤就会抬高该棋形在模式表里的分数——<strong>上轮费劲算出来的棋，下轮变成零搜索直觉。</strong></li>
+    </ul>
+
+    <div class="visual-card">
+      <div class="visual-card-header">
+        <strong>原图精读 3｜300 轮黑盒自弈演化：6.3 Astra 终版甩开 6.2 Astra 近 400 Elo</strong>
+        <span class="visual-badge">来源：BNNC (2026-12) 原文实验图 · 点击可放大</span>
+      </div>
+      <div class="paper-studio">
+        <div class="paper-shot-pair">
+          <div class="paper-shot" @click="openLightbox('/research/heuristic-learning-weng-jiayi/bnnc-go-winrate-300iter.png', '19x19 围棋 300 轮迭代对 Pachi 500 胜率曲线', '来源：Beating Neural Nets with Code (2026-12)。蓝线为 6.3 Astra 编写的 C++ 棋手，橙线为 6.2 Astra 编写的棋手，紫红虚线为 6.3 Astra 裸下（6/32 = 18.75%）。')">
+            <img src="/research/heuristic-learning-weng-jiayi/bnnc-go-winrate-300iter.png" alt="19x19 围棋 300 轮迭代对 Pachi 500 胜率曲线">
+            <span class="zoom-hint">点击放大查看原图</span>
+          </div>
+          <div class="paper-shot" @click="openLightbox('/research/heuristic-learning-weng-jiayi/bnnc-go-elo-300iter.png', '19x19 围棋 300 轮迭代 Elo 估计曲线', '来源：Beating Neural Nets with Code (2026-12)。以 Leela Zero #43 (1,418) 与 #57 (1,837) 标定 Pachi (1,216)、GNU Go (1,163)、KataGo S65M (1,612)，曲线为最近 10 轮滑窗估值，图例为终版独立测试估值。')">
+            <img src="/research/heuristic-learning-weng-jiayi/bnnc-go-elo-300iter.png" alt="19x19 围棋 300 轮迭代 Elo 估计曲线">
+            <span class="zoom-hint">点击放大查看原图</span>
+          </div>
+        </div>
+        <div class="studio-notes-row">
+          <div class="note-point">
+            <strong>1. 从 0.2% 到 75.0% 的陡峭爬坡</strong>
+            <code>6.3 Astra</code> 首版程序（第 0 轮）对 Pachi 仅赢 <code>1/512</code>（0.2%），但在前 100 轮内就迅速突破 50%，约第 227 轮达到平台并在 512 盘盲测中稳定录得 <strong>75.0%（384/512）</strong>。
+          </div>
+          <div class="note-point" data-kind="amber">
+            <strong>2. 代际模型差异极其悬殊</strong>
+            完全相同的 Prompt、相同的 300 轮迭代与自弈规则，<code>6.2 Astra</code>（橙线）始终徘徊在 <code>15%</code> 左右（终版仅停在 890 Elo，未赢过 <code>6.3</code> 裸下 923 Elo），说明 HL 的上限高度依赖背后 Coding Agent 的架构与统计推理能力。
+          </div>
+          <div class="note-point">
+            <strong>3. 跨对手独立测试同样成立</strong>
+            独立对阵未参与调参选型的 Leela Zero #43 与 #57 时，<code>6.3</code> 终版甚至拿下了 <strong>21/64</strong> 与 <strong>10/64</strong>（合计估计 <strong>1,364 Elo</strong>），进一步排除了针对三个反馈对手过拟合的可能。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll" role="region" aria-labelledby="tbl-go" tabindex="0">
+        <table>
+          <caption id="tbl-go">
+            表 4｜19×19 围棋独立盲测总表（前 3 引擎各 512 盘；Leela Zero 各 64 盘）
+            <span>核对自 BNNC 表 5 与表 10<sup id="cite-2-11"><a href="#ref-2">[2]</a></sup></span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">棋手版本</th>
+              <th scope="col" class="bar-cell">Pachi 500 (~1,216)</th>
+              <th scope="col">GNU Go 10 (~1,163)</th>
+              <th scope="col">KataGo S65M 1-visit (~1,612)</th>
+              <th scope="col">LZ #43 / #57</th>
+              <th scope="col">估算 Elo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">6.3 Astra 裸下（每步调 API）</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">18.8%</span><div class="bar-track"><div class="bar-fill indigo" style="width:25%"></div></div></div></td>
+              <td>18.8%（6/32）</td>
+              <td>0%（0/32）</td>
+              <td>—</td>
+              <td>~923</td>
+            </tr>
+            <tr>
+              <th scope="row">6.2 Astra · 首版 → 终版</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">15.6%</span><div class="bar-track"><div class="bar-fill danger" style="width:21%"></div></div></div></td>
+              <td>0% → 15.8%（81/512）</td>
+              <td>0% → 0.6%（3/512）</td>
+              <td>2/64 · 3/64</td>
+              <td>890 / 972 (LZ)</td>
+            </tr>
+            <tr class="row-highlight">
+              <th scope="row">6.3 Astra · 首版 → 终版</th>
+              <td class="bar-cell"><div class="bar-wrap"><span class="bar-val">75.0%</span><div class="bar-track"><div class="bar-fill" style="width:94%"></div></div></div><span class="delta-tag">384/512</span></td>
+              <td>0.6% → <strong>54.5%</strong>（279/512）</td>
+              <td>0.2% → <strong>12.5%</strong>（64/512）</td>
+              <td><strong>21/64 · 10/64</strong></td>
+              <td><strong>1,291 / 1,364 (LZ)</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="document-section" id="sec-limits" aria-labelledby="h-limits">
+    <h2 id="h-limits" tabindex="-1">五、冷静审视：脆弱性边界、评测争议与工程选型 <a class="header-anchor" href="#h-limits" aria-label="章节链接">&#8203;</a></h2>
+    <div class="thesis-banner" data-tone="caution">
+      <strong>核心判断：</strong>HL 远未宣告深度学习退场——翁家翌自己在附录与 <code>EnvPool</code> 信源披露里坦陈了<strong>随机扰动暴跌、单像素数值蝴蝶效应、开发期先验渗入、以及总算力账单未折算</strong>四大硬边界。看清这些边界，才能知道今天该把 HL 用在哪里。
+    </div>
+
+    <ul>
+      <li><strong>随机扰动脆弱性（Sticky Actions 暴跌 96%）：</strong>BNNC 的 Atari 主表关闭了 <code>sticky actions</code>；一旦按 ALE 社区标准开启 <strong>25% 随机动作粘滞</strong>（40 万帧上限），《蒙特祖玛的复仇》灰度版均分立即从 <strong>389,348 跌至 15,973</strong><sup id="cite-2-12"><a href="#ref-2">[2]</a></sup>。这证明部分高分路线仍高度依赖确定性时序对齐，抗随机滑移的闭环恢复能力明显弱于端到端鲁棒 RL。</li>
+      <li><strong>硬阈值触发的跨平台单像素蝴蝶效应：</strong>程序代码里的离散 <code>if</code> 分支极易放大浮点舍入差异。在 Seaquest 零等待开局的第 <strong>9,544 帧</strong>，潜艇边缘某像素缩放后灰度恰为 <code>161.5</code>：Linux x86-64 OpenCV 舍入为 <code>161</code>（误把敌艇认作己艇，反而多拿 <strong>45,270 分</strong>至 615,070），macOS arm64 舍入为 <code>162</code>（得 569,800）；Centipede 亦因 OpenBLAS 内核差异从 91,188 变为 94,979，MuJoCo Ant 在开/关 AVX-512 下均值相差 26.3 分<sup id="cite-2-13"><a href="#ref-2">[2]</a></sup>。</li>
+      <li><strong>开发期先验渗入与“总 FLOPs 账单”未折算：</strong><code>EnvPool v1.4.0</code> 的 <code>atari_sources.md</code> 非常诚实地披露：部分 Atari 策略在开发期曾查阅人类通关攻略（如 Pitfall、Private Eye、H.E.R.O. 矿道图）、旧测试提示（Montezuma 献祭换钥匙捷径）或模拟器内部信息，部分开局种子也参与了调参（类似 HumanoidStandup 部分起点用于选型）<sup id="cite-6-2"><a href="#ref-6">[6]</a></sup>。同时，HL 曲线只统计“环境交互步数”，<strong>没有把 Coding Agent 思考、读日志与看视频消耗的庞大 LLM Token 折算进总算力</strong>——本质上是借用了预训练好之大模型 Agent 的测试时搜索算力。</li>
+      <li><strong>高维稠密语义与开放世界泛化缺口：</strong>在 CamVid 未见街景视频语义分割（<code>−10.1 mIoU</code>）与 NYU Depth V2 单目深度估计（<code>+0.12 m RMSE</code>）上，Fisher Vector 局部统计特征与端到端 CNN 仍有代差；且现有全部实验仍局限在规则闭合、模拟器可零成本无限重跑的沙盒中。</li>
+    </ul>
+
+    <div class="ab-grid">
+      <div class="ab-card">
+        <h4><span>HL 极具杀伤力的场景</span><span class="pill-good">优先采用</span></h4>
+        <p>状态低维或几何规律清晰、可构建低成本仿真器/确定性回归测试、要求<strong>极低部署体积与毫秒级延迟（零 Token）</strong>、或业务规则频繁变更需避免灾难性遗忘与支持审计回滚的闭环系统。</p>
+      </div>
+      <div class="ab-card">
+        <h4><span>仍须坚持神经网络的场景</span><span class="pill-bad">暂勿替代</span></h4>
+        <p>高维开放世界语义理解、像素级密集预测（分割/深度/重建）、高度非平稳且充满随机滑移的真实物理交互，以及尚无法用廉价单元测试或模拟器定义“客观好坏反馈”的开放生成任务。</p>
+      </div>
+    </div>
+
+    <div class="decision-widget" aria-label="启发式学习工程选型交互速查">
+      <div class="decision-tabs" role="tablist">
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'a' ? 'true' : 'false'" @click="activeTab = 'a'" type="button">
+          <strong>场景 A · 极端端侧与确定性闭环</strong>
+          嵌入式控制 / CI 冒烟 / 零 Token 反射
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'b' ? 'true' : 'false'" @click="activeTab = 'b'" type="button">
+          <strong>场景 B · 在线演进与防遗忘系统</strong>
+          机器人护栏 / 风控调度 / 持续学习
+        </button>
+        <button class="decision-tab" role="tab" :aria-selected="activeTab === 'c' ? 'true' : 'false'" @click="activeTab = 'c'" type="button">
+          <strong>场景 C · 高维开放感知与基础底座</strong>
+          多模态理解 / 稠密视觉预测 / 基座
+        </button>
+      </div>
+
+      <div v-show="activeTab === 'a'" class="decision-panel" role="tabpanel">
+        <div class="dp-box">
+          <span class="kicker">首选路线</span>
+          <strong>纯代码 HL 闭环（零 NN）</strong><br>
+          给 Coding Agent 提供动作探针、环境日志与自动评测脚本，生成可离线编译的 C++/Python 规则、CPG 或紧凑查找表。
+        </div>
+        <div class="dp-box">
+          <span class="kicker">压缩与部署</span>
+          <strong>追求 KB 级最小表示</strong><br>
+          参考 <code>unitree/365b.py</code> 与 <code>rules.c</code>：每次刷新最优分后强制简化重构，确保跨平台浮点/舍入一致性。
+        </div>
+        <div class="dp-box">
+          <span class="kicker">必避陷阱</span>
+          <strong>必须加扰动压力测试</strong><br>
+          在验收集中强制开启随机动作粘滞与未见起点，避免生成脆弱的“开环背板脚本”。
+        </div>
+      </div>
+
+      <div v-show="activeTab === 'b'" class="decision-panel" role="tabpanel">
+        <div class="dp-box">
+          <span class="kicker">首选路线</span>
+          <strong>混合架构（NN 感知 + HS 控制）</strong><br>
+          采用 LBG 早期方案：浅层 NN 负责高维感知抽取，HS 承接显式规则、安全护栏、局部恢复与回归测试。
+        </div>
+        <div class="dp-box">
+          <span class="kicker">防遗忘护栏</span>
+          <strong>“吸收反馈 + 压缩历史”</strong><br>
+          将线上每一次失败 case 固化进 <code>golden trace</code> 与固定 seed 回放，并定期折叠冗余补丁抑制耦合复杂度失控。
+        </div>
+        <div class="dp-box">
+          <span class="kicker">必避陷阱</span>
+          <strong>隔离外部攻略与评估集</strong><br>
+          严格切分开发起点与 held-out 评测集，防止 Agent 钻窄测试漏洞或过拟合单一失败日志。
+        </div>
+      </div>
+
+      <div v-show="activeTab === 'c'" class="decision-panel" role="tabpanel">
+        <div class="dp-box">
+          <span class="kicker">首选路线</span>
+          <strong>端到端神经网络 + RLVR</strong><br>
+          利用梯度下降在连续权重空间高效提取高维共性表征，保留 CNN/Transformer 在稠密预测与开放泛化上的绝对优势。
+        </div>
+        <div class="dp-box">
+          <span class="kicker">HL 辅助定位</span>
+          <strong>数据管线与验证器</strong><br>
+          让 HL 去编写可验证奖励函数、自动化合成评测 harness 与长尾数据清洗脚本，反哺大模型后训练。
+        </div>
+        <div class="dp-box">
+          <span class="kicker">必避陷阱</span>
+          <strong>切忌忽略算力账口径</strong><br>
+          比较 HL 与端到端 NN 时，务必将 Coding Agent 的总推理 Token 成本与部署期推理成本一并纳入核算。
+        </div>
+      </div>
+    </div>
+
+    <details class="supplement">
+      <summary>实验口径差异与未核实细节补充（按需展开）</summary>
+      <p>
+        1. <strong>Atari 三列口径差异：</strong>BNNC 表 1 中，<code>LBG</code> 取 342 条批量轨迹里的最佳单次分（不含单独调试的 Breakout 864 实验）；<code>Agent57</code> 取自原论文附录；<code>HL (6.3 Astra)</code> 为每游戏等待 0–30 帧（无自动 FIRE、关 sticky actions）的 31 局离散动作均分（上限 108,000 帧）。
+      </p>
+      <p>
+        2. <strong>MuJoCo 显著性说明：</strong>11 项 MuJoCo-v5 对决中，<code>Pusher</code>（−24.747 vs SAC −24.847）与 <code>Reacher</code>（−3.290 vs SAC −3.297）两项对 SAC 的微弱领先均位于 2 倍配对标准误以内；为复现原始记录需在 Linux x86-64 下设置 <code>NPY_DISABLE_CPU_FEATURES=AVX512F</code>。
+      </p>
+      <p>
+        3. <strong>围棋 Elo 标定口径：</strong>Leela Zero #43（1,418）与 #57（1,837）用于标定 Pachi 500（1,216）、GNU Go 10（1,163）与 KataGo S65M（1,612）；14 盘未完局按零胜保留在分母中。该 Elo 为相对特定对手池的表现分，更换对手池估值会波动。
+      </p>
+      <p>
+        4. <strong>复现入口与仓库限制：</strong>ImageNet 与围棋完整权重使用 Git LFS 托管于 <code>Trinkle23897/beating-neural-nets</code>，正文结论核对自公开网页、<code>results/</code> CSV 与源码文件，本调研未在本地 GPU 上重新执行 ImageNet 全量重拟合或 512 盘 KataGo 对弈。
+      </p>
+    </details>
+  </section>
+
+  <section class="document-section" id="references" aria-labelledby="h-refs">
+    <h2 id="h-refs" tabindex="-1">来源与阅读范围 <a class="header-anchor" href="#h-refs" aria-label="章节链接">&#8203;</a></h2>
+    <ol class="reference-list">
+      <li id="ref-1">
+        Jiayi Weng，<cite>Learning Beyond Gradients</cite>（2026-05-07，n+e's blog）及开源仓库 <code>Trinkle23897/learning-beyond-gradients</code>；核读正文、六维对照表、Breakout/Ant/HalfCheetah/VizDoom/Atari57 附录与原实验曲线图。
+        <a href="https://trinkle23897.github.io/learning-beyond-gradients/" target="_blank" rel="noopener">博客原文</a>
+        · <a href="https://github.com/Trinkle23897/learning-beyond-gradients" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a class="reference-backlink" href="#cite-1" aria-label="返回正文引用">↩</a>
+      </li>
+      <li id="ref-2">
+        Jiayi Weng，<cite>Beating Neural Nets with Code</cite>（2026-12-24，含 2026-12-28 宇树灵巧手更新，n+e's blog）及开源仓库 <code>Trinkle23897/beating-neural-nets</code>；核读全部 20 张中英文表格、附录 A.1–A.6 与 <code>results/atari57.csv</code>。
+        <a href="https://trinkle23897.github.io/beating-neural-nets/" target="_blank" rel="noopener">博客原文</a>
+        · <a href="https://github.com/Trinkle23897/beating-neural-nets" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a class="reference-backlink" href="#cite-2" aria-label="返回正文引用">↩</a>
+      </li>
+      <li id="ref-3">
+        ImageNet-1K 6.3 Astra 纯统计分类器源码：<cite>imagenet/6.3/model/model.py</cite>（237 行）、<cite>imagenet/6.3/training/freeze.md</cite> 与 <cite>imagenet/evaluate.py</cite>；核实九尺度、992 GMM、239,072 维、自适应 Cholesky 岭回归、1/2-bit 量化与 Top-25 二次复查细节。
+        <a href="https://github.com/Trinkle23897/beating-neural-nets/blob/main/imagenet/6.3/model/model.py" target="_blank" rel="noopener">model.py</a>
+        · <a href="https://github.com/Trinkle23897/beating-neural-nets/blob/main/imagenet/6.3/training/freeze.md" target="_blank" rel="noopener">freeze.md</a>
+        <a class="reference-backlink" href="#cite-3" aria-label="返回正文引用">↩</a>
+      </li>
+      <li id="ref-4">
+        19×19 围棋纯 C++17 引擎源码与约束：<cite>go/6.3/selected/solution.h</cite>（1,885 行）、<cite>go/main.cc</cite>、<cite>go/api.h</cite>、<cite>prompts/go/skill.md</cite> 与 <cite>figures/plot.py</cite>；核实 PUCT+RAVE 参数、隔离反馈协议与滑窗绘图口径。
+        <a href="https://github.com/Trinkle23897/beating-neural-nets/blob/main/go/6.3/selected/solution.h" target="_blank" rel="noopener">solution.h</a>
+        · <a href="https://github.com/Trinkle23897/beating-neural-nets/blob/main/prompts/go/skill.md" target="_blank" rel="noopener">skill.md</a>
+        <a class="reference-backlink" href="#cite-4" aria-label="返回正文引用">↩</a>
+      </li>
+      <li id="ref-5">
+        极简压缩源码：<cite>cifar100/no-imports/README.md</cite>、<cite>cifar100/no-imports/native/rules.c</cite>、<cite>cifar100/README.md</cite> 与 <cite>unitree/365b.py</cite>；核实 1.62 MB 无依赖规则分类器、760B KRR 脚本及 365 字节转笔姿态编码。
+        <a href="https://github.com/Trinkle23897/beating-neural-nets/tree/main/cifar100/no-imports" target="_blank" rel="noopener">CIFAR-100 无依赖目录</a>
+        · <a href="https://github.com/Trinkle23897/beating-neural-nets/blob/main/unitree/365b.py" target="_blank" rel="noopener">365b.py</a>
+        <a class="reference-backlink" href="#cite-5" aria-label="返回正文引用">↩</a>
+      </li>
+      <li id="ref-6">
+        EnvPool v1.4.0 启发式策略库与信源披露：<cite>examples/heuristic/README.md</cite> 与 <cite>examples/heuristic/atari_sources.md</cite>（PR #461 MuJoCo、PR #462 Atari）；核实策略调用接口、开发期攻略及模拟器内部信息披露。
+        <a href="https://github.com/sail-sg/envpool/tree/v1.4.0/examples/heuristic" target="_blank" rel="noopener">EnvPool heuristic 目录</a>
+        · <a href="https://github.com/sail-sg/envpool/blob/v1.4.0/examples/heuristic/atari_sources.md" target="_blank" rel="noopener">atari_sources.md</a>
+        <a class="reference-backlink" href="#cite-6" aria-label="返回正文引用">↩</a>
+      </li>
+    </ol>
+  </section>
+
+  <dialog ref="dialogRef" class="research-lightbox" aria-label="原博客实验图表放大预览" @click="onDialogClick">
+    <img v-if="lbSrc" :src="lbSrc" :alt="lbAlt">
+    <div class="lightbox-bar">
+      <span>{{ lbCap }}</span>
+      <button class="lightbox-close" type="button" @click="closeLightbox">关闭 (Esc)</button>
+    </div>
+  </dialog>
+</article>
