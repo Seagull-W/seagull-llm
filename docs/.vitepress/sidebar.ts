@@ -131,6 +131,10 @@ export const papersSidebar = [
       {
         "text": "Memory-R2：面向长程记忆增强大模型智能体的公平信用分配（中文译本）",
         "link": "/papers/memory-r2/"
+      },
+      {
+        "text": "MiniMax-M4：算力约束下的模型智能规模化扩展（中文译本）",
+        "link": "/papers/minimax-m4/"
       }
     ]
   },
