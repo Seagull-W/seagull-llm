@@ -91,6 +91,9 @@
   .Layout.paper-notebook-layout .VPDoc:has(> .notebook-docked.notebook-open) {
     grid-template-columns:minmax(0,var(--page-width)) var(--notebook-width,336px);
   }
+  .Layout.paper-notebook-layout .VPDoc:has(.reader-navigation.has-toc):has(> .notebook-docked.notebook-open) {
+    grid-template-columns:var(--reader-outline-width) minmax(0,var(--page-width)) var(--notebook-width,336px);
+  }
   .paper-notebook-layout .VPDoc > .notebook-docked {
     grid-column:2;
     grid-row:2;
@@ -101,6 +104,9 @@
     top:calc(var(--vp-nav-height) + 12px);
     height:calc(100dvh - var(--vp-nav-height) - 24px);
     width:100%;
+  }
+  .paper-notebook-layout .VPDoc:has(.reader-navigation.has-toc) > .notebook-docked {
+    grid-column:3;
   }
   .paper-notebook-layout .notebook-docked:not(.notebook-open) { display:none; }
 }

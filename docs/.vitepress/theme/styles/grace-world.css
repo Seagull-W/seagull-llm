@@ -50,8 +50,10 @@
   padding: clamp(18px, 2.6vw, 40px);
   border-radius: var(--ui-radius-panel);
 }
-.Layout[data-visual-style='grace-archive'] .VPDoc .reader-toc,
-.Layout[data-visual-style='grace-archive'] .VPDoc .reader-tools { background: var(--grace-reading-edge); }
+.Layout[data-visual-style='grace-archive'] .VPDoc .reader-toc {
+  background: var(--grace-reading-edge);
+  border-radius: var(--ui-radius-panel);
+}
 .Layout[data-visual-style='grace-archive'] .reader-navigation:not(.toc-collapsed) > .reader-toc {
   padding: 6px 10px 10px;
 }
