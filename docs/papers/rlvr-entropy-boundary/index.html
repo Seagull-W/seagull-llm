@@ -1,0 +1,16 @@
+<script setup>
+import { withBase } from 'vitepress'
+import PdfViewer from '../../.vitepress/components/PdfViewer.vue'
+
+const outline = [
+  { title: '一、核心概念与问题背景（Concept）', page: 1 },
+  { title: '二、核心方法与数学推导（Methodology）', page: 1 },
+  { title: 'OPEFO 严格同策略熵流平衡与 Skywork-OR1 自适应熵控', page: 2 },
+  { title: '三、实验对比与前沿争议分析（Detailed Analysis）', page: 3 },
+  { title: 'Skywork-OR1 扩展率对照与学界核心争议', page: 4 }
+]
+</script>
+
+<PdfViewer :src="withBase('/papers/rlvr-entropy-boundary/rlvr-entropy-boundary.pdf')"
+  title="可验证奖励强化学习（RLVR）论文深度解读" :outline="outline"
+  :back-href="withBase('/papers/#论文精读')" back-label="返回论文精读" />

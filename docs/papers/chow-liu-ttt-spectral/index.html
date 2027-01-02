@@ -1,0 +1,198 @@
+<article class="native-document format-paper" data-format="paper" data-design="linux-notebook" aria-label="离散扩散的跨锚点 Chow–Liu 生成树头与深度 TTT 静默秩坍缩内循环谱约束研究报告">
+<header class="document-intro note-hero">
+  <p class="note-kicker">论文精读<span>专题研究报告 · 2027-01</span></p>
+  <h1 id="chow-liu-ttt-spectral" tabindex="-1">离散扩散的跨锚点 Chow–Liu 生成树头与深度 TTT 静默秩坍缩内循环谱约束研究报告 <a class="header-anchor" href="#chow-liu-ttt-spectral" aria-label="链接到离散扩散的跨锚点 Chow–Liu 生成树头与深度 TTT 静默秩坍缩内循环谱约束研究报告">&#8203;</a></h1>
+  <p class="note-deck">围绕“高维联合概率分布的高效因式分解”与“在线隐式记忆状态的几何拓扑稳定性”两大支柱，解构离散扩散跨锚点 Chow–Liu 生成树头与深度测试时训练（Deep TTT）内循环谱约束的数学基础、失效病理与流形融合方向。</p>
+</header>
+
+<nav class="note-jump" aria-label="本篇阅读导航">
+  <a href="#background">导言与总体研究背景</a>
+  <a href="#topic-1">课题一：跨锚点 Chow–Liu 生成树头</a>
+  <a href="#topic-2">课题二：深度 TTT 静默秩坍缩与谱约束</a>
+  <a href="#comparison">两大课题系统对比</a>
+  <a href="#insights">衍生洞察与融合展望</a>
+  <a href="#conclusion">结论</a>
+  <a href="#references">参考文献</a>
+</nav>
+
+<section class="document-section note-panel" aria-labelledby="background">
+  <h2 id="background" tabindex="-1">导言与总体研究背景 <a class="header-anchor" href="#background" aria-label="链接到导言与总体研究背景">&#8203;</a></h2>
+  <p>在大规模高维离散数据生成模型与长序列流式记忆架构的演进过程中，“高维联合概率分布的高效因式分解”与“在线隐式记忆状态的几何拓扑稳定性”构成了当前深度学习理论的两大核心支柱。随着序列长度的拓展与复杂相互作用数据（如表格层级数据、高维基因图谱、3D 室内场景布局及长文本结构）的建模需求激增，传统的建模范式展现出了明显的局限性<sup><a href="#ref-1">[1]</a><a href="#ref-2">[2]</a><a href="#ref-3">[3]</a><a href="#ref-4">[4]</a></sup>。</p>
+  <p>离散扩散模型（Discrete Diffusion Models）通过在离散状态空间中引入马尔可夫噪声注入与逆向去噪过程，展现出了超越传统自回归模型（Autoregressive Models）的并行生成能力与拓扑灵活性<sup><a href="#ref-1">[1]</a><a href="#ref-5">[5]</a></sup>。然而，在去噪预测阶段，现有架构大多依赖条件独立性假设，难以准确捕获并行更新节点之间的强协同依赖<sup><a href="#ref-6">[6]</a></sup>。另一方面，深度测试时训练（Deep Test-Time Training, TTT）架构通过将历史上下文信息压缩至网络快重（Fast Weights）矩阵中，将序列建模转化为在线梯度更新过程，从而实现了常数级隐层记忆开销<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a><a href="#ref-8">[8]</a></sup>。但是在长流式推理中，内循环梯度步在缺乏谱约束的情况下会导致快重矩阵遭受“静默秩坍缩”（Silent Rank Collapse），使得记忆容量严重衰减<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a></sup>。</p>
+  <p>本报告聚焦于“离散扩散的跨锚点 Chow–Liu 生成树头”与“深度 TTT 的静默秩坍缩内循环谱约束”两大课题，深入解构其数学物理基础、失效病理机制、几何约束构建方案以及两者在拓扑流形保护上的深层内在关联。</p>
+</section>
+
+<section class="document-section note-panel" aria-labelledby="topic-1">
+  <h2 id="topic-1" tabindex="-1">课题一：离散扩散模型中的跨锚点 Chow–Liu 生成树头 <a class="header-anchor" href="#topic-1" aria-label="链接到课题一：离散扩散模型中的跨锚点 Chow–Liu 生成树头">&#8203;</a></h2>
+
+  <h3 id="topic-1-bottleneck" tabindex="-1">离散扩散模型与预测头条件独立性瓶颈 <a class="header-anchor" href="#topic-1-bottleneck" aria-label="链接到离散扩散模型与预测头条件独立性瓶颈">&#8203;</a></h3>
+  <p>离散扩散模型通过定义在 Categorical 离散分布或吸收状态（Absorbing States）上的转移矩阵 <span class="math-inline" data-tex="Q_t"></span> 或吸收速率矩阵，建立前向扩散过程，并训练神经网络拟合逆向去噪转移分布 <span class="math-inline" data-tex="p_\theta(x_{t-1} \mid x_t)"></span><sup><a href="#ref-2">[2]</a><a href="#ref-5">[5]</a><a href="#ref-9">[9]</a></sup>。与自回归模型单向强制施加的因式分解 <span class="math-inline" data-tex="p(x) = \prod_i p(x_i \mid x_{&lt;i})"></span> 不同，离散扩散模型允许在每个去噪时间步同时对多个被掩码或带有噪声的节点进行并行解码<sup><a href="#ref-1">[1]</a><a href="#ref-6">[6]</a></sup>。</p>
+  <p>传统离散扩散模型的预测解码头通常基于一阶乘积（Product-form Prediction Head）假设构造<sup><a href="#ref-6">[6]</a></sup>。对于当前去噪步中待更新的活跃节点集合 <span class="math-inline" data-tex="A"></span>，在给定由 Transformer 主干网络提炼的上下文特征 <span class="math-inline" data-tex="C"></span> 的条件下，其联合概率分布被简化为各个节点独立预测结果的乘积：</p>
+  <div class="math-block" data-tex="p_\theta(y_A \mid C) = \prod_{v \in A} p_\theta(y_v \mid C)"></div>
+  <p>这一数学假设隐含了活跃节点 <span class="math-inline" data-tex="y_v"></span> 之间在给定上下文 <span class="math-inline" data-tex="C"></span> 时彼此条件独立的结论<sup><a href="#ref-6">[6]</a></sup>。然而，在处理具有强层级关联或非连续拓扑依赖的高维离散数据时，该假设会导致严重的“协同预测失效”（Co-occurrence Failure）<sup><a href="#ref-2">[2]</a><a href="#ref-6">[6]</a><a href="#ref-10">[10]</a></sup>。由于各个节点的解码头在同一步骤中无法进行直接的信息交互，模型极易生成局部自洽但全局逻辑冲突或物理不兼容的结构<sup><a href="#ref-2">[2]</a><a href="#ref-10">[10]</a></sup>。</p>
+
+  <h3 id="topic-1-chow-liu" tabindex="-1">Chow–Liu 算法的信息论数理基础 <a class="header-anchor" href="#topic-1-chow-liu" aria-label="链接到 Chow–Liu 算法的信息论数理基础">&#8203;</a></h3>
+  <p>为克服乘积解码头的条件独立性缺陷，同时避免高维全联通图建模带来的指数级计算复杂度，Chow–Liu 算法（Chow–Liu Algorithm, 1968）提供了在 Kullback-Leibler (KL) 散度意义下最优的二阶树状概率因式分解方案<sup><a href="#ref-1">[1]</a><a href="#ref-6">[6]</a><a href="#ref-11">[11]</a></sup>。</p>
+  <p>给定高维随机变量集合 <span class="math-inline" data-tex="X = \{X_1, X_2, \dots, X_n\}"></span>，Chow–Liu 理论证明，在所有可能的树状贝叶斯网络分布类 <span class="math-inline" data-tex="\mathbb{T}_n"></span> 中，寻找使真实分布 <span class="math-inline" data-tex="P(X)"></span> 与近似树分布 <span class="math-inline" data-tex="P_{\mathcal{T}}(X)"></span> 之间 KL 散度 <span class="math-inline" data-tex="D_{\text{KL}}(P \parallel P_{\mathcal{T}})"></span> 极小化的最优树结构 <span class="math-inline" data-tex="\mathcal{T}^*"></span>，完全等价于构建以变量间两两互信息（Pairwise Mutual Information）为边权的最大生成树（Maximum Spanning Tree, MST）<sup><a href="#ref-11">[11]</a><a href="#ref-12">[12]</a><a href="#ref-13">[13]</a></sup>。</p>
+  <p>变量 <span class="math-inline" data-tex="X_i"></span> 与 <span class="math-inline" data-tex="X_j"></span> 之间的两两互信息定义为：</p>
+  <div class="math-block" data-tex="I(X_i, X_j) = \sum_{x_i, x_j} P(x_i, x_j) \log \frac{P(x_i, x_j)}{P(x_i) P(x_j)}"></div>
+  <p>寻求最优依赖树的求解表达为组合优化问题：</p>
+  <div class="math-block" data-tex="\mathcal{T}^* = \arg\max_{\mathcal{T} \in \mathbb{T}_n} \sum_{(i, j) \in \mathcal{T}} I(X_i, X_j)"></div>
+  <p>利用 Kruskal 或 Prim 等图论算法，可以在 <span class="math-inline" data-tex="O(n^2 \log n)"></span> 复杂度内精确求得该最大生成树<sup><a href="#ref-13">[13]</a><a href="#ref-14">[14]</a></sup>。一旦确定生成树拓扑结构 <span class="math-inline" data-tex="\mathcal{T}^*"></span>，高维离散联合分布即可精准因式分解为单节点边际分布与一阶条件概率分布的乘积：</p>
+  <div class="math-block" data-tex="p_{\mathcal{T}^*}(x) = \prod_{i=1}^n p(x_i) \prod_{(i, j) \in \mathcal{T}^*} \frac{p(x_i, x_j)}{p(x_i) p(x_j)} = \prod_{i=1}^n p(x_i \mid x_{\text{pa}(i)})"></div>
+  <p>式中 <span class="math-inline" data-tex="\text{pa}(i)"></span> 代表在以某一特定节点为根节点的树拓扑中节点 <span class="math-inline" data-tex="i"></span> 的直系父节点<sup><a href="#ref-1">[1]</a><a href="#ref-11">[11]</a></sup>。Chow–Liu 树在保留高维联合分布中最强依赖通道的同时，将概率分布推断与参数估计的计算复杂度降至线性或平方级<sup><a href="#ref-12">[12]</a><a href="#ref-14">[14]</a></sup>。</p>
+
+  <h3 id="topic-1-cross-anchor" tabindex="-1">跨锚点 Chow–Liu 生成树头的架构机制 <a class="header-anchor" href="#topic-1-cross-anchor" aria-label="链接到跨锚点 Chow–Liu 生成树头的架构机制">&#8203;</a></h3>
+  <p>在复杂的结构化离散生成场景（如 3D 室内家具布局生成、多分块语言文本生成或复杂层级表格生成）中，数据流形中往往存在若干起决定性支撑作用的全局结构节点，这些节点被称为“锚点”（Anchors）<sup><a href="#ref-10">[10]</a><a href="#ref-15">[15]</a><a href="#ref-16">[16]</a></sup>。例如，在场景生成中，大型基础构件作为结构锚点，直接决定了周边附着小物体的相对位置与拓扑空间<sup><a href="#ref-10">[10]</a><a href="#ref-15">[15]</a></sup>。</p>
+  <p>跨锚点 Chow–Liu 生成树头（Cross-Anchor Chow–Liu Spanning Tree Prediction Head）将 Chow–Liu 拓扑先验引入离散扩散解码过程，其核心机制由以下三个深层维度构成：</p>
+  <p><strong>其一，跨锚点森林因式分解（Cross-Anchor Forest Factorization）。</strong>生成模型首先将复杂的全局场景划分为多个以锚点为核心的局部子图<sup><a href="#ref-10">[10]</a><a href="#ref-15">[15]</a></sup>。针对去噪过程中的活跃节点集 <span class="math-inline" data-tex="A_n"></span>，生成树头通过动态评估隐层特征或类别分布的互信息，构建跨越不同锚点区域的生成树或森林拓扑 <span class="math-inline" data-tex="\mathcal{T}_{A_n} = (V_{A_n}, E_{A_n})"></span><sup><a href="#ref-6">[6]</a><a href="#ref-10">[10]</a></sup>。预测头不再输出相互孤立的 Logits，而是沿着跨锚点生成树按顺序输出条件概率：</p>
+  <div class="math-block" data-tex="p_\theta(y_{A_n} \mid C_n) = \prod_{v \in A_n} p_\theta(y_v \mid y_{\text{pa}(v)}, C_n)"></div>
+  <p>节点 <span class="math-inline" data-tex="y_v"></span> 的概率分布产生过程不仅依赖全局上下文 <span class="math-inline" data-tex="C_n"></span>，而且显式依赖其在跨锚点生成树中的父节点 <span class="math-inline" data-tex="y_{\text{pa}(v)}"></span> 的实际采样值<sup><a href="#ref-6">[6]</a></sup>。</p>
+  <p><strong>其二，结构感知噪声调度（Structure-Aware Noise Scheduling）。</strong>配合跨锚点生成树头，离散扩散的前向加噪与逆向去噪过程被赋予了严格的层级拓扑流向<sup><a href="#ref-2">[2]</a></sup>。前向过程沿着 Chow–Liu 树由叶子节点逐级向根节点（锚点）注入噪声；逆向去噪时，模型首先恢复高层锚点节点的状态，随后锚点状态作为硬约束沿着生成树的边向叶子节点传递去噪信号，确保宏观布局与微观细节在逻辑上的层级递进<sup><a href="#ref-2">[2]</a><a href="#ref-10">[10]</a></sup>。</p>
+  <p><strong>其三，掩码自注意力解码与概率电路映射（Masked Self-Attention &amp; Probabilistic Circuits）。</strong>在神经网络实现层面，跨锚点生成树头通常借助掩码自注意力模块或隐 Chow–Liu 树（HCLT）对应的概率电路（Probabilistic Circuits, PCs）呈现<sup><a href="#ref-2">[2]</a><a href="#ref-3">[3]</a><a href="#ref-6">[6]</a><a href="#ref-17">[17]</a></sup>。通过在自注意力层中嵌入由 Chow–Liu 树演化而来的拓扑邻接掩码 <span class="math-inline" data-tex="M_{\mathcal{T}}"></span>，使得神经网络能够在单次前向传播中并行地计算出符合树状条件依存关系的离散分布，有效兼顾了非自回归生成的并行速度与自回归级别的依存建模能力<sup><a href="#ref-2">[2]</a><a href="#ref-6">[6]</a></sup>。</p>
+</section>
+
+<section class="document-section note-panel" aria-labelledby="topic-2">
+  <h2 id="topic-2" tabindex="-1">课题二：深度 TTT 中的静默秩坍缩与内循环谱约束 <a class="header-anchor" href="#topic-2" aria-label="链接到课题二：深度 TTT 中的静默秩坍缩与内循环谱约束">&#8203;</a></h2>
+
+  <h3 id="topic-2-bilevel" tabindex="-1">深度测试时训练（Deep TTT）的双层优化范式 <a class="header-anchor" href="#topic-2-bilevel" aria-label="链接到深度测试时训练（Deep TTT）的双层优化范式">&#8203;</a></h3>
+  <p>为了解决传统 Transformer 架构在处理超长上下文时 KV Cache 随序列长度 <span class="math-inline" data-tex="N"></span> 呈二次方 <span class="math-inline" data-tex="O(N^2)"></span> 或线性 <span class="math-inline" data-tex="O(N)"></span> 增长的内存瓶颈，深度测试时训练（Deep Test-Time Training, TTT）架构提炼出了一种将历史信息动态压缩至隐层快重（Fast Weights）矩阵的在线学习机制<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a><a href="#ref-8">[8]</a></sup>。</p>
+  <p>深度 TTT 建立了高度解耦的内循环（Inner Loop）与外循环（Outer Loop）双层优化框架<sup><a href="#ref-8">[8]</a></sup>：</p>
+  <p><strong>内循环</strong>属于测试时在线自适应更新过程。当模型在推理阶段流式接收序列 Token <span class="math-inline" data-tex="x_t"></span> 时，内循环在当前 Token 上求解一个自监督键值绑定（KV Binding）或重建损失函数 <span class="math-inline" data-tex="\mathcal{L}_{\text{inner}}"></span>，通过梯度下降算法实时更新隐层快重矩阵 <span class="math-inline" data-tex="W_t"></span><sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a><a href="#ref-18">[18]</a></sup>：</p>
+  <div class="math-block" data-tex="\mathcal{L}_{\text{inner}}(W_{t-1}; x_t) = \|\text{Dec}(x_t W_{t-1}) - v_t\|_2^2"></div>
+  <div class="math-block" data-tex="W_t = W_{t-1} - \eta_{\text{in}} \nabla_{W} \mathcal{L}_{\text{inner}}(W_{t-1}; x_t)"></div>
+  <p>式中 <span class="math-inline" data-tex="\text{Dec}"></span> 表示解码函数，<span class="math-inline" data-tex="v_t"></span> 为自监督目标，<span class="math-inline" data-tex="\eta_{\text{in}}"></span> 为内循环学习率<sup><a href="#ref-4">[4]</a><a href="#ref-8">[8]</a></sup>。</p>
+  <p><strong>外循环</strong>对应离线预训练过程。慢重参数（Slow Weights，包括 Key/Query 投影矩阵、内循环学习率及门控权重）在离线预训练阶段通过跨越长序列的反向传播进行联合优化，目的是“学会如何高效更新内循环”，使内循环快重能够最大化压缩并检索历史上下文<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a><a href="#ref-8">[8]</a></sup>。</p>
+
+  <h3 id="topic-2-collapse" tabindex="-1">静默秩坍缩（Silent Rank Collapse）的形成机理 <a class="header-anchor" href="#topic-2-collapse" aria-label="链接到静默秩坍缩（Silent Rank Collapse）的形成机理">&#8203;</a></h3>
+  <p>在长序列流式推理或连续测试时训练过程中，隐层快重矩阵面临着严重的<strong>静默秩坍缩</strong>病理威胁<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a><a href="#ref-19">[19]</a></sup>。</p>
+  <p>在内循环单步更新中，针对自监督损失的梯度项在数学上由预测残差向量 <span class="math-inline" data-tex="e_t"></span> 与隐层激活向量 <span class="math-inline" data-tex="h_t"></span> 的外积构成：</p>
+  <div class="math-block" data-tex="\nabla_{W} \mathcal{L}_{\text{inner}} = e_t h_t^\top"></div>
+  <p>该梯度项本质上是一个标准的<strong>秩一矩阵</strong>（Rank-One Matrix）<sup><a href="#ref-4">[4]</a></sup>。虽然在理论上，通过随着时间 <span class="math-inline" data-tex="t"></span> 逐步累积多个不同方向的秩一梯度，快重矩阵 <span class="math-inline" data-tex="W_t"></span> 可以构建起高维多向的存储空间；但在实际的外循环优化中，慢重的训练演化往往会将内循环动量门控（Momentum Gates）推向极小值，或者使输入表示坍缩至狭窄的子空间中<sup><a href="#ref-4">[4]</a></sup>。这导致后续的快重写入（Writes）不断沿单一方向重复叠加，抹去了历史正交方向上的记忆信息<sup><a href="#ref-4">[4]</a></sup>。</p>
+  <p>快重矩阵的有效维度与谱能量分布可通过<strong>参与比率</strong>（Participation Ratio, PR）进行量化<sup><a href="#ref-4">[4]</a></sup>。对于 <span class="math-inline" data-tex="d \times d"></span> 维的快重矩阵 <span class="math-inline" data-tex="W"></span>，假设其奇异值分解产生的奇异值为 <span class="math-inline" data-tex="\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_d \ge 0"></span>，其参与比率表达为：</p>
+  <div class="math-block" data-tex="\text{PR}(W) = \frac{\left(\sum_{i=1}^d \sigma_i\right)^2}{d \sum_{i=1}^d \sigma_i^2} = \frac{(\text{Tr}(|W|))^2}{d \|W\|_F^2}"></div>
+  <p>当所有奇异值均匀相等时，<span class="math-inline" data-tex="\text{PR}(W) = 1"></span>，代表矩阵处于完备满秩状态，记忆容量达到理论最大值 <span class="math-inline" data-tex="d"></span><sup><a href="#ref-4">[4]</a></sup>；而当矩阵退化为仅有一个非零奇异值时，<span class="math-inline" data-tex="\text{PR}(W) = \frac{1}{d}"></span>，代表矩阵遭遇完全秩坍缩<sup><a href="#ref-4">[4]</a></sup>。在深层 TTT 的无约束更新中，快重的参与比率在长流式序列下会呈指数级衰减，能量彻底集中在单一主导奇异向量上<sup><a href="#ref-4">[4]</a></sup>。</p>
+  <p>这一过程之所以被冠以“静默”（Silent）之名，是因为外循环预测损失与内循环自监督损失对此退化完全不敏感<sup><a href="#ref-4">[4]</a></sup>。在推理与训练过程中，损失曲线依然保持平滑，不会触发任何数值溢出或梯度发散现象；然而，快重矩阵实际上已经丧失了在其不同几何子空间中正交映射多样化 Key-Value 键值对的能力，导致长上下文关联检索性能骤降<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a></sup>。</p>
+
+  <h3 id="topic-2-spectral" tabindex="-1">内循环谱约束与几何正则化方案 <a class="header-anchor" href="#topic-2-spectral" aria-label="链接到内循环谱约束与几何正则化方案">&#8203;</a></h3>
+  <p>为消除静默秩坍缩，确保内循环快重更新在长流式推理中维持高参与比率，研究人员开辟了基于谱范数与流形几何约束的显式控制方案<sup><a href="#ref-7">[7]</a><a href="#ref-20">[20]</a><a href="#ref-21">[21]</a><a href="#ref-22">[22]</a></sup>。</p>
+  <p><strong>其一，谱范数截断与动态归一化（Spectral Norm Capping &amp; Rescaling）。</strong>限制内循环写入更新量 <span class="math-inline" data-tex="U_t = \nabla \mathcal{L}_{\text{inner}}"></span> 的谱范数（最大奇异值 <span class="math-inline" data-tex="\|U_t\|_2 = \sigma_{\max}(U_t)"></span>）<sup><a href="#ref-22">[22]</a><a href="#ref-23">[23]</a><a href="#ref-24">[24]</a></sup>。通过对更新矩阵实施谱归一化：</p>
+  <div class="math-block" data-tex="\tilde{U}_t = \frac{U_t}{\max\left(1, \frac{\|U_t\|_2}{c}\right)}"></div>
+  <p>能够严格控制最大奇异值的无节制扩张，从而阻断“强主导方向不断吸纳后续梯度能量”的正反馈自激回路<sup><a href="#ref-4">[4]</a><a href="#ref-23">[23]</a></sup>。</p>
+  <p><strong>其二，Stiefel 流形上的正交化状态更新（Orthogonalized State Update, OSU）。</strong>取消欧氏空间中的无约束梯度累加，将快重状态矩阵 <span class="math-inline" data-tex="S_t"></span> 的演化显式约束在 <strong>Stiefel 流形</strong> <span class="math-inline" data-tex="\text{St}(k, d) = \{S \in \mathbb{R}^{d \times k} \mid S^\top S = I_k\}"></span> 上<sup><a href="#ref-20">[20]</a><a href="#ref-21">[21]</a></sup>。在内循环更新时，利用投影梯度下降或通过 <strong>Newton–Schulz 迭代</strong> 进行实时正交化处理<sup><a href="#ref-8">[8]</a><a href="#ref-21">[21]</a></sup>。</p>
+  <p>设定初始梯度矩阵为 <span class="math-inline" data-tex="V_0 = \nabla \mathcal{L}_{\text{inner}}"></span>，Newton–Schulz 迭代公式为<sup><a href="#ref-21">[21]</a></sup>：</p>
+  <div class="math-block" data-tex="V_{k+1} = \frac{3}{2} V_k - \frac{1}{2} V_k V_k^\top V_k"></div>
+  <p>经数次迭代收敛后，更新向量被强制投影至正交子空间内，使得内循环写入能量在各个维度上保持均匀分布，避免了谱分布向单一方向的坍缩<sup><a href="#ref-21">[21]</a><a href="#ref-22">[22]</a></sup>。</p>
+  <p><strong>其三，基于正遗忘率的正交谱正则化（Spectral Regularization with Positive Forget Rate）。</strong>通过引入具有严格理论边界的遗忘因子 <span class="math-inline" data-tex="\gamma &gt; 0"></span> 配合正交写入：</p>
+  <div class="math-block" data-tex="S_t = (1 - \gamma) S_{t-1} + \eta_{\text{in}} \cdot \text{Orth}\left(\nabla \mathcal{L}_{\text{inner}}\right)"></div>
+  <p>该机制赋予了历史主导奇异向量自然衰减的动力学过程，不断为新传入的异构 Key-Value 键值对腾出正交的谱空间，从根本上维持了隐式记忆系统在无限流式序列下的拓扑健康<sup><a href="#ref-4">[4]</a></sup>。</p>
+</section>
+
+<section class="document-section note-panel" aria-labelledby="comparison">
+  <h2 id="comparison" tabindex="-1">两大课题的系统对比与结构化流形保护 <a class="header-anchor" href="#comparison" aria-label="链接到两大课题的系统对比与结构化流形保护">&#8203;</a></h2>
+  <p>为了清晰呈现“离散扩散的跨锚点 Chow–Liu 生成树头”与“深度 TTT 静默秩坍缩内循环谱约束”在数学模型、失效病理、约束机制及计算复杂度等方面的深度联系与差异，下表汇总了两者的关键技术特征：</p>
+
+  <div class="note-table" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th>维度 / 特征</th>
+          <th>课题一：离散扩散的跨锚点 Chow–Liu 生成树头</th>
+          <th>课题二：深度 TTT 静默秩坍缩内循环谱约束</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>应用领域与架构</strong></td>
+          <td>离散扩散生成模型（文本、表格、3D 布局生成）<sup><a href="#ref-1">[1]</a><a href="#ref-2">[2]</a></sup></td>
+          <td>深度测试时训练序列架构（TTT-Linear, Titans, MesaNet）<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a><a href="#ref-25">[25]</a></sup></td>
+        </tr>
+        <tr>
+          <td><strong>核心挑战 / 失效模式</strong></td>
+          <td><strong>条件独立性失效</strong>（乘积解码头无法捕获并行去噪节点间的强协同依赖）<sup><a href="#ref-6">[6]</a></sup></td>
+          <td><strong>静默秩坍缩</strong>（内循环快重矩阵参与比率衰减，隐式记忆维度丧失）<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a></sup></td>
+        </tr>
+        <tr>
+          <td><strong>病理表现</strong></td>
+          <td>生成结果包含逻辑矛盾、局部断裂与非物理协同偏置<sup><a href="#ref-2">[2]</a><a href="#ref-10">[10]</a></sup></td>
+          <td>损失函数表象平稳收敛，但长上下文检索容量严重下降<sup><a href="#ref-4">[4]</a></sup></td>
+        </tr>
+        <tr>
+          <td><strong>数学工具与建模对象</strong></td>
+          <td>信息论（两两互信息 <span class="math-inline" data-tex="I(X_i, X_j)"></span>）与图论（最大生成树 MST）<sup><a href="#ref-11">[11]</a><a href="#ref-12">[12]</a></sup></td>
+          <td>矩阵谱理论（奇异值分解 SVD、参与比率 PR）与微分几何（Stiefel 流形）<sup><a href="#ref-4">[4]</a><a href="#ref-21">[21]</a></sup></td>
+        </tr>
+        <tr>
+          <td><strong>核心约束 / 改进机制</strong></td>
+          <td>基于 Chow–Liu 树的链式条件因式分解与树掩码解码<sup><a href="#ref-2">[2]</a><a href="#ref-6">[6]</a></sup></td>
+          <td>谱范数截断、Newton–Schulz 正交化（OSU）与谱衰减<sup><a href="#ref-4">[4]</a><a href="#ref-21">[21]</a><a href="#ref-23">[23]</a></sup></td>
+        </tr>
+        <tr>
+          <td><strong>拓扑 / 几何形态</strong></td>
+          <td>显式离散树状图拓扑 <span class="math-inline" data-tex="\mathcal{T}^* = (V, E)"></span><sup><a href="#ref-11">[11]</a><a href="#ref-12">[12]</a></sup></td>
+          <td>隐式连续正交子空间与各向同性谱分布<sup><a href="#ref-4">[4]</a><a href="#ref-21">[21]</a></sup></td>
+        </tr>
+        <tr>
+          <td><strong>计算复杂度</strong></td>
+          <td>生成树构建 <span class="math-inline" data-tex="O(n^2 \log n)"></span>，条件推断 <span class="math-inline" data-tex="O(n)"></span><sup><a href="#ref-6">[6]</a><a href="#ref-14">[14]</a></sup></td>
+          <td>谱归一化 / Newton–Schulz 迭代每步 <span class="math-inline" data-tex="O(d^3)"></span> 或 <span class="math-inline" data-tex="O(d^2)"></span><sup><a href="#ref-8">[8]</a><a href="#ref-21">[21]</a></sup></td>
+        </tr>
+        <tr>
+          <td><strong>理论目标</strong></td>
+          <td>散度极小化 <span class="math-inline" data-tex="\min D_{\text{KL}}(P \parallel P_{\mathcal{T}})"></span> 的最优二阶树逼近<sup><a href="#ref-6">[6]</a><a href="#ref-11">[11]</a></sup></td>
+          <td>维持快重矩阵参与比率 <span class="math-inline" data-tex="\text{PR}(W) \approx 1"></span>，保持记忆容量上限<sup><a href="#ref-4">[4]</a></sup></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>从高阶视角审视，两大课题虽然分别作用于离散生成与连续记忆两个截然不同的领域，但其底层思想均指向了<strong>从无约束欧氏空间向受限几何/拓扑流形的约束投影</strong>。离散扩散通过 Chow–Liu 树将概率空间约束在最优离散图流形上，而深度 TTT 则通过谱约束将快重演化限定在正交 Stiefel 流形上<sup><a href="#ref-6">[6]</a><a href="#ref-11">[11]</a><a href="#ref-21">[21]</a></sup>。两者构成了现代深度学习在解决高维退化问题时在离散与连续两端的技术呼应。</p>
+</section>
+
+<section class="document-section note-panel" aria-labelledby="insights">
+  <h2 id="insights" tabindex="-1">衍生洞察与未来融合展望 <a class="header-anchor" href="#insights" aria-label="链接到衍生洞察与未来融合展望">&#8203;</a></h2>
+  <p>通过对上述两大课题的交叉映射与理论合成，可以推导出三个具有前瞻性的二阶与三阶研究洞察：</p>
+  <p><strong>第一，从无约束自由参数化向流形结构约束参数化的范式转变。</strong>在传统的神经网络设计中，模型的 Logits 输出与权重更新大多运行在无约束的欧氏空间中<sup><a href="#ref-6">[6]</a><a href="#ref-21">[21]</a></sup>。然而，高维概率分布与动态记忆空间内部存在高度冗余与非线性流形结构<sup><a href="#ref-4">[4]</a><a href="#ref-11">[11]</a></sup>。Chow–Liu 生成树头通过图论最大生成树将离散条件依赖约束在树拓扑流形上，截断了高阶不确定噪声<sup><a href="#ref-6">[6]</a><a href="#ref-11">[11]</a></sup>；而内循环谱约束则通过 Stiefel 流形正交化防止了连续快重向低维线段坍缩<sup><a href="#ref-20">[20]</a><a href="#ref-21">[21]</a></sup>。这表明，未加几何/拓扑约束的深度优化过程必然倾向于选择收敛迅速但维度极低的退化解。</p>
+  <p><strong>第二，概率熵崩溃与谱熵衰减在数学本质上的同构性。</strong>离散扩散预测头的“协同失效”本质上是概率分布的条件熵崩溃——模型错误地将条件联合熵估计为孤立边际熵之和，导致采样空间支撑集畸变<sup><a href="#ref-6">[6]</a></sup>。深度 TTT 的“静默秩坍缩”本质上是快重矩阵奇异值谱熵的衰减——内循环更新无法维持各向同性的奇异值分布，导致状态空间退化<sup><a href="#ref-4">[4]</a></sup>。这一同构性意味着，未来针对深度模型退化问题的诊断手段，可以统一从信息论熵度量与矩阵谱熵度量两个维度建立联合监控指标。</p>
+  <p><strong>第三，融合展望：基于 TTT 动态快重的实时 Chow–Liu 拓扑在线构建。</strong>在将两大课题进行技术合成时，一个极具前景的方向是利用谱稳定的深度 TTT 记忆矩阵在线提取动态 Chow–Liu 树拓扑。传统的 Chow–Liu 算法通常需要在大规模数据集上预先计算静态的互信息矩阵，无法适应生成过程中随上下文剧烈变化的动态依赖关系<sup><a href="#ref-1">[1]</a><a href="#ref-12">[12]</a></sup>。如果引入经过谱约束保护的 TTT 快重矩阵 <span class="math-inline" data-tex="W_t"></span>，该矩阵能够在长流式序列中稳定保持高参与比率与正交记忆容量<sup><a href="#ref-4">[4]</a><a href="#ref-21">[21]</a></sup>。此时，快重矩阵可直接作为动态互信息估计器：</p>
+  <div class="math-block" data-tex="\hat{I}_t(X_i, X_j) = \phi(x_i^\top W_t x_j)"></div>
+  <p>进而以极低的计算开销实时构建适应当前上下文的<strong>动态跨锚点 Chow–Liu 生成树解码头</strong>。这种将连续谱稳定记忆与离散图拓扑解码深度融合的新型架构，代表了结构化生成与长流式记忆协同演进的全新路线。</p>
+</section>
+
+<section class="document-section note-panel" aria-labelledby="conclusion">
+  <h2 id="conclusion" tabindex="-1">结论 <a class="header-anchor" href="#conclusion" aria-label="链接到结论">&#8203;</a></h2>
+  <p>本报告对“离散扩散的跨锚点 Chow–Liu 生成树头”与“深度 TTT 的静默秩坍缩内循环谱约束”两大课题进行了系统深入的理论剖析。离散扩散的跨锚点 Chow–Liu 生成树头通过最大生成树因式分解与跨锚点层级控制，成功解决了非自回归并行去噪过程中的条件独立性瓶颈，实现了结构一致性与去噪效率的统一<sup><a href="#ref-2">[2]</a><a href="#ref-6">[6]</a><a href="#ref-11">[11]</a></sup>。深度 TTT 的内循环谱约束则揭示了在线梯度更新中隐式记忆矩阵参与比率坍缩的微观机理，并通过 Stiefel 流形正交化与谱范数截断为长流式记忆构建了坚实的几何屏障<sup><a href="#ref-4">[4]</a><a href="#ref-7">[7]</a><a href="#ref-21">[21]</a></sup>。</p>
+  <p>这两项研究共同表明，显式引入拓扑与几何流形约束是突破高维离散生成退化与连续记忆坍缩瓶颈的必由之路，为未来构建具备长上下文感知能力与高结构忠实度的通用人工智能架构提供了重要的理论基石与技术路径。</p>
+</section>
+
+<section class="document-section note-panel" aria-labelledby="references">
+  <h2 id="references" tabindex="-1">参考文献 <a class="header-anchor" href="#references" aria-label="链接到参考文献">&#8203;</a></h2>
+  <ol>
+    <li id="ref-1">UNIVERSITÀ DEGLI STUDI DI TRIESTE - ArTS, <a href="https://arts.units.it/retrieve/0fb1b78f-1126-425f-84a8-7fa194701aa8/Thesis.pdf">Thesis.pdf</a></li>
+    <li id="ref-2">A Topology-Guided Diffusion Process for Synthetic Tabular Data Generation - DSpace@MIT, <a href="https://dspace.mit.edu/entities/publication/d1a1af2f-2419-4983-ac42-822ea73406ed">DSpace@MIT</a></li>
+    <li id="ref-3">HELICS: Biobank-scale Conditional Synthetic Genome Generation via Latent Flow Matching, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13734152/">PMC13734152</a></li>
+    <li id="ref-4">Stability of deep test-time-training memories: divergence and silent collapse - arXiv, <a href="https://arxiv.org/pdf/2612.29065">arXiv:2612.29065 (PDF)</a></li>
+    <li id="ref-5">Towards Controllable Generative AI with Intrinsic Reasoning Capabilities - eScholarship, <a href="https://escholarship.org/content/qt4xc1x5bb/qt4xc1x5bb_noSplash_6acd65b313cdbcc06103f7b9b1103f4c.pdf">eScholarship PDF</a></li>
+    <li id="ref-6">STRUCTURED PARALLELISM FOR DIFFUSION LANGUAGE MODELS - OpenReview, <a href="https://openreview.net/pdf?id=ZohsxjfLKQ">OpenReview</a></li>
+    <li id="ref-7">Stability of deep test-time-training memories: divergence and silent collapse - arXiv, <a href="https://arxiv.org/html/2612.29065v1">arXiv:2612.29065v1 (HTML)</a></li>
+    <li id="ref-8">Mela: Test-Time Memory Consolidation based on Transformation Hypothesis - arXiv, <a href="https://arxiv.org/html/2605.10537v1">arXiv:2605.10537v1</a></li>
+    <li id="ref-9">Track: San Diego Poster Session 1 - NeurIPS 2026, <a href="https://neurips.cc/virtual/2025/loc/san-diego/session/128331">NeurIPS Session 128331</a></li>
+    <li id="ref-10">SceneMosaic: Efficient and Diverse Simulation-Ready Scene Generation via Hybrid Agentic Layout Evolution - arXiv, <a href="https://arxiv.org/html/2609.05594v1">arXiv:2609.05594v1</a></li>
+    <li id="ref-11">Graphical models and efficient Inference methods for multivariate phase probability distributions - arXiv, <a href="https://arxiv.org/html/2504.00459v2">arXiv:2504.00459v2</a></li>
+    <li id="ref-12">Toward Generative Quantum Utility via Correlation–Complexity Map - arXiv, <a href="https://arxiv.org/html/2603.06440v1">arXiv:2603.06440v1</a></li>
+    <li id="ref-13">Optimal Multimarginal Schrödinger Bridge: Minimum Spanning Tree Over Measure-Valued Vertices - NSF Public Access Repository, <a href="https://par.nsf.gov/servlets/purl/10688322">NSF PAR 10688322</a></li>
+    <li id="ref-14">Clustering High Dimensional Categorical Data via Topographical Features - Proceedings of Machine Learning Research, <a href="http://proceedings.mlr.press/v48/chenc16.pdf">PMLR v48</a></li>
+    <li id="ref-15">SceneMosaic: Efficient and Diverse Simulation-Ready Scene Generation via Hybrid Agentic Layout Evolution - arXiv, <a href="https://arxiv.org/pdf/2609.05594">arXiv:2609.05594 (PDF)</a></li>
+    <li id="ref-16">SoupFold-Community (mrzzmrzz) - OpenCap, <a href="https://opencap.ir/models/mrzzmrzz-soupfold-community">opencap.ir</a></li>
+    <li id="ref-17">publications | Meihua Dang - Stanford AI Lab, <a href="https://ai.stanford.edu/~mhdang/publications/">Stanford AI Lab</a></li>
+    <li id="ref-18">Track: Poster Session 6 - ICML 2027, <a href="https://icml.cc/virtual/2026/session/68690">ICML Session 68690</a></li>
+    <li id="ref-19">The Silent Collapse Law: Post-Linguistic Frontier Models, Anchored, <a href="https://metaventions-hq.vercel.app/horizon/2026-12-18-silent-collapse-law-boundary-tomography">Metaventions Horizon</a></li>
+    <li id="ref-20">OSA: Echocardiography Video Segmentation via Orthogonalized State Update and Anatomical Prior-aware Feature Enhancement - CVF Open Access, <a href="https://openaccess.thecvf.com/content/CVPR2026/papers/Wang_OSA_Echocardiography_Video_Segmentation_via_Orthogonalized_State_Update_and_Anatomical_CVPR_2026_paper.pdf">CVPR 2026 PDF</a></li>
+    <li id="ref-21">OSA: Echocardiography Video Segmentation via Orthogonalized State Update and Anatomical Prior-aware Feature Enhancement - arXiv, <a href="https://arxiv.org/html/2603.26188v1">arXiv:2603.26188v1</a></li>
+    <li id="ref-22">ICML 2026 Papers with Code &amp; Data, <a href="https://www.paperdigest.org/2026/07/icml-2026-papers-with-code-data/">PaperDigest</a></li>
+    <li id="ref-23">Test-Time Training with Next-Token Prediction - arXiv, <a href="https://arxiv.org/pdf/2606.21803">arXiv:2606.21803</a></li>
+    <li id="ref-24">Track: Poster Session 3 - ICML 2027, <a href="https://icml.cc/virtual/2026/session/68687">ICML Session 68687</a></li>
+    <li id="ref-25">The Orthogonalized Read Is a Removable Training Scaffold for Recurrent Memory - arXiv, <a href="https://arxiv.org/html/2607.19390v3">arXiv:2607.19390v3</a></li>
+  </ol>
+</section>
+</article>

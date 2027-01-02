@@ -135,6 +135,14 @@ export const papersSidebar = [
       {
         "text": "MiniMax-M4：算力约束下的模型智能规模化扩展（中文译本）",
         "link": "/papers/minimax-m4/"
+      },
+      {
+        "text": "可验证奖励强化学习（RLVR）论文深度解读（PDF）",
+        "link": "/papers/rlvr-entropy-boundary/"
+      },
+      {
+        "text": "离散扩散的跨锚点 Chow–Liu 生成树头与深度 TTT 静默秩坍缩内循环谱约束",
+        "link": "/papers/chow-liu-ttt-spectral/"
       }
     ]
   },
